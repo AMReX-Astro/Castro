@@ -1,6 +1,6 @@
 name: hip
 
-on: [push, pull_request]
+on: [pull_request]
 
 concurrency:
   group: ${{ github.ref }}-${{ github.head_ref }}-hip
@@ -11,8 +11,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Get submodules
         run: |

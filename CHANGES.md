@@ -1,5 +1,71 @@
 # Changelog
 
+## 26.12
+
+  * some makefile / build system fixes (#3423)
+
+  * fix how true-SDC fluxes are accumulated (#3405)
+
+## 26.11
+
+  * explicitly choose ubuntu-24.04 for floating-point compatibility
+    (#3414)
+
+## 26.10
+
+  * fix StarLib deviates output in ``job_info`` (#3409)
+
+  * fix double-counting of refined zones in perf states w/o subcycling
+    (#3388)
+
+  * propagate ``in_retry`` to all levels when not subcycling (#3387)
+
+  * fix zeroing of fluxes in SDC4 w/ ``do_hydro=0`` (#3404)
+
+  * fix SDC bound issue if ``do_hydro=0`` (#3403)
+
+  * remove old comment in 4th order averaging (#3378)
+
+  * fix 3D MOL compilation (#3402)
+
+  * when not subcycling, store dt for all levels advanced (#3386)
+
+## 26.09
+
+  * `subchandra` : tweak the netflow plot sizes (#3376)
+
+  * add concurrency groups to github CI (#3374)
+
+  * update `CITATION.md` (#3375)
+
+  * some C++ string modernization (#3372)
+
+  * update CI benchmarks due to Microphysics changes (#3373)
+
+## 26.08
+
+  * output StarLib deviates into the `job_info` file (#3363)
+
+  * allow the embiggen tool to extend a 2D spherical grid in the
+    theta direction (#3357)
+
+  * update the release CI script to get the changes into the body
+    (#3364)
+
+  * add a note about "make clean" after a successful build (#3369)
+
+  * `subchandra` : switch over to Rosenbrock and sync up the inputs
+    files (#3353) and set `USE_SHOCK_VAR` in `GNUmakefile_nse.net`
+    (#3366)
+
+  * simplify some github actions (#3367)
+
+  * `Detonation` : update the readme and some inputs files (#3359)
+
+  * update the `setup-python` github action from 6 to 7 (#3362)
+
+  * `nova` : clean up the slice script (#3345)
+
 ## 26.07
 
   * work around a ROCm 7.2.0 compiler bug (#3350)

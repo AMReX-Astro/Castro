@@ -1,13 +1,13 @@
 name: check runtime params
 
 on:
-  push:
-    branches:
-      - development
-      - main
   pull_request:
     branches:
       - development
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check-runtime-params:
