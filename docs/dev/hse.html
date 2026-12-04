@@ -206,6 +206,14 @@ pressure.</p>
 <span class="math notranslate nohighlight">\(\tilde{p}\)</span>, in the characteristic tracing and then add back the
 hydrostatic pressure to the interface afterwards.  This is done via
 <code class="docutils literal notranslate"><span class="pre">castro.ppm_well_balanced=1</span></code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>When the shock detector fully flattens a cell, PLM and PPM skip the
+well-balancing, and the flattening sets the full pressure toward
+its cell-centered value.  This ensures that the pressure is thermodynamically
+consistent with the energy.  This applies to both <code class="docutils literal notranslate"><span class="pre">castro.use_pslope</span></code>
+and <code class="docutils literal notranslate"><span class="pre">castro.ppm_well_balanced</span></code>.</p>
+</div>
 </section>
 <section id="fully-fourth-order-method">
 <h3>Fully fourth-order method<a class="headerlink" href="#fully-fourth-order-method" title="Link to this heading"></a></h3>
