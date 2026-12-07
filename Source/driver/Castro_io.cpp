@@ -5,6 +5,7 @@
 
 #include <iomanip>
 #include <iostream>
+#include <format>
 #include <string>
 #include <ctime>
 
@@ -870,10 +871,10 @@ Castro::writeJobInfo (const std::string& dir, const Real io_time)
 
   int idx = 1;
   for (int i = 1; i <= Rates::NumRates ; i++) {
-    if (rate_names[i].ends_with("_starlib")) {
+    if (Rates::rate_names[i].ends_with("_starlib")) {
       jobInfoFile <<
       std::setw(6) << idx << SkipSpace <<
-      std::setw(mlen+11) << rate_names[i] << SkipSpace <<
+      std::setw(mlen+11) << Rates::rate_names[i] << SkipSpace <<
       std::setw(7) << starlib::prand(idx) << "\n";
       idx++;
     }
@@ -1096,7 +1097,7 @@ Castro::plotFileOutput(const std::string& dir,
             const DeriveRec* rec = derive_lst.get(name);
             if (rec->numDerive() > 1) {
                 for (int i = 0; i < rec->numDerive(); ++i) {
-                    os << rec->variableName(0) + '_' + std::to_string(i) + '\n';
+                    os << std::format("{}_{}\n", rec->variableName(0), i);
                 }
             }
             else {
@@ -1171,12 +1172,12 @@ Castro::plotFileOutput(const std::string& dir,
     // The name is relative to the directory containing the Header file.
     //
     static const std::string BaseName = "/Cell";
-    std::string Level = "Level_" + std::to_string(level);
+    std::string Level = std::format("Level_{}", level);
     //
     // Now for the full pathname of that directory.
     //
     std::string FullPath = dir;
-    if (!FullPath.empty() && FullPath[FullPath.size()-1] != '/') {
+    if (!FullPath.ends_with('/')) {
       FullPath += '/';
     }
     FullPath += Level;
