@@ -245,7 +245,13 @@ Castro::trace_ppm(const Box& bx,
     amrex::Real p_m_hse{};
     amrex::Real p_p_hse{};
 
-    if (castro::use_pslope || castro::ppm_well_balanced) {
+    // In fully shock-flattened cells, flatten the full pressure toward the
+    // cell-centered value along with density and internal energy.
+    const bool fully_shock_flattened =
+        castro::ppm_do_limiting &&
+        !castro::first_order_hydro && flat == 0.0_rt;
+
+    if ((castro::use_pslope || castro::ppm_well_balanced) && !fully_shock_flattened) {
         Real trho[nslp];
         Real src[nslp];
 
