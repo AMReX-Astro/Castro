@@ -315,6 +315,8 @@ namespace TwoShock {
               std::cout << "aux information: " << std::endl << raux << std::endl;
 
               amrex::Error("ERROR: non-convergence in the Riemann solver");
+    #elif defined (ALLOW_GPU_PRINTF)
+              AMREX_DEVICE_PRINTF("ERROR: non-convergence in the Riemann solver\n");
     #endif
 
           } else if (riemann_cg_blend == 1) {

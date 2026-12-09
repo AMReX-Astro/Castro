@@ -265,7 +265,7 @@ Castro::finalize_do_advance (Real time, Real dt)
 
     // Check if this timestep violated our stability criteria. Our idea is,
     // if the timestep created a velocity v and sound speed at the new time
-    // such that (v+c) * dt / dx < CFL / change_max, where CFL is the user's
+    // such that (v+c) * dt / dx > CFL * change_max, where CFL is the user's
     // chosen timestep constraint and change_max is the factor that determines
     // how much the timestep can change during an advance, consider the advance
     // to have failed. This prevents the timestep from shrinking too much,
