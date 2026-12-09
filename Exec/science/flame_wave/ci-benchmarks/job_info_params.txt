@@ -255,10 +255,10 @@
     screening.debye_huckel_skip_threshold = 0.01
     neutrino_cooling.include_recomb = 0
     integrator.subtract_internal_energy = 0
-    eos.use_eos_coulomb = 1
     eos.eos_input_is_constant = 1
     eos.eos_ttol = 1e-08
     eos.eos_dtol = 1e-08
+    eos.use_eos_coulomb = 1
     eos.prad_limiter_rho_c = -1
     eos.prad_limiter_delta_rho = -1
     network.small_x = 1e-30
