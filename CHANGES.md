@@ -2,8 +2,6 @@
 
 ## 26.12
 
-  * compute ambient energy at the clamped temperature using the local density and composition (issue #3442)
-
   * some makefile / build system fixes (#3423)
 
   * fix how true-SDC fluxes are accumulated (#3405)
