@@ -225,19 +225,24 @@ true SDC method (<code class="docutils literal notranslate"><span class="pre">ti
 evolution time integration method.</p>
 </div>
 <p>Several helper functions are used throughout:</p>
-<ul class="simple" id="index-2">
+<ul id="index-2">
 <li><p><code class="docutils literal notranslate"><span class="pre">clean_state</span></code>:
 There are many ways that the hydrodynamics state may become
 unphysical in the evolution. The <code class="docutils literal notranslate"><span class="pre">clean_state()</span></code> routine
 enforces some checks on the state. In particular, it</p>
-<ol class="arabic simple">
+<ol class="arabic">
 <li><p>enforces that the density is above <code class="docutils literal notranslate"><span class="pre">castro.small_dens</span></code></p></li>
 <li><p>enforces that the speeds in the state don’t exceed <code class="docutils literal notranslate"><span class="pre">castro.speed_limit</span></code></p></li>
 <li><p>normalizes the species so that the mass fractions sum to 1</p></li>
 <li><p>syncs up the linear and hybrid momenta (for <code class="docutils literal notranslate"><span class="pre">USE_HYBRID_MOMENTUM=TRUE</span></code>)</p></li>
 <li><p>resets the internal energy if necessary (too small or negative)
 and computes the temperature for all zones to be thermodynamically
-consistent with the state.</p></li>
+consistent with the state.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">castro.clamp_ambient_temp</span> <span class="pre">=</span> <span class="pre">1</span></code>, zones at or below
+<code class="docutils literal notranslate"><span class="pre">castro.ambient_safety_factor</span></code> times the ambient density use the
+ambient temperature.  The EOS computes their internal energy at
+that temperature using each zone’s density and composition.</p>
+</li>
 </ol>
 </li>
 </ul>
