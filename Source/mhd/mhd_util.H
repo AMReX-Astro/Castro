@@ -8,7 +8,14 @@ using namespace amrex;
 
 struct magnetosonic_speeds_squared {
   Real fast;
-  Real slow;
+  Real gap; // fast minus slow, both squared
+
+  // The product of the roots is as * B_normal^2 / rho. Subtracting
+  // nearly equal terms to get the smaller root loses weak slow waves.
+  AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+  Real slow(Real as, Real can) const {
+    return fast > 0.0_rt ? as * (can / fast) : 0.0_rt;
+  }
 };
 
 // as = gamma_1 P / rho, ca = B^2 / rho, cat = B_transverse^2 / rho
@@ -20,9 +27,7 @@ magnetosonic_speeds(Real as, Real ca, Real cat) {
   // Alfven speeds coincide. Compute cat directly from the field components.
   const Real diff = as - ca;
   const Real root = std::sqrt(diff * diff + 4.0_rt * as * cat);
-  // Roundoff can make root slightly larger than as + ca for a zero slow speed.
-  return {0.5_rt * (as + ca + root),
-          0.5_rt * amrex::max(as + ca - root, 0.0_rt)};
+  return {0.5_rt * (as + ca + root), root};
 }
 
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
