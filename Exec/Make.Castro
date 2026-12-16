@@ -140,6 +140,9 @@ ifeq ($(USE_GPU),TRUE)
   endif
 endif
 
+# For debugs and tests, also print failed burn states
+USE_GPU_PRINTF ?= $(if $(filter TRUE,$(DEBUG) $(TEST)),TRUE,FALSE)
+
 ifeq ($(USE_GPU_PRINTF),TRUE)
   DEFINES += -DALLOW_GPU_PRINTF
 endif
@@ -155,10 +158,38 @@ endef
 
 comma := ,
 
+# separator for build information
+PrettyLine := ==============================================================================
+
+define print-info
+	@printf '%s\n' $(foreach module,$(1),'$(subst =,: ,$(module))')
+endef
+
 all: build_status check_network $(executable)
 	@echo SUCCESS
 	$(call info-green,Be sure to "make clean" before rebuilding with a different integrator$(comma))
 	$(call info-green,network$(comma) or changing any build options in the GNUmakefile.)
+	@echo
+	@echo "$(PrettyLine)"
+	@echo " Build Information"
+	@echo "$(PrettyLine)"
+	@echo "executable:    $(executable)"
+	@echo "COMP:          $(COMP)"
+	@echo "COMP version:  $(COMP_VERSION)"
+	@echo "C++ compiler:  $(CXX)"
+	@echo
+	$(call print-info,$(BUILD_INFO))
+	@echo
+	@echo "$(PrettyLine)"
+	@echo " Physics"
+	@echo "$(PrettyLine)"
+	$(call print-info,$(PHYSICS_INFO))
+	@echo
+	@echo "$(PrettyLine)"
+	@echo " Microphysics"
+	@echo "$(PrettyLine)"
+	$(call print-info,$(MICROPHYSICS_INFO))
+	@echo
 
 build_status:
 	$(AMREX_HOME)/Tools/C_scripts/describe_sources.py \
@@ -206,7 +237,7 @@ ifeq ($(USE_MHD), TRUE)
 endif
 
 ifeq ($(USE_GRAV), TRUE)
-  Bdirs += Source/gravity Source/scf 
+  Bdirs += Source/gravity Source/scf
   DEFINES += -DGRAVITY
   USE_MLMG = TRUE
 endif
