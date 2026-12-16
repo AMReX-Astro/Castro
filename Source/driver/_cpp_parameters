@@ -149,11 +149,15 @@ transverse_reset_rhoe        bool           0
 # Threshold value of (E - K) / E such that above eta1, the hydrodynamic
 # pressure is derived from E - K; otherwise, we use the internal energy
 # variable UEINT.
+# In MHD, subtract the cell-centered magnetic energy density from E - K
+# in both the threshold test and the internal energy calculation.
 dual_energy_eta1             Real          1.0e0
 
 # Threshold value of (E - K) / E such that above eta2, we update the
 # internal energy variable UEINT to match E - K. Below this, UEINT
 # remains unchanged.
+# In MHD, subtract the cell-centered magnetic energy density from E - K
+# in both the threshold test and the internal energy calculation.
 dual_energy_eta2             Real          1.0e-4
 
 # for the piecewise linear or piecewise parabolic reconstruction, do
