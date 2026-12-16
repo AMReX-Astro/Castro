@@ -1,5 +1,6 @@
 #include <cmath>
 #include <limits>
+#include <numbers>
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -39,7 +40,7 @@ Real Gravity::mass_offset    =  0.0;
 
 // ************************************************************************************** //
 
-const Real Ggravity = 4.0 * M_PI * C::Gconst;
+const Real Ggravity = 4.0 * std::numbers::pi * C::Gconst;
 
 ///
 /// Multipole gravity data
@@ -87,8 +88,8 @@ Gravity::Gravity(Amr* Parent, int _finest_level, BCRec* _phys_bc, int _density)
      radial_grav_old.resize(MAX_LEV);
      radial_grav_new.resize(MAX_LEV);
      radial_mass.resize(MAX_LEV);
-     radial_vol.resize(MAX_LEV);
 #ifdef GR_GRAV
+     radial_vol.resize(MAX_LEV);
      radial_pres.resize(MAX_LEV);
 #endif
 
@@ -189,7 +190,7 @@ Gravity::read_params ()
             // on the finest level that we solve for.
 
             for (int lev = 1; lev < nlevs; ++lev) {
-                abs_tol[lev] = abs_tol[lev - 1] * std::pow(parent->refRatio(lev - 1)[0], 2);
+                abs_tol[lev] = abs_tol[lev - 1] * amrex::Math::powi<2>(parent->refRatio(lev - 1)[0]);
             }
 
         } else if (n_abs_tol >= nlevs) {
@@ -316,8 +317,8 @@ Gravity::install_level (int                   level,
            radial_grav_old[level].resize(n1d);
            radial_grav_new[level].resize(n1d);
            radial_mass[level].resize(n1d);
-           radial_vol[level].resize(n1d);
 #ifdef GR_GRAV
+           radial_vol[level].resize(n1d);
            radial_pres[level].resize(n1d);
 #endif
         }
@@ -526,9 +527,9 @@ Gravity::gravity_sync (int crse_level, int fine_level, const Vector<MultiFab*>& 
 
     for (int lev = crse_level; lev <= fine_level; ++lev) {
         g_rhs[lev - crse_level] = std::make_unique<MultiFab>(LevelData[lev]->boxArray(), LevelData[lev]->DistributionMap(), 1, 0);
-        MultiFab::Copy(*g_rhs[lev - crse_level], *dphi[lev - crse_level], 0, 0, 1, 0);
-        g_rhs[lev - crse_level]->mult(1.0 / Ggravity);
-        MultiFab::Add(*g_rhs[lev - crse_level], *drho[lev - crse_level], 0, 0, 1, 0);
+        MultiFab::LinComb(*g_rhs[lev - crse_level],
+                          1.0_rt / Ggravity, *dphi[lev - crse_level], 0,
+                          1.0_rt, *drho[lev - crse_level], 0, 0, 1, 0);
     }
 
     // Construct the boundary conditions for the Poisson solve.
@@ -1013,8 +1014,8 @@ Gravity::test_residual (const Box& bx,
 #if AMREX_SPACEDIM == 3
                         Array4<Real> const& ecz,
 #endif
-                        GpuArray<Real, AMREX_SPACEDIM> dx,
-                        GpuArray<Real, AMREX_SPACEDIM> problo,
+                        const GpuArray<Real, AMREX_SPACEDIM>& dx,
+                        const GpuArray<Real, AMREX_SPACEDIM>& problo,
                         int coord_type)
 {
     // Test whether using the edge-based gradients
@@ -1266,6 +1267,9 @@ Gravity::test_composite_phi (int crse_level)
 {
     BL_PROFILE("Gravity::test_composite_phi()");
 
+    // the lhas only really been tested with crse_level = 0
+    AMREX_ALWAYS_ASSERT(crse_level == 0);
+
     if (gravity::verbose > 1 && ParallelDescriptor::IOProcessor()) {
         std::cout << "   " << '\n';
         std::cout << "... test_composite_phi at base level " << crse_level << '\n';
@@ -1306,7 +1310,7 @@ Gravity::test_composite_phi (int crse_level)
                         time);
 
     // Average residual from fine to coarse level before printing the norm
-    for (int amr_lev = finest_level_local-1; amr_lev >= 0; --amr_lev)
+    for (int amr_lev = finest_level_local-1; amr_lev >= crse_level; --amr_lev)
     {
         const IntVect& ratio = parent->refRatio(amr_lev);
         int ilev = amr_lev - crse_level;
@@ -1315,7 +1319,8 @@ Gravity::test_composite_phi (int crse_level)
     }
 
     for (int amr_lev = crse_level; amr_lev <= finest_level_local; ++amr_lev) {
-        Real resnorm = res[amr_lev]->norm0();
+        int ilev = amr_lev - crse_level;
+        Real resnorm = res[ilev]->norm0();
         amrex::Print() << "      ... norm of composite residual at level "
                        << amr_lev << "  " << resnorm << '\n';
     }
@@ -1436,8 +1441,8 @@ void
 Gravity::compute_radial_mass(const Box& bx,
                              Array4<Real const> const& u,
                              RealVector& radial_mass_local,
-                             RealVector& radial_vol_local,
 #ifdef GR_GRAV
+                             RealVector& radial_vol_local,
                              RealVector& radial_pres_local,
 #endif
                              int n1d, int level) const
@@ -1491,8 +1496,8 @@ Gravity::compute_radial_mass(const Box& bx,
     Real dz_frac = dx[2] / fac;
 
     Real* const radial_mass_ptr = radial_mass_local.dataPtr();
-    Real* const radial_vol_ptr = radial_vol_local.dataPtr();
 #ifdef GR_GRAV
+    Real* const radial_vol_ptr = radial_vol_local.dataPtr();
     Real* const radial_pres_ptr = radial_pres_local.dataPtr();
 #endif
 
@@ -1579,20 +1584,20 @@ Gravity::compute_radial_mass(const Box& bx,
 
                         } else if (coord_type == 1) {
 
-                            vol_frac = 2.0_rt * M_PI * dx_frac * dy_frac * octant_factor * xx;
+                            vol_frac = 2.0_rt * std::numbers::pi * dx_frac * dy_frac * octant_factor * xx;
 
                         } else if (coord_type == 2) {
 
                             Real rlo = std::abs(lo_i + static_cast<Real>(ii  ) * dx_frac);
                             Real rhi = std::abs(lo_i + static_cast<Real>(ii+1) * dx_frac);
-                            vol_frac = (4.0_rt / 3.0_rt) * M_PI * (rhi * rhi * rhi - rlo * rlo * rlo);
+                            vol_frac = (4.0_rt / 3.0_rt) * std::numbers::pi * (rhi * rhi * rhi - rlo * rlo * rlo);
 
                         }
 
                         if (index <= n1d - 1) {
                             Gpu::Atomic::Add(&radial_mass_ptr[index], vol_frac * u(i,j,k,URHO));
-                            Gpu::Atomic::Add(&radial_vol_ptr[index], vol_frac);
 #ifdef GR_GRAV
+                            Gpu::Atomic::Add(&radial_vol_ptr[index], vol_frac);
                             Gpu::Atomic::Add(&radial_pres_ptr[index], vol_frac * eos_state.p);
 #endif
                         }
@@ -2361,7 +2366,7 @@ Gravity::fill_direct_sum_BCs(int crse_level, int fine_level, const Vector<MultiF
     const int hiVectXZ[3] = {domhi[0]+1, 0         , domhi[2]+1};
 
     const int loVectYZ[3] = {0         , domlo[1]-1, domlo[2]-1};
-    const int hiVectYZ[3] = {0         , domhi[1]+1, domhi[1]+1};
+    const int hiVectYZ[3] = {0         , domhi[1]+1, domhi[2]+1};
 
     const int bc_lo[3] = {domlo[0]-1, domlo[1]-1, domlo[2]-1};
     const int bc_hi[3] = {domhi[0]+1, domhi[1]+1, domhi[2]+1};
@@ -2558,7 +2563,7 @@ Gravity::fill_direct_sum_BCs(int crse_level, int fine_level, const Vector<MultiF
                                 locb[0] = problo[0];
                             }
                             else if (l == bc_hi[0]) {
-                                locb[0] = probhi[1];
+                                locb[0] = probhi[0];
                             }
                             else {
                                 locb[0] = problo[0] + (static_cast<Real>(l) + 0.5_rt) * bc_dx[0];
@@ -2859,8 +2864,9 @@ Gravity::applyMetricTerms(int level, MultiFab& Rhs, const Vector<MultiFab*>& coe
 {
     BL_PROFILE("Gravity::applyMetricTerms()");
 
-    auto dx = parent->Geom(level).CellSizeArray();
-    int coord_type = parent->Geom(level).Coord();
+    const auto dx = parent->Geom(level).CellSizeArray();
+    const auto problo = parent->Geom(level).ProbLoArray();
+    const int coord_type = parent->Geom(level).Coord();
 
 #ifdef _OPENMP
 #pragma omp parallel
@@ -2880,7 +2886,7 @@ Gravity::applyMetricTerms(int level, MultiFab& Rhs, const Vector<MultiFab*>& coe
 #if AMREX_SPACEDIM >= 2
                      (*coeffs[1]).array(mfi), ybx,
 #endif
-                     dx, coord_type);
+                     problo, dx, coord_type);
     }
 }
 
@@ -3118,8 +3124,8 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
 
 #ifdef GR_GRAV
         Real* const lev_pres = radial_pres[lev].dataPtr();
-#endif
         Real* const lev_vol = radial_vol[lev].dataPtr();
+#endif
         Real* const lev_mass = radial_mass[lev].dataPtr();
 
         amrex::ParallelFor(n1d,
@@ -3127,24 +3133,24 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
         {
 #ifdef GR_GRAV
             lev_pres[i] = 0.;
-#endif
             lev_vol[i] = 0.;
+#endif
             lev_mass[i] = 0.;
         });
 
 #ifdef _OPENMP
         int nthreads = omp_get_max_threads();
+        Vector< RealVector > priv_radial_mass(nthreads);
 #ifdef GR_GRAV
+        Vector< RealVector > priv_radial_vol (nthreads);
         Vector< RealVector > priv_radial_pres(nthreads);
 #endif
-        Vector< RealVector > priv_radial_mass(nthreads);
-        Vector< RealVector > priv_radial_vol (nthreads);
         for (int i=0; i<nthreads; i++) {
+            priv_radial_mass[i].resize(n1d,0.0);
 #ifdef GR_GRAV
+            priv_radial_vol [i].resize(n1d,0.0);
             priv_radial_pres[i].resize(n1d,0.0);
 #endif
-            priv_radial_mass[i].resize(n1d,0.0);
-            priv_radial_vol [i].resize(n1d,0.0);
         }
 #pragma omp parallel
 #endif
@@ -3161,14 +3167,14 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
                                     fab.array(),
 #ifdef _OPENMP
                                     priv_radial_mass[tid],
-                                    priv_radial_vol[tid],
 #ifdef GR_GRAV
+                                    priv_radial_vol[tid],
                                     priv_radial_pres[tid],
 #endif
 #else
                                     radial_mass[lev],
-                                    radial_vol[lev],
 #ifdef GR_GRAV
+                                    radial_vol[lev],
                                     radial_pres[lev],
 #endif
 #endif
@@ -3180,11 +3186,11 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
 #pragma omp for
             for (int i=0; i<n1d; i++) {
                 for (int it=0; it<nthreads; it++) {
+                    radial_mass[lev][i] += priv_radial_mass[it][i];
 #ifdef GR_GRAV
+                    radial_vol [lev][i] += priv_radial_vol [it][i];
                     radial_pres[lev][i] += priv_radial_pres[it][i];
 #endif
-                    radial_mass[lev][i] += priv_radial_mass[it][i];
-                    radial_vol [lev][i] += priv_radial_vol [it][i];
                 }
             }
 #endif
@@ -3192,22 +3198,22 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
 
         if (!ParallelDescriptor::UseGpuAwareMpi()) {
             Gpu::prefetchToHost(radial_mass[lev].begin(), radial_mass[lev].end());
-            Gpu::prefetchToHost(radial_vol[lev].begin(), radial_vol[lev].end());
 #ifdef GR_GRAV
+            Gpu::prefetchToHost(radial_vol[lev].begin(), radial_vol[lev].end());
             Gpu::prefetchToHost(radial_pres[lev].begin(), radial_pres[lev].end());
 #endif
         }
 
         ParallelDescriptor::ReduceRealSum(radial_mass[lev].dataPtr() ,n1d);
-        ParallelDescriptor::ReduceRealSum(radial_vol[lev].dataPtr()  ,n1d);
 #ifdef GR_GRAV
+        ParallelDescriptor::ReduceRealSum(radial_vol[lev].dataPtr()  ,n1d);
         ParallelDescriptor::ReduceRealSum(radial_pres[lev].dataPtr()  ,n1d);
 #endif
 
         if (!ParallelDescriptor::UseGpuAwareMpi()) {
             Gpu::prefetchToDevice(radial_mass[lev].begin(), radial_mass[lev].end());
-            Gpu::prefetchToDevice(radial_vol[lev].begin(), radial_vol[lev].end());
 #ifdef GR_GRAV
+            Gpu::prefetchToDevice(radial_vol[lev].begin(), radial_vol[lev].end());
             Gpu::prefetchToDevice(radial_pres[lev].begin(), radial_pres[lev].end());
 #endif
         }
@@ -3293,6 +3299,8 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
     const Real* dx = geom.CellSize();
     Real dr        = dx[0] / static_cast<Real>(gravity::drdxfac);
 
+#ifdef GR_GRAV
+    // Volume and density are only needed for the TOV correction.
     RealVector radial_vol_summed(n1d,0);
     RealVector radial_den_summed(n1d,0);
 
@@ -3340,7 +3348,6 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
         }
     });
 
-#ifdef GR_GRAV
     RealVector radial_pres_summed(n1d,0);
 
     Real* const pres_summed = radial_pres_summed.dataPtr();
@@ -3413,8 +3420,8 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
                 Real rc  = (static_cast<Real>(i-1) + 0.5_rt) * dr;
                 Real rhi = (static_cast<Real>(i-1) + 1.0_rt) * dr;
 
-                Real vol_shell = (4.0_rt / 3.0_rt * M_PI) * dr * (rhi * rhi * rhi - rc  * rc  * rc);
-                Real vol_zone  = (4.0_rt / 3.0_rt * M_PI) * dr * (rhi * rhi * rhi - rlo * rlo * rlo);
+                Real vol_shell = (4.0_rt / 3.0_rt * std::numbers::pi) * dr * (rhi * rhi * rhi - rc  * rc  * rc);
+                Real vol_zone  = (4.0_rt / 3.0_rt * std::numbers::pi) * dr * (rhi * rhi * rhi - rlo * rlo * rlo);
                 dM = dM + (vol_shell / vol_zone) * mass[i-1];
             }
 
@@ -3424,8 +3431,8 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
 
             // The mass at (i) is distributed into an upper and lower shell; the
             // contribution to the mass at zone center i is from the lower shell.
-            Real vol_shell = (4.0_rt / 3.0_rt * M_PI) * dr * (rc  * rc  * rc  - rlo * rlo * rlo);
-            Real vol_zone  = (4.0_rt / 3.0_rt * M_PI) * dr * (rhi * rhi * rhi - rlo * rlo * rlo);
+            Real vol_shell = (4.0_rt / 3.0_rt * std::numbers::pi) * dr * (rc  * rc  * rc  - rlo * rlo * rlo);
+            Real vol_zone  = (4.0_rt / 3.0_rt * std::numbers::pi) * dr * (rhi * rhi * rhi - rlo * rlo * rlo);
             dM = dM + (vol_shell / vol_zone) * mass[i];
 
             return dM;
@@ -3441,7 +3448,7 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
 
             if (den[i] > 0.0_rt) {
                 Real ga = (1.0_rt + pres[i] / (den[i] * C::c_light * C::c_light));
-                Real gb = (1.0_rt + (4.0_rt * M_PI) * rc * rc * rc * pres[i] / (mass_encl_local * C::c_light * C::c_light));
+                Real gb = (1.0_rt + (4.0_rt * std::numbers::pi) * rc * rc * rc * pres[i] / (mass_encl_local * C::c_light * C::c_light));
                 Real gc = 1.0_rt / (1.0_rt - 2.0_rt * C::Gconst * mass_encl_local / (rc * C::c_light * C::c_light));
 
                 grav[i] = grav[i] * ga * gb * gc;

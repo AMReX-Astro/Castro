@@ -1,8 +1,5 @@
 # ------------------  INPUTS TO MAIN PROGRAM  -------------------
 
-amr.plot_files_output = 1
-amr.checkpoint_files_output = 1
-
 max_step = 1000000
 stop_time = 10.0
 
@@ -10,9 +7,9 @@ geometry.is_periodic = 0 0
 geometry.coord_sys = 1         # r-z coordinates
 
 geometry.prob_lo   =  0.    0.
-geometry.prob_hi   =  5.12e9 1.024e10
+geometry.prob_hi   =  2.56e9 5.12e9
 
-amr.n_cell         = 640 1280
+amr.n_cell         = 320 640
 
 castro.lo_bc       =  3 2
 castro.hi_bc       =  2 2
@@ -28,13 +25,13 @@ castro.do_grav  = 1
 castro.do_react = 1
 castro.do_sponge = 1
 
-castro.react_rho_min = 100.0
+castro.react_rho_min = 500.0
 castro.react_T_min = 5.e7
 
 castro.disable_shock_burning = 1
 castro.ppm_type = 1
 castro.ppm_temp_fix = 0
-castro.use_pslope = 1
+castro.ppm_well_balanced = 1
 
 castro.use_flattening = 1
 
@@ -84,6 +81,7 @@ castro.small_temp   = 1.e5
 # gridding
 
 amr.max_level      = 2       # maximum level number allowed
+amr.subcycling_mode = None
 
 amr.ref_ratio       = 2 2 2 2 # refinement ratio
 amr.regrid_int      = 2   # how often to regrid
@@ -94,6 +92,12 @@ amr.max_grid_size   = 256      # maximum grid size allowed -- used to control pa
 amr.blocking_factor = 32       # block factor in grid generation
 
 # I/O
+
+amr.plot_files_output = 1
+amr.checkpoint_files_output = 1
+# with the SLURM HUP functionality, we get a checkpoint near
+# the end of the queue window -- don't do a plotfile then too
+amr.write_plotfile_with_checkpoint = 0
 
 amr.check_file      = subch_chk     # root name of checkpoint file
 amr.check_int       = 50     # number of timesteps between checkpoints
@@ -162,21 +166,31 @@ amr.refine.dencutoff.value_less = 1.e4
 
 # Microphysics
 
-network.small_x = 1.e-10
-integrator.SMALL_X_SAFE = 1.e-10
+network.small_x = 1.e-15
+integrator.SMALL_X_SAFE = 1.e-30
+integrator.do_species_clip = 0
 
 integrator.rtol_spec = 1.e-5
-integrator.atol_spec = 1.e-5
+integrator.atol_spec = 1.e-8
 integrator.rtol_enuc = 1.e-5
 integrator.atol_enuc = 1.e-5
 integrator.jacobian = 1
 
 integrator.X_reject_buffer = 4.0
 
-# disable jacobian caching in VODE
-integrator.use_jacobian_caching = 0
+integrator.use_jacobian_caching = 1
 
-integrator.ode_max_steps = 20000
+# force a small number of steps to get a retry at the burn level
+# instead of the Castro level
+integrator.ode_max_steps = 5000
 
 integrator.use_burn_retry = 1
 integrator.retry_swap_jacobian = 1
+
+# NSE
+
+nse.nse_molar_independent = 0
+nse.nse_dx_independent = 0
+nse.ase_tol = 0.1
+nse.nse_skip_molar = 0
+nse.solve_nse_e_mode = 1

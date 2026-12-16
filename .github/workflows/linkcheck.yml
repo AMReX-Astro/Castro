@@ -1,0 +1,41 @@
+name: linkcheck
+
+on:
+  pull_request:
+    branches:
+      - development
+    paths:
+      - 'Docs/**'
+
+env:
+  # enable color output from Sphinx
+  FORCE_COLOR: "1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pandoc and doxygen
+        run: |
+          sudo apt install pandoc doxygen
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r ./requirements.txt
+
+      - name: Check links
+        run: |
+          cd Docs/
+          make SPHINXOPTS=-v NO_DOXYGEN=TRUE linkcheck
