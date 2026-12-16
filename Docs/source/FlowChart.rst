@@ -104,6 +104,11 @@ Several helper functions are used throughout:
       and computes the temperature for all zones to be thermodynamically
       consistent with the state.
 
+      With ``castro.clamp_ambient_temp = 1``, zones at or below
+      ``castro.ambient_safety_factor`` times the ambient density use the
+      ambient temperature.  The EOS computes their internal energy at
+      that temperature using each zone's density and composition.
+
 .. _flow:sec:nosdc:
 
 Main Driver—All Time Integration Methods
