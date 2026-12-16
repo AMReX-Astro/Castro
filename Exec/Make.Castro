@@ -161,6 +161,10 @@ comma := ,
 # separator for build information
 PrettyLine := ==============================================================================
 
+define print-info
+	@printf '%s\n' $(foreach module,$(1),'$(subst =,: ,$(module))')
+endef
+
 all: build_status check_network $(executable)
 	@echo SUCCESS
 	$(call info-green,Be sure to "make clean" before rebuilding with a different integrator$(comma))
@@ -174,7 +178,17 @@ all: build_status check_network $(executable)
 	@echo "COMP version:  $(COMP_VERSION)"
 	@echo "C++ compiler:  $(CXX)"
 	@echo
-	@printf '%s\n' $(foreach module,$(MNAMES),'$(subst =,: ,$(module))')
+	$(call print-info,$(BUILD_INFO))
+	@echo
+	@echo "$(PrettyLine)"
+	@echo " Physics"
+	@echo "$(PrettyLine)"
+	$(call print-info,$(PHYSICS_INFO))
+	@echo
+	@echo "$(PrettyLine)"
+	@echo " Microphysics"
+	@echo "$(PrettyLine)"
+	$(call print-info,$(MICROPHYSICS_INFO))
 	@echo
 
 build_status:

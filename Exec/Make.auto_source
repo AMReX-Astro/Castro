@@ -113,44 +113,47 @@ INCLUDE_LOCATIONS +=  $(AMREX_HOME)/Tools/C_scripts
 # Return TRUE or FALSE for build options that may be undefined
 castro_enabled = $(if $(filter TRUE,$(1)),TRUE,FALSE)
 
-MNAMES := DIM=$(DIM)
-MNAMES += MPI=$(call castro_enabled,$(USE_MPI))
-MNAMES += OpenMP=$(call castro_enabled,$(USE_OMP))
+# build information
+BUILD_INFO := DIM=$(DIM)
+BUILD_INFO += MPI=$(call castro_enabled,$(USE_MPI))
+BUILD_INFO += OpenMP=$(call castro_enabled,$(USE_OMP))
 
 # physics
-MNAMES += GRAVITY=$(call castro_enabled,$(USE_GRAV))
-MNAMES += REACTIONS=$(call castro_enabled,$(USE_REACT))
-MNAMES += ROTATION=$(call castro_enabled,$(USE_ROTATION))
-MNAMES += RADIATION=$(call castro_enabled,$(USE_RAD))
-MNAMES += DIFFUSION=$(call castro_enabled,$(USE_DIFFUSION))
-MNAMES += MHD=$(call castro_enabled,$(USE_MHD))
-MNAMES += PARTICLES=$(call castro_enabled,$(USE_PARTICLES))
+PHYSICS_INFO := GRAVITY=$(call castro_enabled,$(USE_GRAV))
+PHYSICS_INFO += REACTIONS=$(call castro_enabled,$(USE_REACT))
+PHYSICS_INFO += ROTATION=$(call castro_enabled,$(USE_ROTATION))
+PHYSICS_INFO += RADIATION=$(call castro_enabled,$(USE_RAD))
+PHYSICS_INFO += DIFFUSION=$(call castro_enabled,$(USE_DIFFUSION))
+PHYSICS_INFO += MHD=$(call castro_enabled,$(USE_MHD))
+PHYSICS_INFO += PARTICLES=$(call castro_enabled,$(USE_PARTICLES))
 
 # time integration
 ifeq ($(USE_TRUE_SDC), TRUE)
-   MNAMES += TIME_INTEGRATION=SDC
+   PHYSICS_INFO += TIME_INTEGRATION=SDC
 else ifeq ($(USE_SIMPLIFIED_SDC), TRUE)
-   MNAMES += TIME_INTEGRATION=SIMPLIFIED_SDC
+   PHYSICS_INFO += TIME_INTEGRATION=SIMPLIFIED_SDC
 else ifeq ($(USE_REACT), TRUE)
-   MNAMES += TIME_INTEGRATION=STRANG
+   PHYSICS_INFO += TIME_INTEGRATION=STRANG
 else
-   MNAMES += TIME_INTEGRATION=CTU
+   PHYSICS_INFO += TIME_INTEGRATION=CTU
 endif
 
 # microphysics
+MICROPHYSICS_INFO := EOS=$(EOS_PATH) NETWORK=$(NETWORK_PATH)
 
-MNAMES += EOS=$(EOS_PATH) NETWORK=$(NETWORK_PATH)
 ifeq ($(USE_DIFFUSION), TRUE)
-   MNAMES += CONDUCTIVITY=$(CONDUCTIVITY_PATH)
+   MICROPHYSICS_INFO += CONDUCTIVITY=$(CONDUCTIVITY_PATH)
 endif
 
 ifeq ($(USE_RAD), TRUE)
-   MNAMES += OPACITY=$(OPAC_PATH)
+   MICROPHYSICS_INFO += OPACITY=$(OPAC_PATH)
 endif
 
 ifeq ($(USE_REACT), TRUE)
-   MNAMES += INTEGRATOR=$(INTEGRATOR_DIR) SCREENING=$(SCREEN_METHOD)
+   MICROPHYSICS_INFO += INTEGRATOR=$(INTEGRATOR_DIR) SCREENING=$(SCREEN_METHOD)
 endif
+
+MNAMES := $(BUILD_INFO) $(PHYSICS_INFO) $(MICROPHYSICS_INFO)
 
 # we make AMReX_buildInfo.cpp as we make the .o file, so we can delete
 # it immediately.  this way if the build is interrupted, we are
