@@ -6,19 +6,23 @@
 
 using namespace amrex;
 
-// sound speed calc for ideal MHD
+struct magnetosonic_speeds_squared {
+  Real fast;
+  Real slow;
+};
+
+// as = gamma_1 P / rho, ca = B^2 / rho, cat = B_transverse^2 / rho
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-void
-eos_soundspeed_mhd(Real& c, Real as, Real ca, Real bd) {
+magnetosonic_speeds_squared
+magnetosonic_speeds(Real as, Real ca, Real cat) {
 
-  // inputs:
-  // as = P_g * gam1/rho
-  // ca = B^2/rho
-  // bd = B_direction^2/rho
-
-  // Fast Magneto-Sonic Wave
-  c = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*bd));
-  c = std::sqrt(c);
+  // Avoid cancellation when the field is normal and the sound and
+  // Alfven speeds coincide. Compute cat directly from the field components.
+  const Real diff = as - ca;
+  const Real root = std::sqrt(diff * diff + 4.0_rt * as * cat);
+  // Roundoff can make root slightly larger than as + ca for a zero slow speed.
+  return {0.5_rt * (as + ca + root),
+          0.5_rt * amrex::max(as + ca - root, 0.0_rt)};
 }
 
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
