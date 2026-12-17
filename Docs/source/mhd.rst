@@ -40,9 +40,11 @@ where
 
 .. math::
 
-   p = p_g + \frac{1}{2} B^2
+   p &= p_g + \frac{1}{2} B^2 \\
+   \rho E &= \rho e_g + \frac{1}{2} \rho |\Ub|^2 + \frac{|{\bf B}|^2}{2\rho}
 
-and the :math:`S` sources represent the hydrodynamical sources and
+with $p_g$ the gas pressure and $e_g$ the gas specific internal energy.
+:math:`S` sources represent the hydrodynamical sources and
 the remainder are reaction sources.  The MHD solver uses the same
 time-advancement driver as the hydrodynamic CTU driver
 (:ref:`sec:strangctu`), using Strang splitting for the reactions (by
