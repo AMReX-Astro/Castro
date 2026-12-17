@@ -1222,34 +1222,6 @@ extern "C"
 
   }
 
-  void ca_derdivb(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/,
-                  const FArrayBox& datfab, const Geometry& geom,
-                  Real /*time*/, const int* /*bcrec*/, int /*level*/)
-  {
-
-    auto const dat = datfab.array();
-    auto const der = derfab.array();
-
-    auto dx = geom.CellSizeArray();
-
-    amrex::ParallelFor(bx,
-    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
-    {
-      Real dBx = dat(i+1,j,k,0) - dat(i,j,k,0);
-      der(i,j,k,0) = dBx / dx[0];
-
-#if AMREX_SPACEDIM >= 2
-      Real dBy = dat(i,j+1,k,1) - dat(i,j,k,1);
-      der(i,j,k,0) += dBy / dx[1];
-#endif
-
-#if AMREX_SPACEDIM == 3
-      Real dBz = dat(i,j,k+1,2) - dat(i,j,k,2);
-      der(i,j,k,0) += dBz / dx[2];
-#endif
-    });
-  }
-
 #endif
 
 #ifdef __cplusplus

@@ -3707,7 +3707,7 @@ Castro::derive (const std::string& name,
     BL_PROFILE("Castro::derive()");
 
 #ifdef MHD
-    if (name == "eint_E") {
+    if (name == "eint_E" || name == "Div_B") {
         auto mf = std::make_unique<MultiFab>(grids, dmap, 1, ngrow);
         derive(name, time, *mf, 0);
         return mf;
@@ -3729,6 +3729,35 @@ Castro::derive (const std::string& name,
 {
 
     BL_PROFILE("Castro::derive()");
+
+#ifdef MHD
+    if (name == "Div_B") {
+        // Keep each magnetic component on its own face-centered grid.
+        const int ngrow = mf.nGrowVect().max();
+        const auto Bx = AmrLevel::derive("b_x", time, ngrow);
+        const auto By = AmrLevel::derive("b_y", time, ngrow);
+        const auto Bz = AmrLevel::derive("b_z", time, ngrow);
+        const auto dx = geom.CellSizeArray();
+
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (Gpu::notInLaunchRegion())
+#endif
+        for (MFIter mfi(mf, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const auto divb = mf.array(mfi);
+            const auto bx = Bx->const_array(mfi);
+            const auto by = By->const_array(mfi);
+            const auto bz = Bz->const_array(mfi);
+            amrex::ParallelFor(mfi.growntilebox(),
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            {
+                divb(i,j,k,dcomp) = (bx(i+1,j,k) - bx(i,j,k)) / dx[0] +
+                                    (by(i,j+1,k) - by(i,j,k)) / dx[1] +
+                                    (bz(i,j,k+1) - bz(i,j,k)) / dx[2];
+            });
+        }
+        return;
+    }
+#endif
 
     AmrLevel::derive(name,time,mf,dcomp);
 
