@@ -149,7 +149,18 @@
 <li class="toctree-l2"><a class="reference internal" href="fourth__center__average_8H.html">File fourth_center_average.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="global_8H.html">File global.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="hybrid_8H.html">File hybrid.H</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">File mhd_eigen.H</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">File mhd_eigen.H</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#_CPPv422mhd_eigen_coefficients"><code class="docutils literal notranslate"><span class="pre">mhd_eigen_coefficients</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#_CPPv4N22mhd_eigen_coefficients3alfE"><code class="docutils literal notranslate"><span class="pre">alf</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#_CPPv4N22mhd_eigen_coefficients3alsE"><code class="docutils literal notranslate"><span class="pre">als</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#_CPPv4N22mhd_eigen_coefficients5beta1E"><code class="docutils literal notranslate"><span class="pre">beta1</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#_CPPv4N22mhd_eigen_coefficients5beta2E"><code class="docutils literal notranslate"><span class="pre">beta2</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#_CPPv4N22mhd_eigen_coefficients3cffE"><code class="docutils literal notranslate"><span class="pre">cff</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#_CPPv4N22mhd_eigen_coefficients3cssE"><code class="docutils literal notranslate"><span class="pre">css</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="mhd__sizes_8H.html">File mhd_sizes.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="mhd__util_8H.html">File mhd_util.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ppm_8H.html">File ppm.H</a></li>
@@ -226,6 +237,11 @@
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp">
+<span class="target" id="mhd__eigen_8H_1a1070afd5fb4eb786cecdb141c0da4c54"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_FORCE_INLINE</span> <span class="pre">mhd_eigen_coefficients</span> <span class="pre">eigen_coefficients</span> <span class="pre">(Real</span> <span class="pre">as,</span> <span class="pre">Real</span> <span class="pre">rho,</span> <span class="pre">Real</span> <span class="pre">bn,</span> <span class="pre">Real</span> <span class="pre">bt1,</span> <span class="pre">Real</span> <span class="pre">bt2)</span></span></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp">
 <span class="target" id="mhd__eigen_8H_1a87fbdf256a2d6a2985b439f2737993d8"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_FORCE_INLINE</span> <span class="pre">void</span> <span class="pre">evecx</span> <span class="pre">(Array2D&lt;</span> <span class="pre">Real,</span> <span class="pre">0,</span> <span class="pre">NEIGN-1,</span> <span class="pre">0,</span> <span class="pre">NEIGN-1</span> <span class="pre">&gt;</span> <span class="pre">&amp;leig,</span> <span class="pre">Array2D&lt;</span> <span class="pre">Real,</span> <span class="pre">0,</span> <span class="pre">NEIGN-1,</span> <span class="pre">0,</span> <span class="pre">NEIGN-1</span> <span class="pre">&gt;</span> <span class="pre">&amp;reig,</span> <span class="pre">const</span> <span class="pre">Real</span> <span class="pre">as_in,</span> <span class="pre">Array1D&lt;</span> <span class="pre">Real,</span> <span class="pre">0,</span> <span class="pre">NQ-1</span> <span class="pre">&gt;</span> <span class="pre">&amp;Q)</span></span></dt>
 <dd></dd></dl>
 
@@ -245,6 +261,46 @@
 <dd></dd></dl>
 
 </div>
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv422mhd_eigen_coefficients">
+<span id="_CPPv322mhd_eigen_coefficients"></span><span id="_CPPv222mhd_eigen_coefficients"></span><span id="mhd_eigen_coefficients"></span><span class="target" id="structmhd__eigen__coefficients"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">mhd_eigen_coefficients</span></span></span><a class="headerlink" href="#_CPPv422mhd_eigen_coefficients" title="Link to this definition"></a><br /></dt>
+<dd><div class="docutils container">
+<em>#include &lt;mhd_eigen.H&gt;</em></div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N22mhd_eigen_coefficients3alfE">
+<span id="_CPPv3N22mhd_eigen_coefficients3alfE"></span><span id="_CPPv2N22mhd_eigen_coefficients3alfE"></span><span id="mhd_eigen_coefficients::alf__Real"></span><span class="target" id="structmhd__eigen__coefficients_1a84b0055fa8b771517091c7430b49b073"></span><span class="n"><span class="pre">Real</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">alf</span></span></span><a class="headerlink" href="#_CPPv4N22mhd_eigen_coefficients3alfE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N22mhd_eigen_coefficients3alsE">
+<span id="_CPPv3N22mhd_eigen_coefficients3alsE"></span><span id="_CPPv2N22mhd_eigen_coefficients3alsE"></span><span id="mhd_eigen_coefficients::als__Real"></span><span class="target" id="structmhd__eigen__coefficients_1ab30fbd853e82ce1e20ab50fdf4cc1b91"></span><span class="n"><span class="pre">Real</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">als</span></span></span><a class="headerlink" href="#_CPPv4N22mhd_eigen_coefficients3alsE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N22mhd_eigen_coefficients5beta1E">
+<span id="_CPPv3N22mhd_eigen_coefficients5beta1E"></span><span id="_CPPv2N22mhd_eigen_coefficients5beta1E"></span><span id="mhd_eigen_coefficients::beta1__Real"></span><span class="target" id="structmhd__eigen__coefficients_1abbe571a7a71677050bbeac43b54e097e"></span><span class="n"><span class="pre">Real</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">beta1</span></span></span><a class="headerlink" href="#_CPPv4N22mhd_eigen_coefficients5beta1E" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N22mhd_eigen_coefficients5beta2E">
+<span id="_CPPv3N22mhd_eigen_coefficients5beta2E"></span><span id="_CPPv2N22mhd_eigen_coefficients5beta2E"></span><span id="mhd_eigen_coefficients::beta2__Real"></span><span class="target" id="structmhd__eigen__coefficients_1a30b8463a10a398eb3fa7ab51d8e571f8"></span><span class="n"><span class="pre">Real</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">beta2</span></span></span><a class="headerlink" href="#_CPPv4N22mhd_eigen_coefficients5beta2E" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N22mhd_eigen_coefficients3cffE">
+<span id="_CPPv3N22mhd_eigen_coefficients3cffE"></span><span id="_CPPv2N22mhd_eigen_coefficients3cffE"></span><span id="mhd_eigen_coefficients::cff__Real"></span><span class="target" id="structmhd__eigen__coefficients_1a1289901f142f822a4eb7738a3fa2fd43"></span><span class="n"><span class="pre">Real</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">cff</span></span></span><a class="headerlink" href="#_CPPv4N22mhd_eigen_coefficients3cffE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N22mhd_eigen_coefficients3cssE">
+<span id="_CPPv3N22mhd_eigen_coefficients3cssE"></span><span id="_CPPv2N22mhd_eigen_coefficients3cssE"></span><span id="mhd_eigen_coefficients::css__Real"></span><span class="target" id="structmhd__eigen__coefficients_1a6f067acc2329533885b7b7ed2157b3a4"></span><span class="n"><span class="pre">Real</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">css</span></span></span><a class="headerlink" href="#_CPPv4N22mhd_eigen_coefficients3cssE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+</div>
+</dd></dl>
+
 </section>
 
 
