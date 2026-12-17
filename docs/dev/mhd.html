@@ -170,8 +170,10 @@ for science simulations.  See the issues in the github repo.</p>
 \frac{\partial B_i}{\partial t} &amp;= -\frac{\partial}{\partial x_j} (U_j B_i - B_j U_i)\end{split}\]</div>
 <p>where</p>
 <div class="math notranslate nohighlight">
-\[p = p_g + \frac{1}{2} B^2\]</div>
-<p>and the <span class="math notranslate nohighlight">\(S\)</span> sources represent the hydrodynamical sources and
+\[\begin{split}p &amp;= p_g + \frac{1}{2} B^2 \\
+\rho E &amp;= \rho e_g + \frac{1}{2} \rho |\Ub|^2 + \frac{|{\bf B}|^2}{2\rho}\end{split}\]</div>
+<p>with <span class="math notranslate nohighlight">\(p_g\)</span> the gas pressure and <span class="math notranslate nohighlight">\(e_g\)</span> the gas specific internal energy.
+<span class="math notranslate nohighlight">\(S\)</span> sources represent the hydrodynamical sources and
 the remainder are reaction sources.  The MHD solver uses the same
 time-advancement driver as the hydrodynamic CTU driver
 (<a class="reference internal" href="FlowChart.html#sec-strangctu"><span class="std std-ref">Strang+CTU Evolution</span></a>), using Strang splitting for the reactions (by
