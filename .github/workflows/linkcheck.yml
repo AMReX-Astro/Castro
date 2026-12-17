@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  docs:
+  linkcheck:
     runs-on: ubuntu-latest
 
     steps:
