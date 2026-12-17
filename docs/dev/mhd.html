@@ -253,6 +253,13 @@ the same <code class="docutils literal notranslate"><span class="pre">plm_iorder
 Additionally, we have an option <code class="docutils literal notranslate"><span class="pre">mhd_limit_characteristic</span></code> that
 controls whether you want to do the slope limiting on the
 characteristic variables (the default) or the primitive variables.</p>
+<p>The final HLLD solves provide the time-centered normal velocity and
+gas pressure at each face.  As in CTU hydrodynamics, the update of
+<span class="math notranslate nohighlight">\(\rho e\)</span> uses the average gas pressure on opposite faces and
+the difference of their normal velocities to compute
+<span class="math notranslate nohighlight">\(-p \nabla \cdot \mathbf{u}\)</span> in each direction.  Characteristic
+tracing already accounts for compression, so this pressure work does
+not enter the interface predictor as a separate source.</p>
 </section>
 <section id="electric-update">
 <h2>Electric Update<a class="headerlink" href="#electric-update" title="Link to this heading"></a></h2>
