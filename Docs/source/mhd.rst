@@ -40,9 +40,11 @@ where
 
 .. math::
 
-   p = p_g + \frac{1}{2} B^2
+   p &= p_g + \frac{1}{2} B^2 \\
+   \rho E &= \rho e_g + \frac{1}{2} \rho |\Ub|^2 + \frac{|{\bf B}|^2}{2\rho}
 
-and the :math:`S` sources represent the hydrodynamical sources and
+with $p_g$ the gas pressure and $e_g$ the gas specific internal energy.
+:math:`S` sources represent the hydrodynamical sources and
 the remainder are reaction sources.  The MHD solver uses the same
 time-advancement driver as the hydrodynamic CTU driver
 (:ref:`sec:strangctu`), using Strang splitting for the reactions (by
@@ -101,6 +103,13 @@ Hydrodynamics Update
 We use piecewise linear or piecewise parabolic reconstruction with a
 characteristic projection and the full 12-Riemann solve corner
 transport upwind method.  The HLLD Riemann solver is used.
+
+When converting to primitive variables, Castro recovers the gas internal
+energy density as :math:`\rho e = \rho E - \rho |\mathbf{U}|^2/2 - B^2/2`
+using the cell-centered magnetic field. If this exceeds
+:math:`\eta_1 \rho E`, where :math:`\eta_1` is ``castro.dual_energy_eta1``,
+Castro uses it to compute the gas pressure. Otherwise it uses the
+separately evolved internal energy density (``UEINT``).
 
 Within the solver, we use the same indexing into the primitive state
 as defined in :ref:`table:primlist`, with the additions of ``QMAGX``,

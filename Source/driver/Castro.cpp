@@ -3706,6 +3706,14 @@ Castro::derive (const std::string& name,
 
     BL_PROFILE("Castro::derive()");
 
+#ifdef MHD
+    if (name == "eint_E") {
+        auto mf = std::make_unique<MultiFab>(grids, dmap, 1, ngrow);
+        derive(name, time, *mf, 0);
+        return mf;
+    }
+#endif
+
 #ifdef AMREX_PARTICLES
   return ParticleDerive(name,time,ngrow);
 #else
@@ -3723,6 +3731,37 @@ Castro::derive (const std::string& name,
     BL_PROFILE("Castro::derive()");
 
     AmrLevel::derive(name,time,mf,dcomp);
+
+#ifdef MHD
+    if (name == "eint_E") {
+        // AMReX packs the inputs of a derive into a single MultiFab.
+        // The three face fields have different centerings, so use their
+        // cell-centered derives to remove magnetic energy after ca_dereint1.
+        const int ngrow = mf.nGrowVect().max();
+        const auto rho = AmrLevel::derive("density", time, ngrow);
+        const auto Bx = AmrLevel::derive("B_x", time, ngrow);
+        const auto By = AmrLevel::derive("B_y", time, ngrow);
+        const auto Bz = AmrLevel::derive("B_z", time, ngrow);
+
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (Gpu::notInLaunchRegion())
+#endif
+        for (MFIter mfi(mf, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const auto e = mf.array(mfi);
+            const auto dens = rho->const_array(mfi);
+            const auto bx = Bx->const_array(mfi);
+            const auto by = By->const_array(mfi);
+            const auto bz = Bz->const_array(mfi);
+            amrex::ParallelFor(mfi.growntilebox(),
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            {
+                e(i,j,k,dcomp) -= 0.5_rt * (bx(i,j,k)*bx(i,j,k) +
+                                           by(i,j,k)*by(i,j,k) +
+                                           bz(i,j,k)*bz(i,j,k)) / dens(i,j,k);
+            });
+        }
+    }
+#endif
 }
 
 void

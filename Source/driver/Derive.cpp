@@ -50,7 +50,7 @@ extern "C"
       });
     }
 
-    void ca_dereint1(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/,
+    void ca_dereint1(const Box& bx, FArrayBox& derfab, int dcomp, int /*ncomp*/,
                      const FArrayBox& datfab, const Geometry& /*geom*/,
                      Real /*time*/, const int* /*bcrec*/, int /*level*/)
     {
@@ -67,7 +67,8 @@ extern "C"
         Real uy = dat(i,j,k,UMY)*rhoInv;
         Real uz = dat(i,j,k,UMZ)*rhoInv;
 
-        der(i,j,k,0) = dat(i,j,k,UEDEN)*rhoInv -
+        // In MHD, Castro::derive also subtracts the specific magnetic energy.
+        der(i,j,k,dcomp) = dat(i,j,k,UEDEN)*rhoInv -
           0.5_rt * (ux*ux + uy*uy + uz*uz);
       });
     }
