@@ -301,18 +301,18 @@ Castro::half_step(const Box& bx,
       ((Ed1(i+a1[0],j+a1[1],k+a1[2]) - Ed1(i,j,k)) -
        (Ed2(i+a2[0],j+a2[1],k+a2[2]) - Ed2(i,j,k)));
 
-    // For both in-plane components, omit the two differences along d
-    // in MM Eq. 46.  The normal predictor already includes this term.
+    // Miniati & Martin Eq. 46 incorrectly includes two differences along d,
+    // double-counting the normal predictor's contribution.  For both
+    // in-plane components we follow Gardiner & Stone (2008), Eqs. 54-55
+    // and 57-58, and keep only transverse electric field differences.
 
     // Bd1 -- this is one of the components of B in the plane of the face d
-    // Eq.46 in Miniati
 
     utmp[UMAGD1] = ur(i,j,k,UMAGD1) + sgn * 0.5_rt * hdtdx *
       ((Ed(i+err[0],j+err[1],k+err[2]) - Ed(i+erl[0],j+erl[1],k+erl[2])) +
        (Ed(i+elr[0],j+elr[1],k+elr[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])));
 
     // Bd2 -- this is the other component of B in the plane of the face d
-    // Eq. 46 in Miniati
 
     utmp[UMAGD2] = ur(i,j,k,UMAGD2) - sgn * 0.5_rt * hdtdx *
       ((Ed(i+err[0],j+err[1],k+err[2]) - Ed(i+elr[0],j+elr[1],k+elr[2])) +
