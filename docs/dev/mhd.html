@@ -222,6 +222,19 @@ contribution.</p>
 <p>We use piecewise linear or piecewise parabolic reconstruction with a
 characteristic projection and the full 12-Riemann solve corner
 transport upwind method.  The HLLD Riemann solver is used.</p>
+<p>Section 2.2.4 of <span class="bibtex-citation" id="id2">[<a class="reference internal" href="zreferences.html#id50" title="Francesco Miniati and Daniel F. Martin. CONSTRAINED-TRANSPORT MAGNETOHYDRODYNAMICS WITH ADAPTI VE MESH REFINEMENT IN CHARM. The Astrophysical Journal Supplement Series, 195(1):5, July 2011. URL: https://iopscience.iop.org/article/10.1088/0067-0049/195/1/5 (visited on 2020-05-01), doi:10.1088/0067-0049/195/1/5.">8</a>]</span> defines the conserved interface
+state <span class="math notranslate nohighlight">\(U^n_{i,\pm,d}\)</span> from the output of the normal predictor.
+Castro therefore omits the two face-normal differences in Eq. (46)
+to avoid counting the normal evolution twice.  For example, on an
+<span class="math notranslate nohighlight">\(x\)</span>-face, the predictor already includes
+<span class="math notranslate nohighlight">\(\partial E_z / \partial x\)</span> in the evolution of <span class="math notranslate nohighlight">\(B_y\)</span>.
+The CTU correction keeps only the two differences that average
+<span class="math notranslate nohighlight">\(-\partial E_x / \partial z\)</span> over the two <span class="math notranslate nohighlight">\(y\)</span>-faces of the
+cell.  This correction vanishes for flow varying only in <span class="math notranslate nohighlight">\(x\)</span>.</p>
+<p>Gardiner &amp; Stone <span class="bibtex-citation" id="id3">[<a class="reference internal" href="zreferences.html#id52" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport in three dimensions. Journal of Computational Physics, 227(8):4123-4141, April 2008. arXiv:0712.2634, doi:10.1016/j.jcp.2007.12.017.">42</a>]</span> (Eqs. (54)–(55) and (57)–(58)) and
+Stone et al. <span class="bibtex-citation" id="id4">[<a class="reference internal" href="zreferences.html#id67" title="James M. Stone, Thomas A. Gardiner, Peter Teuben, John F. Hawley, and Jacob B. Simon. Athena: A New Code for Astrophysical MHD. Astrophysical Journal Supplement Series, 178(1):137-177, September 2008. arXiv:0804.0402, doi:10.1086/588755.">67</a>]</span> (Eqs. (80)–(81)) likewise use only transverse
+electric field differences to correct the tangential magnetic field
+after the normal predictor.</p>
 <p>When converting to primitive variables, Castro recovers the gas internal
 energy density as <span class="math notranslate nohighlight">\(\rho e = \rho E - \rho |\mathbf{U}|^2/2 - B^2/2\)</span>
 using the cell-centered magnetic field. If this exceeds
@@ -245,7 +258,7 @@ characteristic variables (the default) or the primitive variables.</p>
 <h2>Electric Update<a class="headerlink" href="#electric-update" title="Link to this heading"></a></h2>
 <p>Coupled to the hydrodynamics update is the electric field update.
 Here we update the components of E using the contact upwind scheme
-first proposed in <span class="bibtex-citation" id="id2">[<a class="reference internal" href="zreferences.html#id51" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport. Journal of Computational Physics, 205(2):509-539, May 2005. arXiv:astro-ph/0501557, doi:10.1016/j.jcp.2004.11.016.">41</a>]</span>.  The updated electric field then
+first proposed in <span class="bibtex-citation" id="id5">[<a class="reference internal" href="zreferences.html#id51" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport. Journal of Computational Physics, 205(2):509-539, May 2005. arXiv:astro-ph/0501557, doi:10.1016/j.jcp.2004.11.016.">41</a>]</span>.  The updated electric field then
 gives the magnetic field via Faraday’s law and the discretization ensures
 that <span class="math notranslate nohighlight">\(\nabla \cdot {\bf B} = 0\)</span>.</p>
 </section>

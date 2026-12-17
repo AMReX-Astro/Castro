@@ -859,7 +859,7 @@ limiters is determined by castro.ppm_type.</p>
 of <span class="bibtex-citation" id="id9">[<a class="reference internal" href="zreferences.html#id13" title="P. Colella and M. D. Sekora. A limiter for PPM that preserves accuracy at smooth extrema. Journal of Computational Physics, 227:7069-7076, July 2008. doi:10.1016/j.jcp.2008.03.034.">30</a>]</span> to eliminate sensitivity due to roundoff error
 (modifications via personal communication with Colella).</p>
 <p>We also use characteristic tracing with corner coupling in 3D, as
-described in Miller &amp; Colella (2002) <span class="bibtex-citation" id="id10">[<a class="reference internal" href="zreferences.html#id14" title="G. H. Miller and P. Colella. A Conservative Three-Dimensional Eulerian Method for Coupled Solid-Fluid Shock Capturing. Journal of Computational Physics, 183:26-82, November 2002. doi:10.1006/jcph.2002.7158.">55</a>]</span>. We
+described in Miller &amp; Colella (2002) <span class="bibtex-citation" id="id10">[<a class="reference internal" href="zreferences.html#id14" title="G. H. Miller and P. Colella. A Conservative Three-Dimensional Eulerian Method for Coupled Solid-Fluid Shock Capturing. Journal of Computational Physics, 183:26-82, November 2002. doi:10.1006/jcph.2002.7158.">56</a>]</span>. We
 give full details of the new PPM algorithm, as it has not appeared before
 in the literature, and summarize the developments from Miller &amp;
 Colella.</p>
@@ -1237,7 +1237,7 @@ cases. Additionally, it is not specified at all how to reset momenta
 in such a case. Consequently, we desired to improve the situation by
 limiting fluxes such that negative densities could not occur, so that
 such a reset would in practice always be avoided. Our solution
-implements the positivity-preserving method of <span class="bibtex-citation" id="id14">[<a class="reference internal" href="zreferences.html#id20" title="X. Y. Hu, N. A. Adams, and C.-W. Shu. Positivity-preserving method for high-order conservative schemes solving compressible Euler equations. Journal of Computational Physics, 242:169-180, June 2013. URL: http://adsabs.harvard.edu/abs/2013JCoPh.242..169H, arXiv:1203.1540.">46</a>]</span>. This
+implements the positivity-preserving method of <span class="bibtex-citation" id="id14">[<a class="reference internal" href="zreferences.html#id20" title="X. Y. Hu, N. A. Adams, and C.-W. Shu. Positivity-preserving method for high-order conservative schemes solving compressible Euler equations. Journal of Computational Physics, 242:169-180, June 2013. URL: http://adsabs.harvard.edu/abs/2013JCoPh.242..169H, arXiv:1203.1540.">47</a>]</span>. This
 behavior is controlled by
 <code class="docutils literal notranslate"><span class="pre">castro.limit_fluxes_on_small_dens</span></code>.</p>
 <p>A hydrodynamical update to a zone can be broken down into an update
@@ -1267,7 +1267,7 @@ hold. In regions where the density is not at risk of going negative,
 <span class="math notranslate nohighlight">\(\theta \approx 1\)</span> and the original hydrodynamic update is recovered.
 Further discussion, including a proof of the method, a description of
 multi-dimensional effects, and test verification problems, can be
-found in <span class="bibtex-citation" id="id15">[<a class="reference internal" href="zreferences.html#id20" title="X. Y. Hu, N. A. Adams, and C.-W. Shu. Positivity-preserving method for high-order conservative schemes solving compressible Euler equations. Journal of Computational Physics, 242:169-180, June 2013. URL: http://adsabs.harvard.edu/abs/2013JCoPh.242..169H, arXiv:1203.1540.">46</a>]</span>.</p>
+found in <span class="bibtex-citation" id="id15">[<a class="reference internal" href="zreferences.html#id20" title="X. Y. Hu, N. A. Adams, and C.-W. Shu. Positivity-preserving method for high-order conservative schemes solving compressible Euler equations. Journal of Computational Physics, 242:169-180, June 2013. URL: http://adsabs.harvard.edu/abs/2013JCoPh.242..169H, arXiv:1203.1540.">47</a>]</span>.</p>
 </section>
 </section>
 <section id="hybrid-momentum">
@@ -1281,7 +1281,7 @@ Cartesian value.  We translate between these sets of momentum throughout the cod
 ultimately doing the conservative update in terms of the cylindrical momentum.  Additional
 source terms appear in this formulation, which are written out in <span class="bibtex-citation" id="id17">[<a class="reference internal" href="zreferences.html#id21" title="Z. D. Byerly, B. Adelstein-Lelbach, J. E. Tohline, and D. C. Marcello. A Hybrid Advection Scheme for Conserving Angular Momentum on a Refined Cartesian Mesh. Astrophysical Journal Supplement Series, 212:23, June 2014. arXiv:1404.5942, doi:10.1088/0067-0049/212/2/23.">26</a>]</span>.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">rotating_torus</span></code> problem gives a good test for this.  This problem
-originated with <span class="bibtex-citation" id="id18">[<a class="reference internal" href="zreferences.html#id22" title="J. C. B. Papaloizou and J. E. Pringle. The dynamical stability of differentially rotating discs with constant specific angular momentum. Monthly Notices of the Royal Astronomical Society, 208:721-750, June 1984. URL: http://adsabs.harvard.edu/abs/1984MNRAS.208..721P.">61</a>]</span>.  The
+originated with <span class="bibtex-citation" id="id18">[<a class="reference internal" href="zreferences.html#id22" title="J. C. B. Papaloizou and J. E. Pringle. The dynamical stability of differentially rotating discs with constant specific angular momentum. Monthly Notices of the Royal Astronomical Society, 208:721-750, June 1984. URL: http://adsabs.harvard.edu/abs/1984MNRAS.208..721P.">62</a>]</span>.  The
 problem is initialized as a torus with constant specific angular
 momentum, as shown below:</p>
 <figure class="align-default" id="id23">
