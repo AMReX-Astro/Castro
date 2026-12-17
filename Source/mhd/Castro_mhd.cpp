@@ -46,6 +46,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
     {
 
       FArrayBox flux[AMREX_SPACEDIM], E[AMREX_SPACEDIM];
+      FArrayBox qe[AMREX_SPACEDIM];
 
       FArrayBox q;
       FArrayBox qaux;
@@ -137,29 +138,37 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           const Box& nbye = amrex::grow(nby, IntVect(3, 2, 3));
           const Box& nbze = amrex::grow(nbz, IntVect(3, 3, 2));
 
-          // Store the normal velocity and gas pressure after the final fluxes.
-          flux[0].resize(nbxf, NUM_STATE+3 + MHD_NGDNV);
-          auto qx_gdnv = flux[0].array(NUM_STATE+3);
+          flux[0].resize(nbxf, NUM_STATE+3);
           auto flxx_arr = flux[0].array();
           auto elix_flxx = flux[0].elixir();
+
+          qe[0].resize(nbxf, MHD_NGDNV);
+          auto qx_gdnv = qe[0].array();
+          auto elix_qx_gdnv = qe[0].elixir();
 
           E[0].resize(nbxe);
           auto Ex_arr = E[0].array();
           auto elix_Ex = E[0].elixir();
 
-          flux[1].resize(nbyf, NUM_STATE+3 + MHD_NGDNV);
-          auto qy_gdnv = flux[1].array(NUM_STATE+3);
+          flux[1].resize(nbyf, NUM_STATE+3);
           auto flxy_arr = flux[1].array();
           auto elix_flxy = flux[1].elixir();
+
+          qe[1].resize(nbyf, MHD_NGDNV);
+          auto qy_gdnv = qe[1].array();
+          auto elix_qy_gdnv = qe[1].elixir();
 
           E[1].resize(nbye);
           auto Ey_arr = E[1].array();
           auto elix_Ey = E[1].elixir();
 
-          flux[2].resize(nbzf, NUM_STATE+3 + MHD_NGDNV);
-          auto qz_gdnv = flux[2].array(NUM_STATE+3);
+          flux[2].resize(nbzf, NUM_STATE+3);
           auto flxz_arr = flux[2].array();
           auto elix_flxz = flux[2].elixir();
+
+          qe[2].resize(nbzf, MHD_NGDNV);
+          auto qz_gdnv = qe[2].array();
+          auto elix_qz_gdnv = qe[2].elixir();
 
           E[2].resize(nbze);
           auto Ez_arr = E[2].array();
