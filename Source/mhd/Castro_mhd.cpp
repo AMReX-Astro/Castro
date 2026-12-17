@@ -2,6 +2,7 @@
 
 #include <advection_util.H>
 #include <flatten.H>
+#include <mhd_sizes.H>
 
 using namespace amrex;
 
@@ -136,7 +137,9 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           const Box& nbye = amrex::grow(nby, IntVect(3, 2, 3));
           const Box& nbze = amrex::grow(nbz, IntVect(3, 3, 2));
 
-          flux[0].resize(nbxf, NUM_STATE+3);
+          // Store the normal velocity and gas pressure after the final fluxes.
+          flux[0].resize(nbxf, NUM_STATE+3 + MHD_NGDNV);
+          auto qx_gdnv = flux[0].array(NUM_STATE+3);
           auto flxx_arr = flux[0].array();
           auto elix_flxx = flux[0].elixir();
 
@@ -144,7 +147,8 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           auto Ex_arr = E[0].array();
           auto elix_Ex = E[0].elixir();
 
-          flux[1].resize(nbyf, NUM_STATE+3);
+          flux[1].resize(nbyf, NUM_STATE+3 + MHD_NGDNV);
+          auto qy_gdnv = flux[1].array(NUM_STATE+3);
           auto flxy_arr = flux[1].array();
           auto elix_flxy = flux[1].elixir();
 
@@ -152,7 +156,8 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           auto Ey_arr = E[1].array();
           auto elix_Ey = E[1].elixir();
 
-          flux[2].resize(nbzf, NUM_STATE+3);
+          flux[2].resize(nbzf, NUM_STATE+3 + MHD_NGDNV);
+          auto qz_gdnv = flux[2].array(NUM_STATE+3);
           auto flxz_arr = flux[2].array();
           auto elix_flxz = flux[2].elixir();
 
@@ -542,7 +547,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           // We need to compute these on a box 1 larger in the transverse directions
           // than we'd need for hydro alone due to the electric update
 
-          hlld(nbx1, qtmp_left_arr, qtmp_right_arr, flux[0].array(), 0);
+          hlld(nbx1, qtmp_left_arr, qtmp_right_arr, flxx_arr, 0, qx_gdnv);
 
           // for y direction
           const Box& nby1 = amrex::grow(nby, IntVect(1, 0, 1));
@@ -554,7 +559,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
                     Ey_arr, Ex_arr, Ez_arr,
                     1, 0, 2, dt);
 
-          hlld(nby1, qtmp_left_arr, qtmp_right_arr, flux[1].array(), 1);
+          hlld(nby1, qtmp_left_arr, qtmp_right_arr, flxy_arr, 1, qy_gdnv);
 
           // for z direction
           const Box& nbz1 = amrex::grow(nbz, IntVect(1, 1, 0));
@@ -566,7 +571,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
                     Ez_arr, Ex_arr, Ey_arr,
                     2, 0, 1, dt);
 
-          hlld(nbz1, qtmp_left_arr, qtmp_right_arr, flux[2].array(), 2);
+          hlld(nbz1, qtmp_left_arr, qtmp_right_arr, flxz_arr, 2, qz_gdnv);
 
 
           // MM CTU Step 10
@@ -635,7 +640,8 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
 
           // Conservative update
 
-          consup_mhd(bx, dt, update_arr, flxx_arr, flxy_arr, flxz_arr);
+          consup_mhd(bx, dt, update_arr, flxx_arr, flxy_arr, flxz_arr,
+                     qx_gdnv, qy_gdnv, qz_gdnv);
 
           // magnetic update
 

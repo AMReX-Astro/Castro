@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+  * Fix double-counting of pressure work in the MHD predictor by using
+    HLLD face states for the internal energy update (issue #3450).
+
 ## 26.12
 
   * some makefile / build system fixes (#3423)
