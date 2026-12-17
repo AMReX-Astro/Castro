@@ -242,14 +242,6 @@ Castro::half_step(const Box& bx,
   int elr[3] = {};
   int ell[3] = {};
 
-  int e1rr[3] = {};
-  int e1rl[3] = {};
-  int e1lr[3] = {};
-
-  int e2rr[3] = {};
-  int e2rl[3] = {};
-  int e2lr[3] = {};
-
   Real hdtdx = 0.5_rt * dt / dx[d];
   int sgn = -1 * epsilon_ijk(d, d1, d2);
 
@@ -269,22 +261,6 @@ Castro::half_step(const Box& bx,
   erl[d1] = 1;
 
   elr[d2] = 1;
-
-  // for Ed1
-  e1rr[d] = 1;
-  e1rr[d2] = 1;
-
-  e1lr[d2] = 1;
-
-  e1rl[d] = 1;
-
-  // for Ed2
-  e2rr[d] = 1;
-  e2rr[d1] = 1;
-
-  e2lr[d1] = 1;
-
-  e2rl[d] = 1;
 
   // for the normal component of B
   a1[d2] = 1;  // shift on first term of Ed1 subtraction, in d2 direction
@@ -325,23 +301,22 @@ Castro::half_step(const Box& bx,
       ((Ed1(i+a1[0],j+a1[1],k+a1[2]) - Ed1(i,j,k)) -
        (Ed2(i+a2[0],j+a2[1],k+a2[2]) - Ed2(i,j,k)));
 
+    // For both in-plane components, omit the two differences along d
+    // in MM Eq. 46.  The normal predictor already includes this term.
+
     // Bd1 -- this is one of the components of B in the plane of the face d
     // Eq.46 in Miniati
 
     utmp[UMAGD1] = ur(i,j,k,UMAGD1) + sgn * 0.5_rt * hdtdx *
       ((Ed(i+err[0],j+err[1],k+err[2]) - Ed(i+erl[0],j+erl[1],k+erl[2])) +
-       (Ed(i+elr[0],j+elr[1],k+elr[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])) -
-       (Ed2(i+e2rr[0],j+e2rr[1],k+e2rr[2]) - Ed2(i+e2lr[0],j+e2lr[1],k+e2lr[2])) -
-       (Ed2(i+e2rl[0],j+e2rl[1],k+e2rl[2]) - Ed2(i+ell[0],j+ell[1],k+ell[2])));
+       (Ed(i+elr[0],j+elr[1],k+elr[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])));
 
     // Bd2 -- this is the other component of B in the plane of the face d
     // Eq. 46 in Miniati
 
     utmp[UMAGD2] = ur(i,j,k,UMAGD2) - sgn * 0.5_rt * hdtdx *
       ((Ed(i+err[0],j+err[1],k+err[2]) - Ed(i+elr[0],j+elr[1],k+elr[2])) +
-       (Ed(i+erl[0],j+erl[1],k+erl[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])) -
-       (Ed1(i+e1rr[0],j+e1rr[1],k+e1rr[2]) - Ed1(i+e1lr[0],j+e1lr[1],k+e1lr[2])) -
-       (Ed1(i+e1rl[0],j+e1rl[1],k+e1rl[2]) - Ed1(i+ell[0],j+ell[1],k+ell[2])));
+       (Ed(i+erl[0],j+erl[1],k+erl[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])));
 
     // convert to primitive
 
@@ -370,15 +345,6 @@ Castro::half_step(const Box& bx,
     erl[d] -= 1;
     elr[d] -= 1;
     ell[d] -= 1;
-
-    e1rr[d] -= 1;
-    e1rl[d] -= 1;
-    e1lr[d] -= 1;
-
-    e2rr[d] -= 1;
-    e2rl[d] -= 1;
-    e2lr[d] -= 1;
-
 
   amrex::ParallelFor(bx,
   [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -417,17 +383,13 @@ Castro::half_step(const Box& bx,
 
     utmp[UMAGD1] = ul(i,j,k,UMAGD1) + sgn * 0.5_rt * hdtdx *
       ((Ed(i+err[0],j+err[1],k+err[2]) - Ed(i+erl[0],j+erl[1],k+erl[2])) +
-       (Ed(i+elr[0],j+elr[1],k+elr[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])) -
-       (Ed2(i+e2rr[0],j+e2rr[1],k+e2rr[2]) - Ed2(i+e2lr[0],j+e2lr[1],k+e2lr[2])) -
-       (Ed2(i+e2rl[0],j+e2rl[1],k+e2rl[2]) - Ed2(i+ell[0],j+ell[1],k+ell[2])));
+       (Ed(i+elr[0],j+elr[1],k+elr[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])));
 
     // Bd2 -- second component on face d, eq. 46 in Miniati
 
     utmp[UMAGD2] = ul(i,j,k,UMAGD2) - sgn * 0.5_rt * hdtdx *
       ((Ed(i+err[0],j+err[1],k+err[2]) - Ed(i+elr[0],j+elr[1],k+elr[2])) +
-       (Ed(i+erl[0],j+erl[1],k+erl[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])) -
-       (Ed1(i+e1rr[0],j+e1rr[1],k+e1rr[2]) - Ed1(i+e1lr[0],j+e1lr[1],k+e1lr[2])) -
-       (Ed1(i+e1rl[0],j+e1rl[1],k+e1rl[2]) - Ed1(i+ell[0],j+ell[1],k+ell[2])));
+       (Ed(i+erl[0],j+erl[1],k+erl[2]) - Ed(i+ell[0],j+ell[1],k+ell[2])));
 
     // convert to primitive
 

@@ -104,6 +104,16 @@ We use piecewise linear or piecewise parabolic reconstruction with a
 characteristic projection and the full 12-Riemann solve corner
 transport upwind method.  The HLLD Riemann solver is used.
 
+Section 2.2.4 of :cite:`miniati_martin` defines the conserved interface
+state :math:`U^n_{i,\pm,d}` from the output of the normal predictor.
+Castro therefore omits the two face-normal differences in Eq. (46)
+to avoid counting the normal evolution twice.  For example, on an
+:math:`x`-face, the predictor already includes
+:math:`\partial E_z / \partial x` in the evolution of :math:`B_y`.
+The CTU correction keeps only the two differences that average
+:math:`-\partial E_x / \partial z` over the two :math:`y`-faces of the
+cell.  This correction vanishes for flow varying only in :math:`x`.
+
 When converting to primitive variables, Castro recovers the gas internal
 energy density as :math:`\rho e = \rho E - \rho |\mathbf{U}|^2/2 - B^2/2`
 using the cell-centered magnetic field. If this exceeds
