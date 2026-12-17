@@ -102,6 +102,13 @@ We use piecewise linear or piecewise parabolic reconstruction with a
 characteristic projection and the full 12-Riemann solve corner
 transport upwind method.  The HLLD Riemann solver is used.
 
+When converting to primitive variables, Castro recovers the gas internal
+energy density as :math:`\rho e = \rho E - \rho |\mathbf{U}|^2/2 - B^2/2`
+using the cell-centered magnetic field. If this exceeds
+:math:`\eta_1 \rho E`, where :math:`\eta_1` is ``castro.dual_energy_eta1``,
+Castro uses it to compute the gas pressure. Otherwise it uses the
+separately evolved internal energy density (``UEINT``).
+
 Within the solver, we use the same indexing into the primitive state
 as defined in :ref:`table:primlist`, with the additions of ``QMAGX``,
 ``QMAGY``, and ``QMAGZ`` for the cell-centered magnetic field

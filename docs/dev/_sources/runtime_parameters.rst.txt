@@ -130,11 +130,16 @@ namespace: ``castro``
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``dual_energy_eta1``                       | Threshold value of (E - K) / E such that above eta1, the    | 1.0e0                       |
 |                                            | hydrodynamic pressure is derived from E - K; otherwise, we  |                             |
-|                                            | use the internal energy variable UEINT.                     |                             |
+|                                            | use the internal energy variable UEINT. In MHD, subtract    |                             |
+|                                            | the cell-centered magnetic energy density from E - K in     |                             |
+|                                            | both the threshold test and the internal energy             |                             |
+|                                            | calculation.                                                |                             |
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``dual_energy_eta2``                       | Threshold value of (E - K) / E such that above eta2, we     | 1.0e-4                      |
 |                                            | update the internal energy variable UEINT to match E - K.   |                             |
-|                                            | Below this, UEINT remains unchanged.                        |                             |
+|                                            | Below this, UEINT remains unchanged. In MHD, subtract the   |                             |
+|                                            | cell-centered magnetic energy density from E - K in both    |                             |
+|                                            | the threshold test and the internal energy calculation.     |                             |
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``use_pslope``                             | for the piecewise linear or piecewise parabolic             | 0                           |
 |                                            | reconstruction, do we subtract off :math:`(\rho g)` from    |                             |
