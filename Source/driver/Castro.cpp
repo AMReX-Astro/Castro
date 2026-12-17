@@ -4091,27 +4091,22 @@ Castro::computeTemp(
           }
 #endif
 
-          eos(eos_input_re, eos_state);
+          if (castro::clamp_ambient_temp &&
+              eos_state.rho <= castro::ambient_safety_factor * ambient::ambient_state[URHO]) {
+              // Evaluate the ambient temperature at the local density and composition.
+              eos_state.T = ambient::ambient_state[UTEMP];
+              eos(eos_input_rt, eos_state);
+
+              u(i,j,k,UEINT) = u(i,j,k,URHO) * eos_state.e;
+              u(i,j,k,UEDEN) = u(i,j,k,UEINT) + 0.5_rt * rhoInv * (u(i,j,k,UMX) * u(i,j,k,UMX) +
+                                                                   u(i,j,k,UMY) * u(i,j,k,UMY) +
+                                                                   u(i,j,k,UMZ) * u(i,j,k,UMZ));
+          } else {
+              eos(eos_input_re, eos_state);
+          }
 
           u(i,j,k,UTEMP) = eos_state.T;
-
       });
-
-      if (clamp_ambient_temp == 1) {
-          amrex::ParallelFor(bx,
-          [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
-          {
-              Real rhoInv = 1.0_rt / u(i,j,k,URHO);
-
-              if (u(i,j,k,URHO) <= castro::ambient_safety_factor * ambient::ambient_state[URHO]) {
-                  u(i,j,k,UTEMP) = ambient::ambient_state[UTEMP];
-                  u(i,j,k,UEINT) = ambient::ambient_state[UEINT] * (u(i,j,k,URHO) * rhoInv);
-                  u(i,j,k,UEDEN) = u(i,j,k,UEINT) + 0.5_rt * rhoInv * (u(i,j,k,UMX) * u(i,j,k,UMX) +
-                                                                       u(i,j,k,UMY) * u(i,j,k,UMY) +
-                                                                       u(i,j,k,UMZ) * u(i,j,k,UMZ));
-              }
-          });
-      }
   }
 
 #ifdef TRUE_SDC
