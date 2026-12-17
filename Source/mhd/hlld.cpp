@@ -147,20 +147,20 @@ Castro::hlld(const Box& bx,
     Real caL  = BL2 / qL(QRHO); // Magnetic Speeds
     Real caR  = BR2 / qR(QRHO);
 
-    Real canL = qL(QMAGN) * qL(QMAGN) / qL(QRHO);
-    Real canR = qR(QMAGN) * qR(QMAGN) / qR(QRHO);
+    Real catL = (qL(QMAGP1) * qL(QMAGP1) + qL(QMAGP2) * qL(QMAGP2)) / qL(QRHO);
+    Real catR = (qR(QMAGP1) * qR(QMAGP1) + qR(QMAGP2) * qR(QMAGP2)) / qR(QRHO);
 
     // fast waves
     // cf as in equation (3) of HLLD paper (Miyoshi and Kusano)
 
-    Real cfL2 = std::sqrt(0.5_rt * ((asL + caL) + std::sqrt((asL + caL)*(asL + caL) - 4.0_rt * asL * canL)));
-    Real cfR = std::sqrt(0.5_rt * ((asR + caR) + std::sqrt((asR + caR)*(asR + caR) - 4.0_rt * asR * canR)));
+    Real cfL = std::sqrt(magnetosonic_speeds(asL, caL, catL).fast);
+    Real cfR = std::sqrt(magnetosonic_speeds(asR, caR, catR).fast);
 
     // Riemann Speeds
     // sL and sR, eq.(12) (Miyoshi and Kusano)
 
-    Real sL = amrex::min(qL(QVELN) - cfL2, qR(QVELN) - cfR);
-    Real sR = amrex::max(qL(QVELN) + cfL2, qR(QVELN) + cfR);
+    Real sL = amrex::min(qL(QVELN) - cfL, qR(QVELN) - cfR);
+    Real sR = amrex::max(qL(QVELN) + cfL, qR(QVELN) + cfR);
 
     // Pressures in the Riemann Fan
 

@@ -18,30 +18,25 @@ evals(Array1D<Real, 0, NEIGN-1>& lam,
 
   int QUN;
   Real cad; // Alfven
-  Real cs;  // slow
-  Real cf;  // fast
+  Real cat; // transverse Alfven speed squared
 
   Real as = as_in * as_in;
 
   if (dir == 0) {
     QUN = QU;
     cad = (Q(QMAGX)*Q(QMAGX)) / Q(QRHO);
-    cs = 0.5_rt * ((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-    cf = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-
+    cat = (Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
   } else if (dir == 1) {
     QUN = QV;
     cad = (Q(QMAGY)*Q(QMAGY)) / Q(QRHO);
-    cs = 0.5_rt * ((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-    cf = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-
+    cat = (Q(QMAGX)*Q(QMAGX) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
   } else {
     QUN = QW;
     cad = (Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-    cs = 0.5_rt * ((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-    cf = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-
+    cat = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY)) / Q(QRHO);
   }
+
+  const auto [cf, cs] = magnetosonic_speeds(as, ca, cat);
 
   // eigenvalues
   lam(0) = Q(QUN) - std::sqrt(cf);
@@ -71,15 +66,8 @@ evecx(Array2D<Real, 0, NEIGN-1, 0, NEIGN-1>& leig,
   // Alfven
 
   Real ca = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-  Real cax = (Q(QMAGX)*Q(QMAGX)) / Q(QRHO);
-
-  // Slow
-
-  Real csx = 0.5_rt*((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cax));
-
-  // Fast
-
-  Real cfx = 0.5_rt*((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cax));
+  Real cat = (Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
+  const auto [cfx, csx] = magnetosonic_speeds(as, ca, cat);
 
   // useful constants
 
@@ -275,15 +263,8 @@ evecy(Array2D<Real, 0, NEIGN-1, 0, NEIGN-1>& leig,
   // Alfven
 
   Real ca = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-  Real cay = (Q(QMAGY)*Q(QMAGY)) / Q(QRHO);
-
-  // Slow
-
-  Real csy = 0.5_rt*((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cay));
-
-  // Fast
-
-  Real cfy = 0.5_rt*((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cay));
+  Real cat = (Q(QMAGX)*Q(QMAGX) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
+  const auto [cfy, csy] = magnetosonic_speeds(as, ca, cat);
 
   // useful constants
 
@@ -476,15 +457,8 @@ evecz(Array2D<Real, 0, NEIGN-1, 0, NEIGN-1>& leig,
   // Alfven
 
   Real ca = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-  Real caz = (Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-
-  // Slow
-
-  Real csz = 0.5_rt*((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*caz));
-
-  // Fast
-
-  Real cfz = 0.5_rt*((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*caz));
+  Real cat = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY)) / Q(QRHO);
+  const auto [cfz, csz] = magnetosonic_speeds(as, ca, cat);
 
   // useful constants
 
