@@ -151,7 +151,14 @@
 <li class="toctree-l2"><a class="reference internal" href="hybrid_8H.html">File hybrid.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="mhd__eigen_8H.html">File mhd_eigen.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="mhd__sizes_8H.html">File mhd_sizes.H</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">File mhd_util.H</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">File mhd_util.H</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#_CPPv427magnetosonic_speeds_squared"><code class="docutils literal notranslate"><span class="pre">magnetosonic_speeds_squared</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#_CPPv4N27magnetosonic_speeds_squared4fastE"><code class="docutils literal notranslate"><span class="pre">fast</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#_CPPv4N27magnetosonic_speeds_squared4slowE"><code class="docutils literal notranslate"><span class="pre">slow</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="ppm_8H.html">File ppm.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="problem__bc__fill_8H.html">File problem_bc_fill.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="problem__checkpoint_8H.html">File problem_checkpoint.H</a></li>
@@ -221,7 +228,7 @@
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-functions">Functions</p>
 <dl class="cpp function">
 <dt class="sig sig-object cpp">
-<span class="target" id="mhd__util_8H_1ad3a12c84c10fcc9b02ec84ce5fcc4be5"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_FORCE_INLINE</span> <span class="pre">void</span> <span class="pre">eos_soundspeed_mhd</span> <span class="pre">(Real</span> <span class="pre">&amp;c,</span> <span class="pre">Real</span> <span class="pre">as,</span> <span class="pre">Real</span> <span class="pre">ca,</span> <span class="pre">Real</span> <span class="pre">bd)</span></span></dt>
+<span class="target" id="mhd__util_8H_1a083ebfc8daaebe067a344b3029812f35"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_FORCE_INLINE</span> <span class="pre">magnetosonic_speeds_squared</span> <span class="pre">magnetosonic_speeds</span> <span class="pre">(Real</span> <span class="pre">as,</span> <span class="pre">Real</span> <span class="pre">ca,</span> <span class="pre">Real</span> <span class="pre">cat)</span></span></dt>
 <dd></dd></dl>
 
 <dl class="cpp function">
@@ -250,6 +257,26 @@
 <dd></dd></dl>
 
 </div>
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv427magnetosonic_speeds_squared">
+<span id="_CPPv327magnetosonic_speeds_squared"></span><span id="_CPPv227magnetosonic_speeds_squared"></span><span id="magnetosonic_speeds_squared"></span><span class="target" id="structmagnetosonic__speeds__squared"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">magnetosonic_speeds_squared</span></span></span><a class="headerlink" href="#_CPPv427magnetosonic_speeds_squared" title="Link to this definition"></a><br /></dt>
+<dd><div class="docutils container">
+<em>#include &lt;mhd_util.H&gt;</em></div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N27magnetosonic_speeds_squared4fastE">
+<span id="_CPPv3N27magnetosonic_speeds_squared4fastE"></span><span id="_CPPv2N27magnetosonic_speeds_squared4fastE"></span><span id="magnetosonic_speeds_squared::fast__Real"></span><span class="target" id="structmagnetosonic__speeds__squared_1aa09ac1d17756e87d126711f181815d77"></span><span class="n"><span class="pre">Real</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">fast</span></span></span><a class="headerlink" href="#_CPPv4N27magnetosonic_speeds_squared4fastE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N27magnetosonic_speeds_squared4slowE">
+<span id="_CPPv3N27magnetosonic_speeds_squared4slowE"></span><span id="_CPPv2N27magnetosonic_speeds_squared4slowE"></span><span id="magnetosonic_speeds_squared::slow__Real"></span><span class="target" id="structmagnetosonic__speeds__squared_1af9e5fd843a74393efd97a61101848bf0"></span><span class="n"><span class="pre">Real</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">slow</span></span></span><a class="headerlink" href="#_CPPv4N27magnetosonic_speeds_squared4slowE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+</div>
+</dd></dl>
+
 </section>
 
 
