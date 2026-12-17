@@ -203,6 +203,9 @@ in the x-direction this would be <span class="math notranslate nohighlight">\(q_
 <span class="math notranslate nohighlight">\(E_{x,i,j-1/2,k-1/2}\)</span></p></li>
 </ul>
 </div></blockquote>
+<p>To check the divergence constraint, include <code class="docutils literal notranslate"><span class="pre">Div_B</span></code> in
+<code class="docutils literal notranslate"><span class="pre">amr.derive_plot_vars</span></code>.  Castro computes this cell-centered divergence
+from the magnetic field on the six faces of each cell.</p>
 </section>
 <section id="problem-initialization">
 <h2>Problem Initialization<a class="headerlink" href="#problem-initialization" title="Link to this heading"></a></h2>

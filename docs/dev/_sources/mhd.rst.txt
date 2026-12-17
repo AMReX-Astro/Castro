@@ -78,6 +78,10 @@ conventions:
   * ``Ex(i,j,k)`` is the edge-centered x-component of the electric field,
     :math:`E_{x,i,j-1/2,k-1/2}`
 
+To check the divergence constraint, include ``Div_B`` in
+``amr.derive_plot_vars``.  Castro computes this cell-centered divergence
+from the magnetic field on the six faces of each cell.
+
 
 Problem Initialization
 ======================
