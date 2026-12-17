@@ -216,7 +216,6 @@
 [*] problem.max_base_tagging_level = 2
     integrator.X_reject_buffer = 1
     integrator.call_eos_in_rhs = 1
-    integrator.integrate_energy = 1
     integrator.jacobian = 1
     integrator.burner_verbose = 0
 [*] integrator.rtol_spec = 1e-06
