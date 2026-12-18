@@ -165,3 +165,15 @@ Here we update the components of E using the contact upwind scheme
 first proposed in :cite:`GS2005`.  The updated electric field then
 gives the magnetic field via Faraday's law and the discretization ensures
 that :math:`\nabla \cdot {\bf B} = 0`.
+
+Measuring Convergence
+=====================
+
+The ``CircularAlfven`` problem setup can be used to measure convergence.
+This sets up a circularly polarized Alfven wave, whose direction can
+be set to an arbitrary angle (with the default ``inputs``, it moves
+in the x-y plane).
+
+This problem has an analytic solution (see Gardiner & Stone :cite:`GS2008`),
+and the problem setup computes the norm of the error against the analytic
+solution automatically at the end of the simulation.

@@ -89,6 +89,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#problem-initialization">Problem Initialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#hydrodynamics-update">Hydrodynamics Update</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#electric-update">Electric Update</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#measuring-convergence">Measuring Convergence</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="gravity.html">Gravity</a></li>
@@ -275,6 +276,16 @@ Here we update the components of E using the contact upwind scheme
 first proposed in <span class="bibtex-citation" id="id5">[<a class="reference internal" href="zreferences.html#id51" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport. Journal of Computational Physics, 205(2):509-539, May 2005. arXiv:astro-ph/0501557, doi:10.1016/j.jcp.2004.11.016.">41</a>]</span>.  The updated electric field then
 gives the magnetic field via Faraday’s law and the discretization ensures
 that <span class="math notranslate nohighlight">\(\nabla \cdot {\bf B} = 0\)</span>.</p>
+</section>
+<section id="measuring-convergence">
+<h2>Measuring Convergence<a class="headerlink" href="#measuring-convergence" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">CircularAlfven</span></code> problem setup can be used to measure convergence.
+This sets up a circularly polarized Alfven wave, whose direction can
+be set to an arbitrary angle (with the default <code class="docutils literal notranslate"><span class="pre">inputs</span></code>, it moves
+in the x-y plane).</p>
+<p>This problem has an analytic solution (see Gardiner &amp; Stone <span class="bibtex-citation" id="id6">[<a class="reference internal" href="zreferences.html#id52" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport in three dimensions. Journal of Computational Physics, 227(8):4123-4141, April 2008. arXiv:0712.2634, doi:10.1016/j.jcp.2007.12.017.">42</a>]</span>),
+and the problem setup computes the norm of the error against the analytic
+solution automatically at the end of the simulation.</p>
 </section>
 </section>
 
