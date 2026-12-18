@@ -117,14 +117,5 @@ The observed order of convergence is
 Check the maximum absolute `Div_B` separately. It should remain near roundoff.
 
 For the default domain, double all three cell counts together to keep the
-cells cubic. Use the same CFL number at every resolution. For example,
-
-```bash
-for n in 32 64 128; do
-    ./Castro3d.gnu.ex inputs amr.n_cell="$n $n $((n / 4))" \
-        amr.plot_file="n${n}_plt"
-done
-```
-
-Repeat with `castro.ppm_type=1` for PPM, using a different plotfile
-prefix. The default is PLM (`castro.ppm_type=0`).
+cells cubic. Use the same CFL number at every resolution.  The script
+``converge.sh`` will automate this.
