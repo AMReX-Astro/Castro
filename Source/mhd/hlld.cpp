@@ -1,6 +1,7 @@
 #include <Castro.H>
 
 #include <mhd_util.H>
+#include <limits>
 
 using namespace amrex;
 
@@ -170,9 +171,12 @@ Castro::hlld(const Box& bx,
 
     // sM -- the entropy wave, eq.(38)
 
-    Real sM  = ((sR - qR(QVELN)) * qR(QRHO) * qR(QVELN) - (sL - qL(QVELN)) * qL(QRHO) * qL(QVELN) -
-           ptR + ptL) /
-      ((sR - qR(QVELN)) * qR(QRHO) - (sL - qL(QVELN)) * qL(QRHO));
+    // Use jumps so identical states give sM = u exactly. Roundoff in
+    // sM - u is amplified when the fast and Alfven waves nearly coincide.
+    const Real massL = qL(QRHO) * (sL - qL(QVELN));
+    const Real massR = qR(QRHO) * (sR - qR(QVELN));
+    const Real sM = qL(QVELN) +
+        (massR * (qR(QVELN) - qL(QVELN)) + (ptL - ptR)) / (massR - massL);
 
 
     // pst, eq.(41) (pstar_total)
@@ -213,30 +217,39 @@ Castro::hlld(const Box& bx,
     // Perpendicular dir (Eq 44)
     // Second Perpendicular dir (Eq 46)
 
-    Real denom_upL = qL(QRHO) * (sL - qL(QVELN)) * (sL - sM) - qL(QMAGN) * qL(QMAGN);
-    Real denom_upR = qR(QRHO) * (sR - qR(QVELN)) * (sR - sM) - qR(QMAGN)*qR(QMAGN);
+    // The transverse velocity and field share a denominator with pressure
+    // units. Test for cancellation relative to the two terms on each side.
+    const Real aL = massL * (sL - sM);
+    const Real aR = massR * (sR - sM);
+    const Real bn2L = qL(QMAGN) * qL(QMAGN);
+    const Real bn2R = qR(QMAGN) * qR(QMAGN);
+    const Real denom_L = aL - bn2L;
+    const Real denom_R = aR - bn2R;
+    constexpr Real tol = 64.0_rt * std::numeric_limits<Real>::epsilon();
+    const bool degL = std::abs(denom_L) <= tol * (std::abs(aL) + bn2L);
+    const bool degR = std::abs(denom_R) <= tol * (std::abs(aR) + bn2R);
 
-    if (std::abs(denom_upL) < 1.e-14_rt) {
+    if (degL) {
       UsL(UMP1) = qL(QVELP1);
       UsL(UMP2) = qL(QVELP2);
 
     } else {
       UsL(UMP1) = qL(QVELP1) - qL(QMAGN)*qL(QMAGP1) *
-        ((sM - qL(QVELN)) / denom_upL);
+        ((sM - qL(QVELN)) / denom_L);
       UsL(UMP2) = qL(QVELP2) - qL(QMAGN) * qL(QMAGP2) *
-        ((sM - qL(QVELN)) / denom_upL);
+        ((sM - qL(QVELN)) / denom_L);
 
     }
 
-    if (std::abs(denom_upR) < 1.e-14_rt) {
+    if (degR) {
       UsR(UMP1) = qR(QVELP1);
       UsR(UMP2) = qR(QVELP2);
 
     } else {
       UsR(UMP1) = qR(QVELP1) - qR(QMAGN)*qR(QMAGP1) *
-        ((sM - qR(QVELN)) / denom_upR);
+        ((sM - qR(QVELN)) / denom_R);
       UsR(UMP2) = qR(QVELP2) - qR(QMAGN) * qR(QMAGP2) *
-        ((sM - qR(QVELN)) / denom_upR);
+        ((sM - qR(QVELN)) / denom_R);
 
     }
 
@@ -259,30 +272,27 @@ Castro::hlld(const Box& bx,
     // Perpendicular dir (Eq. 45)
     // Second Perpendicular dir (Eq. 47)
 
-    Real denom_bpL = qL(QRHO) * (sL - qL(QVELN)) * (sL - sM) - qL(QMAGN) * qL(QMAGN);
-    Real denom_bpR = qR(QRHO) * (sR - qR(QVELN)) * (sR - sM) - qR(QMAGN) * qR(QMAGN);
-
-    if (std::abs(denom_bpL) < 1.e-14_rt) {
-      UsL(UMAGP1) = 0.0_rt;
-      UsL(UMAGP2) = 0.0_rt;
+    // Write the field ratio as 1 + a correction so it is exactly one
+    // when sM = u, even if multiply-add contraction differs between terms.
+    if (degL) {
+      UsL(UMAGP1) = qL(QMAGP1);
+      UsL(UMAGP2) = qL(QMAGP2);
 
     } else {
-      UsL(UMAGP1) = qL(QMAGP1) * (qL(QRHO) * (sL - qL(QVELN)) * (sL - qL(QVELN)) - qL(QMAGN) * qL(QMAGN)) /
-                    denom_bpL;
-      UsL(UMAGP2) = qL(QMAGP2) * (qL(QRHO) * (sL - qL(QVELN)) * (sL - qL(QVELN)) - qL(QMAGN) * qL(QMAGN)) /
-                    denom_bpL;
+      const Real factor = 1.0_rt + massL * (sM - qL(QVELN)) / denom_L;
+      UsL(UMAGP1) = qL(QMAGP1) * factor;
+      UsL(UMAGP2) = qL(QMAGP2) * factor;
 
     }
 
-    if (std::abs(denom_bpR) < 1.e-14_rt) {
-      UsR(UMAGP1) = 0.0_rt;
-      UsR(UMAGP2) = 0.0_rt;
+    if (degR) {
+      UsR(UMAGP1) = qR(QMAGP1);
+      UsR(UMAGP2) = qR(QMAGP2);
 
     } else {
-      UsR(UMAGP1) = qR(QMAGP1) * (qR(QRHO) * (sR - qR(QVELN)) * (sR - qR(QVELN)) - qR(QMAGN) * qR(QMAGN)) /
-                    denom_bpR;
-      UsR(UMAGP2) = qR(QMAGP2) * (qR(QRHO) * (sR - qR(QVELN)) * (sR - qR(QVELN)) - qR(QMAGN) * qR(QMAGN)) /
-                    denom_bpR;
+      const Real factor = 1.0_rt + massR * (sM - qR(QVELN)) / denom_R;
+      UsR(UMAGP1) = qR(QMAGP1) * factor;
+      UsR(UMAGP2) = qR(QMAGP2) * factor;
 
     }
 

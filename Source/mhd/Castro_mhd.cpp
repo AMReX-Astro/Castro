@@ -706,6 +706,8 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           for (int idir = 0; idir < AMREX_SPACEDIM; idir++) {
 
             Array4<Real> const flux_fab = (flux[idir]).array();
+            scale_flux(mfi.nodaltilebox(idir), flux_fab, area[idir].const_array(mfi), dt);
+
             Array4<Real> fluxes_fab = (*fluxes[idir]).array(mfi);
             const int numcomp = NUM_STATE;
 
