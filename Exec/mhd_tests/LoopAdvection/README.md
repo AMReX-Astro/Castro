@@ -13,4 +13,6 @@ starting position after 1 s of evolution.
 
 This setup as also used in Miniati & Martin in section 3.3.3
 
+## Analysis scripts
 
+`analysis/loop.py` can be used to visualize the magnetic pressure.
