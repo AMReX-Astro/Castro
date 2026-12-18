@@ -5,25 +5,33 @@ DEBUG      = FALSE
 
 DIM        = 1
 
-COMP	   = gnu
+COMP       = gnu
 
-USE_MPI    = FALSE
+USE_MPI    = TRUE
 
 USE_REACT  = TRUE
+USE_SHOCK_VAR = TRUE
 
-USE_PROB_PARAMS = TRUE
+USE_SIMPLIFIED_SDC = TRUE
 
-CASTRO_HOME = ../../..
+CASTRO_HOME ?= ../../..
 
-GPU_COMPATIBLE_PROBLEM = TRUE
-
-# This sets the EOS directory in $(MICROPHYSICS_HOME)/eos
+# This sets the EOS directory in $(MICROPHYSICS_HOME)/EOS
 EOS_DIR     := helmholtz
 
-# This sets the EOS directory in $(MICROPHYSICS_HOME)/networks
-NETWORK_DIR := aprox19
+INTEGRATOR_DIR := Rosenbrock
 
-Bpack   := ./Make.package
-Blocs   := .
+# This sets the network directory in $(MICROPHYSICS_HOME)/networks
+ifeq ($(USE_NSE_NET), TRUE)
+	NETWORK_DIR := ase
+	SCREEN_METHOD := chabrier1998
+else
+	NETWORK_DIR := aprox19
+endif
+
+PROBLEM_DIR ?= ./
+
+Bpack   := $(PROBLEM_DIR)/Make.package
+Blocs   := $(PROBLEM_DIR)
 
 include $(CASTRO_HOME)/Exec/Make.Castro

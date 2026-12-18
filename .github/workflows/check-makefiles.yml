@@ -1,0 +1,23 @@
+name: check makefiles
+
+on:
+  pull_request:
+    branches:
+      - development
+
+jobs:
+  check-ifdefs:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Run check_makefiles
+        run: |
+          python .github/workflows/check_makefiles.py
+

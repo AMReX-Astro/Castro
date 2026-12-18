@@ -1,15 +1,14 @@
-#include "Castro.H"
-#include "Castro_F.H"
+#include <Castro.H>
 
 using namespace amrex;
 
 void
-Castro::construct_old_thermo_source(MultiFab& source, MultiFab& state_in, Real time, Real dt)
+Castro::construct_old_thermo_source(MultiFab& source, MultiFab& state_in,
+                                    Real time, Real dt)
 {
 
-#ifndef MHD
-  if (!(time_integration_method == SpectralDeferredCorrections)) return;
-#endif
+    amrex::ignore_unused(time);
+    amrex::ignore_unused(dt);
 
   const Real strt_time = ParallelDescriptor::second();
 
@@ -17,11 +16,11 @@ Castro::construct_old_thermo_source(MultiFab& source, MultiFab& state_in, Real t
 
   thermo_src.setVal(0.0);
 
-  fill_thermo_source(time, dt, state_in, thermo_src);
+  fill_thermo_source(state_in, thermo_src);
 
   Real mult_factor = 1.0;
 
-  MultiFab::Saxpy(source, mult_factor, thermo_src, 0, 0, source.nComp(), 0);
+  MultiFab::Saxpy(source, mult_factor, thermo_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
 
   if (verbose > 1)
   {
@@ -33,8 +32,7 @@ Castro::construct_old_thermo_source(MultiFab& source, MultiFab& state_in, Real t
 #endif
       ParallelDescriptor::ReduceRealMax(run_time,IOProc);
 
-      if (ParallelDescriptor::IOProcessor())
-          std::cout << "Castro::construct_old_thermo_source() time = " << run_time << "\n" << "\n";
+      amrex::Print() << "Castro::construct_old_thermo_source() time = " << run_time << "\n" << "\n";
 #ifdef BL_LAZY
       });
 #endif
@@ -45,70 +43,7 @@ Castro::construct_old_thermo_source(MultiFab& source, MultiFab& state_in, Real t
 
 
 void
-Castro::construct_new_thermo_source(MultiFab& source, MultiFab& state_old, MultiFab& state_new, Real time, Real dt)
-{
-
-#ifndef MHD
-  if (!(time_integration_method == SpectralDeferredCorrections)) return;
-
-  amrex::Abort("you should not get here!");
-#else
-
-  const Real strt_time = ParallelDescriptor::second();
-
-  MultiFab thermo_src(grids, dmap, source.nComp(), 0);
-
-  thermo_src.setVal(0.0);
-
-  //Substract off the old-time value first
-  Real old_time = time - dt;
-
-  fill_thermo_source(old_time, dt, state_old, thermo_src);
-
-  Real mult_factor = -0.5;
-
-  MultiFab::Saxpy(source, mult_factor, thermo_src, 0, 0, source.nComp(), 0);
-
-  //Time center with the new data
-
-  thermo_src.setVal(0.0);
-
-  mult_factor = 0.5;
-
-  //state_new needs ghost cell
-  FillPatchIterator fpi(*this, state_new, 1, time, State_Type, 0, NUM_STATE);
-  MultiFab& grown_state = fpi.get_mf();
-
-  fill_thermo_source(time, dt, grown_state, thermo_src);
-
-  MultiFab::Saxpy(source, mult_factor, thermo_src, 0, 0, source.nComp(), 0);
-
-  if (verbose > 1)
-  {
-      const int IOProc   = ParallelDescriptor::IOProcessorNumber();
-      Real      run_time = ParallelDescriptor::second() - strt_time;
-
-#ifdef BL_LAZY
-      Lazy::QueueReduction( [=] () mutable {
-#endif
-      ParallelDescriptor::ReduceRealMax(run_time,IOProc);
-
-      if (ParallelDescriptor::IOProcessor())
-          std::cout << "Castro::construct_new_thermo_source() time = " << run_time << "\n" << "\n";
-#ifdef BL_LAZY
-      });
-#endif
-    }
-
-
-#endif //MHD
-}
-
-
-
-void
-Castro::fill_thermo_source (Real time, Real dt,
-                            MultiFab& state, MultiFab& thermo_src)
+Castro::fill_thermo_source (const MultiFab& state_in, MultiFab& thermo_src)
 {
 
   // Compute thermodynamic sources for the internal energy equation.
@@ -130,12 +65,12 @@ Castro::fill_thermo_source (Real time, Real dt,
 
     const Box& bx = mfi.tilebox();
 
-    Array4<Real const> const U = state.array(mfi);
+    Array4<Real const> const U = state_in.array(mfi);
     Array4<Real> const src = thermo_src.array(mfi);
 
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
+    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
       // radius for non-Cartesian
@@ -159,26 +94,38 @@ Castro::fill_thermo_source (Real time, Real dt,
                                     rm*rm*U(i-1,j,k,UMX)/U(i-1,j,k,URHO))/(r*r*dx[0]);
       }
 
-#if BL_SPACEDIM >= 2
-      src(i,j,k,UEINT) += -0.5_rt*(U(i,j+1,k,UMY)/U(i,j+1,k,URHO) -
-                                   U(i,j-1,k,UMY)/U(i,j-1,k,URHO))/dx[1];
+#if AMREX_SPACEDIM >= 2
+      if (coord == 2) {
+          Real thetap = prob_lo[1] + (static_cast<Real>(j) + 1.5_rt)*dx[1];
+          Real thetam = prob_lo[1] + (static_cast<Real>(j) - 0.5_rt)*dx[1];
+          Real theta = 0.5_rt*(thetam + thetap);
+
+          src(i,j,k,UEINT) += -0.5_rt*(std::sin(thetap)*U(i,j+1,k,UMY)/U(i,j+1,k,URHO) -
+                                       std::sin(thetam)*U(i,j-1,k,UMY)/U(i,j-1,k,URHO)) /
+                                      (r*std::sin(theta)*dx[1]);
+      } else {
+          src(i,j,k,UEINT) += -0.5_rt*(U(i,j+1,k,UMY)/U(i,j+1,k,URHO) -
+                                       U(i,j-1,k,UMY)/U(i,j-1,k,URHO))/dx[1];
+      }
 #endif
-#if BL_SPACEDIM == 3
+#if AMREX_SPACEDIM == 3
       src(i,j,k,UEINT) += -0.5_rt*(U(i,j,k+1,UMZ)/U(i,j,k+1,URHO) -
                                    U(i,j,k-1,UMZ)/U(i,j,k-1,URHO))/dx[2];
 #endif
 
       // we now need the pressure -- we will assume that the
       // temperature is consistent with the input state
-      eos_t eos_state;
+      eos_rep_t eos_state;
       eos_state.rho = U(i,j,k,URHO);
       eos_state.T = U(i,j,k,UTEMP);
       for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = U(i,j,k,UFS+n)/U(i,j,k,URHO);
       }
+#if NAUX_NET > 0
       for (int n = 0; n < NumAux; n++) {
         eos_state.aux[n] = U(i,j,k,UFX+n)/U(i,j,k,URHO);
       }
+#endif
 
       eos(eos_input_rt, eos_state);
 

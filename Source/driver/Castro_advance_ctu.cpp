@@ -1,360 +1,143 @@
 
-#include "Castro.H"
-#include "Castro_F.H"
+#include <Castro.H>
 
 #ifdef RADIATION
-#include "Radiation.H"
+#include <Radiation.H>
 #endif
 
 #ifdef GRAVITY
-#include "Gravity.H"
+#include <Gravity.H>
 #endif
 
 using namespace amrex;
 
 advance_status
-Castro::do_advance_ctu(Real time,
-                       Real dt,
-                       int  amr_iteration,
-                       int  amr_ncycle)
+Castro::do_advance_ctu (Real time, Real dt)  // NOLINT(readability-convert-member-functions-to-static)
 {
-
-    // this routine will advance the old state data (called S_old here)
+    // this routine will advance the old state data (called Sborder here)
     // to the new time, for a single level.  The new data is called
     // S_new here.  The update includes reactions (if we are not doing
     // SDC), hydro, and the source terms.
 
+    amrex::ignore_unused(time);
+    amrex::ignore_unused(dt);
+
     BL_PROFILE("Castro::do_advance_ctu()");
 
-    advance_status status;
-    status.success = true;
-    status.reason = "";
+    advance_status status {};
+
+#ifndef TRUE_SDC
+
+    // Advance simultaneously on all levels that are not subcycling
+    // relative to this level.
+
+    int max_level_to_advance = level;
+
+    if (parent->subcyclingMode() == "None" && level == 0) {
+        max_level_to_advance = parent->finestLevel();
+    }
 
     const Real prev_time = state[State_Type].prevTime();
     const Real  cur_time = state[State_Type].curTime();
 
-    MultiFab& S_old = get_old_data(State_Type);
-    MultiFab& S_new = get_new_data(State_Type);
+    for (int lev = level; lev <= max_level_to_advance; ++lev) {
+        // Perform initialization steps.
 
-#ifdef MHD
-    MultiFab& Bx_old = get_old_data(Mag_Type_x);
-    MultiFab& By_old = get_old_data(Mag_Type_y);
-    MultiFab& Bz_old = get_old_data(Mag_Type_z);
+        status = getLevel(lev).initialize_do_advance(time, dt);
 
-    MultiFab& Bx_new = get_new_data(Mag_Type_x);
-    MultiFab& By_new = get_new_data(Mag_Type_y);
-    MultiFab& Bz_new = get_new_data(Mag_Type_z);
-#endif 
-
-    // Perform initialization steps.
-
-    initialize_do_advance(time, dt, amr_iteration, amr_ncycle);
-
-    // Zero out the source term data.
-
-    sources_for_hydro.setVal(0.0, NUM_GROW);
-
-    // Add any correctors to the source term data. This must be done
-    // before the source term data is overwritten below. Note: we do
-    // not create the corrector source if we're currently retrying the
-    // step; we will already have done it, and aside from avoiding
-    // duplicate work, we have already lost the data needed to do this
-    // calculation since we overwrote the data from the previous step.
-
-    if (!in_retry) {
-        create_source_corrector();
-    }
-
-    if (time_integration_method == CornerTransportUpwind && source_term_predictor == 1) {
-        // Add the source term predictor (scaled by dt/2).
-        MultiFab::Saxpy(sources_for_hydro, 0.5 * dt, source_corrector, UMX, UMX, 3, NUM_GROW);
-    }
-    else if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
-        // Time center the sources.
-        MultiFab::Add(sources_for_hydro, source_corrector, 0, 0, NSRC, NUM_GROW);
-    }
-
-#ifndef AMREX_USE_CUDA
-    // Check for NaN's.
-
-    check_for_nan(S_old);
-#endif
-
-    // Since we are Strang splitting the reactions, do them now
-
-#ifdef REACTIONS
-    bool burn_success = true;
-
-    MultiFab& R_old = get_old_data(Reactions_Type);
-    MultiFab& R_new = get_new_data(Reactions_Type);
-
-    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
-
-        // The result of the reactions is added directly to Sborder.
-        burn_success = react_state(Sborder, R_old, prev_time, 0.5 * dt);
-        clean_state(Sborder, prev_time, Sborder.nGrow());
-
-    }
-#endif
-
-    // Initialize the new-time data. This copy needs to come after the
-    // reactions.
-
-    MultiFab::Copy(S_new, Sborder, 0, 0, NUM_STATE, S_new.nGrow());
-
-#ifdef REACTIONS
-    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
-
-        // Do this for the reactions as well, in case we cut the timestep
-        // short due to it being rejected.
-
-        MultiFab::Copy(R_new, R_old, 0, 0, R_new.nComp(), R_new.nGrow());
-
-        // Skip the rest of the advance if the burn was unsuccessful.
-
-        if (!burn_success) {
-            status.success = false;
-            status.reason = "first Strang burn unsuccessful";
+        if (status.success == false) {
             return status;
         }
 
-    }
-#endif
+        // Perform all pre-advance operations and then initialize
+        // the new-time state with the output of those operators.
 
-    // Construct the old-time sources from Sborder.  This will already
-    // be applied to S_new (with full dt weighting), to be correctly
-    // later.  Note -- this does not affect the prediction of the
-    // interface state, an explict source will be traced there as
-    // needed.
+        status = getLevel(lev).pre_advance_operators(prev_time, dt);
 
-#ifdef GRAVITY
-    construct_old_gravity(amr_iteration, amr_ncycle, prev_time);
-#endif
+        if (status.success == false) {
+            return status;
+        }
 
-    bool apply_sources_to_state = true;
+        // Construct the old-time sources from Sborder. This will already
+        // be applied to S_new (with full dt weighting), to be corrected
+        // later. Note that this does not affect the prediction of the
+        // interface state; an explicit source will be traced there as
+        // needed.
 
-    MultiFab& old_source = get_old_data(Source_Type);
+        status = getLevel(lev).do_old_sources(prev_time, dt);
 
-    if (apply_sources()) {
+        if (status.success == false) {
+            return status;
+        }
 
-      do_old_sources(
-#ifdef MHD
-                      Bx_old, By_old, Bz_old,
-#endif                
-                      old_source, Sborder, S_new, prev_time, dt, apply_sources_to_state, amr_iteration, amr_ncycle);
+        // Perform any operations that occur after the sources but before the hydro.
 
-      // Apply the old sources to the sources for the hydro.
-      // Note that we are doing an add here, not a copy,
-      // in case we have already started with some source
-      // terms (e.g. the source term predictor, or the SDC source).
+        status = getLevel(lev).pre_hydro_operators(prev_time, dt);
 
-     if (do_hydro) {
-         AmrLevel::FillPatchAdd(*this, sources_for_hydro, NUM_GROW, time, Source_Type, 0, NSRC);
-     }
+        if (status.success == false) {
+            return status;
+        }
 
-    } else {
-      old_source.setVal(0.0, NUM_GROW);
+        // Do the hydro update. We build directly off of Sborder, which
+        // is the state that has already seen the burn.
 
-    }
-
-
-    // Do the hydro update.  We build directly off of Sborder, which
-    // is the state that has already seen the burn
-
-    if (do_hydro)
-    {
 #ifndef MHD
-      // Check for CFL violations.
-      check_for_cfl_violation(S_old, dt);
-
-      // If we detect one, return immediately.
-      if (cfl_violation) {
-          status.success = false;
-          status.reason = "CFL violation";
-          return status;
-      }
-
-      construct_ctu_hydro_source(time, dt);
-      apply_source_to_state(S_new, hydro_source, dt, 0);
-
-      if (print_update_diagnostics) {
-          evaluate_and_print_source_change(hydro_source, dt, "hydro source");
-      }
+        status = getLevel(lev).construct_ctu_hydro_source(prev_time, dt);
 #else
-      just_the_mhd(time, dt);
-      apply_source_to_state(S_new, hydro_source, dt, 0);
+        status = getLevel(lev).construct_ctu_mhd_source(prev_time, dt);
 #endif
 
-      // Check for small/negative densities.
-      // If we detect one, return immediately.
-
-      Real minimum_density = S_new.min(URHO);
-
-      if (minimum_density < 0.0_rt) {
-          status.success = false;
-          status.reason = "negative density";
-          return status;
-      }
-      else if (minimum_density < small_dens) {
-          status.success = false;
-          status.reason = "small density";
-          return status;
-      }
-    }
-
-
-    // Sync up state after old sources and hydro source.
-    clean_state(
-#ifdef MHD
-                Bx_new, By_new, Bz_new,
-#endif
-                S_new, cur_time, 0);
-
-#ifndef AMREX_USE_CUDA
-    // Check for NaN's.
-
-    check_for_nan(S_new);
-#endif
-
-    // if we are done with the update do the source correction and
-    // then the second half of the reactions
-
-#ifdef GRAVITY
-    // Must define new value of "center" before we call new gravity
-    // solve or external source routine
-    if (moving_center == 1)
-      define_new_center(S_new, time);
-#endif
-
-#ifdef GRAVITY
-    // We need to make the new radial data now so that we can use it when we
-    // FillPatch in creating the new source.
-
-#if (BL_SPACEDIM > 1)
-    if ( (level == 0) && (spherical_star == 1) ) {
-      int is_new = 1;
-      make_radial_data(is_new);
-    }
-#endif
-#endif
-
-    // Construct and apply new-time source terms.
-
-#ifdef GRAVITY
-    construct_new_gravity(amr_iteration, amr_ncycle, cur_time);
-#endif
-
-    MultiFab& new_source = get_new_data(Source_Type);
-
-    if (apply_sources()) {
-
-      do_new_sources(
-#ifdef MHD
-                              Bx_new, By_new, Bz_new,
-#endif  
-                      new_source, Sborder, S_new, cur_time, dt, apply_sources_to_state, amr_iteration, amr_ncycle);
-
-    } else {
-
-      new_source.setVal(0.0, NUM_GROW);
-
-    }
-
-    // If the state has ghost zones, sync them up now
-    // since the hydro source only works on the valid zones.
-
-    if (S_new.nGrow() > 0) {
-      clean_state(
-#ifdef MHD
-                  Bx_new, By_new, Bz_new,
-#endif                
-                  S_new, cur_time, 0);
-
-      expand_state(S_new, cur_time, S_new.nGrow());
-    }
-
-    // Do the second half of the reactions for Strang, or the full burn for simplified SDC.
-
-#ifdef REACTIONS
-
-#ifdef SIMPLIFIED_SDC
-
-    if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
-
-        if (do_react) {
-
-            // Do the ODE integration to capture the reaction source terms.
-
-            bool burn_success = react_state(time, dt);
-
-            // Skip the rest of the advance if the burn was unsuccessful.
-
-            if (!burn_success) {
-                status.success = false;
-                status.reason = "burn unsuccessful";
-                return status;
-            }
-
-            MultiFab& S_new = get_new_data(State_Type);
-
-            clean_state(S_new, time + dt, S_new.nGrow());
-
-            // Compute the reactive source term for use in the next iteration.
-
-            MultiFab& SDC_react_new = get_new_data(Simplified_SDC_React_Type);
-            get_react_source_prim(SDC_react_new, time, dt);
-
-            // Check for NaN's.
-
-#ifndef AMREX_USE_CUDA
-            check_for_nan(S_new);
-#endif
-
+        if (status.success == false) {
+            return status;
         }
-
     }
 
-#else // SIMPLIFIED_SDC
+    // We can perform the reflux immediately if there's no subcycling
+    // above this level.
 
-    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    if (do_reflux && level < max_level_to_advance) {
+        reflux(level, max_level_to_advance, false);
+    }
 
-        burn_success = react_state(S_new, R_new, cur_time - 0.5 * dt, 0.5 * dt);
-        clean_state(S_new, cur_time, S_new.nGrow());
+    for (int lev = level; lev <= max_level_to_advance; ++lev) {
+        // Perform any operations that occur after the hydro but before
+        // the corrector sources.
 
-        // Skip the rest of the advance if the burn was unsuccessful.
+        status = getLevel(lev).post_hydro_operators(cur_time, dt);
 
-        if (!burn_success) {
-            status.success = false;
-            status.reason = "second Strang burn unsuccessful";
+        if (status.success == false) {
             return status;
         }
 
+        // Construct and apply new-time source terms.
+
+        status = getLevel(lev).do_new_sources(cur_time, dt);
+
+        if (status.success == false) {
+            return status;
+        }
+
+        // Do the second half of the reactions for Strang, or the full burn for simplified SDC.
+
+        status = getLevel(lev).post_advance_operators(cur_time, dt);
+
+        if (status.success == false) {
+            return status;
+        }
+
+        // Perform finalization steps.
+
+        status = getLevel(lev).finalize_do_advance(cur_time, dt);
+
+        if (status.success == false) {
+            return status;
+        }
     }
 
-#endif // SIMPLIFIED_SDC
-
-#endif // REACTIONS
-
-    // Check if this timestep violated our stability criteria. Our idea is,
-    // if the timestep created a velocity v and sound speed at the new time
-    // such that (v+c) * dt / dx < CFL / change_max, where CFL is the user's
-    // chosen timestep constraint and change_max is the factor that determines
-    // how much the timestep can change during an advance, consider the advance
-    // to have failed. This prevents the timestep from shrinking too much,
-    // whereas in computeNewDt change_max prevents the timestep from growing
-    // too much. The same reasoning applies for the other timestep limiters.
-
-    Real new_dt = estTimeStep(dt);
-
-    if (castro::change_max * new_dt < dt) {
-        status.success = false;
-        status.reason = "timestep validity check failed";
-        return status;
-    }
-
-    finalize_do_advance(time, dt, amr_iteration, amr_ncycle);
+#endif
 
     return status;
+
 }
 
 
@@ -362,23 +145,38 @@ Castro::do_advance_ctu(Real time,
 
 
 bool
-Castro::retry_advance_ctu(Real& time, Real dt, int amr_iteration, int amr_ncycle, advance_status status)
+Castro::retry_advance_ctu(Real dt, const advance_status& status)
 {
     BL_PROFILE("Castro::retry_advance_ctu()");
 
     bool do_retry = false;
 
-    if (!status.success)
+    if (!status.success) {
         do_retry = true;
+    }
 
     if (do_retry) {
 
-        dt_subcycle = std::min(dt, dt_subcycle) * retry_subcycle_factor;
+        int max_level_to_advance = level;
+
+        if (parent->subcyclingMode() == "None" && level == 0) {
+            max_level_to_advance = parent->finestLevel();
+        }
+
+        for (int lev = level; lev <= max_level_to_advance; ++lev) {
+            if (status.suggested_dt > 0.0_rt && status.suggested_dt < dt) {
+                getLevel(lev).dt_subcycle = status.suggested_dt;
+            } else {
+                getLevel(lev).dt_subcycle = std::min(dt, getLevel(lev).dt_subcycle) * retry_subcycle_factor;
+            }
+        }
 
         if (verbose && ParallelDescriptor::IOProcessor()) {
             std::cout << std::endl;
+            std::cout << Font::Bold << FGColor::Red;
             std::cout << "  Timestep " << dt << " rejected at level " << level << "." << std::endl;
             std::cout << "  Performing a retry, with subcycled timesteps of maximum length dt = " << dt_subcycle << std::endl;
+            std::cout << ResetDisplay;
             std::cout << std::endl;
         }
 
@@ -387,76 +185,59 @@ Castro::retry_advance_ctu(Real& time, Real dt, int amr_iteration, int amr_ncycle
         // be useful to us at the end of the timestep when we need
         // to restore the original old data.
 
-        for (int k = 0; k < num_state_type; k++) {
+        for (int lev = level; lev <= max_level_to_advance; ++lev) {
+            getLevel(lev).save_data_for_retry();
 
-            // We want to store the previous state in pinned memory
-            // if we're running on a GPU. This helps us alleviate
-            // pressure on the GPU memory, at the slight cost of
-            // lower bandwidth when we are saving/restoring the state.
-            // Since we're using operator= to copy the StateData,
-            // we'll use a trick where we temporarily change the
-            // the arena used by the main state and then immediately
-            // restore it.
+            // Clear the contribution to the fluxes from this step.
 
-            if (!prev_state[k]->hasOldData()) {
+            for (int dir = 0; dir < 3; ++dir) {
+                getLevel(lev).fluxes[dir]->setVal(0.0);
+            }
 
-#ifdef AMREX_USE_GPU
-                Arena* old_arena = state[k].getArena();
-                state[k].setArena(The_Pinned_Arena());
+            for (int dir = 0; dir < 3; ++dir) {
+                getLevel(lev).mass_fluxes[dir]->setVal(0.0);
+            }
+
+#if (AMREX_SPACEDIM <= 2)
+            if (!Geom().IsCartesian()) {
+                getLevel(lev).P_radial.setVal(0.0);
+            }
 #endif
-                *prev_state[k] = state[k];
-#ifdef AMREX_USE_GPU
-                state[k].setArena(old_arena);
+
+#ifdef RADIATION
+            if (Radiation::rad_hydro_combined) {
+                for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
+                    getLevel(lev).rad_fluxes[dir]->setVal(0.0);
+                }
+            }
+#endif
+
+#ifdef REACTIONS
+            if (castro::store_burn_weights) {
+                getLevel(lev).burn_weights.setVal(0.0);
+            }
+#endif
+
+            // For simplified SDC, we'll have garbage data if we
+            // attempt to use the lagged source terms (both reacting
+            // and non-reacting) from the last timestep, since that
+            // advance failed and we don't know if we can trust it.
+            // So we zero out both source term correctors.
+
+            if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+                getLevel(lev).source_corrector.setVal(0.0, getLevel(lev).source_corrector.nGrow());
+
+#ifdef REACTIONS
+                MultiFab& SDC_react_new = getLevel(lev).get_new_data(Simplified_SDC_React_Type);
+                SDC_react_new.setVal(0.0, SDC_react_new.nGrow());
 #endif
             }
 
         }
 
-        // Clear the contribution to the fluxes from this step.
-
-        for (int dir = 0; dir < 3; ++dir) {
-          fluxes[dir]->setVal(0.0);
-        }
-
-        for (int dir = 0; dir < 3; ++dir) {
-          mass_fluxes[dir]->setVal(0.0);
-        }
-
-#if (BL_SPACEDIM <= 2)
-        if (!Geom().IsCartesian()) {
-          P_radial.setVal(0.0);
-        }
-#endif
-
-#ifdef RADIATION
-        if (Radiation::rad_hydro_combined) {
-          for (int dir = 0; dir < BL_SPACEDIM; ++dir) {
-            rad_fluxes[dir]->setVal(0.0);
-          }
-        }
-#endif
-
-        // For simplified SDC, we'll have garbage data if we
-        // attempt to use the lagged source terms (both reacting
-        // and non-reacting) from the last timestep, since that
-        // advance failed and we don't know if we can trust it.
-        // So we zero out both source term correctors.
-
-        if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
-            source_corrector.setVal(0.0, source_corrector.nGrow());
-
-#ifdef SIMPLIFIED_SDC
-#ifdef REACTIONS
-            MultiFab& SDC_react_new = get_new_data(Simplified_SDC_React_Type);
-            SDC_react_new.setVal(0.0, SDC_react_new.nGrow());
-#endif
-#endif
-        }
-
     }
 
     return do_retry;
-
 }
 
 
@@ -471,14 +252,21 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
     // that is different from the initial value we assigned,
     // for example from the post-step regrid algorithm.
 
-    if (dt_subcycle == 1.e200)
+    if (dt_subcycle == 1.e200) {
         dt_subcycle = dt;
+    }
 
     Real subcycle_time = time;
 
     Real dt_new = 1.e200;
 
     sub_iteration = 0;
+
+    int max_level_to_advance = level;
+
+    if (parent->subcyclingMode() == "None" && level == 0) {
+        max_level_to_advance = parent->finestLevel();
+    }
 
     // Subcycle until we've reached the target time.
     // Compare against a slightly smaller number to
@@ -515,7 +303,7 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
 
         // Determine whether we're below the cutoff timestep.
 
-        if (dt_subcycle < dt_cutoff * time) {
+        if (dt_subcycle <= dt_cutoff * time) {
             if (ParallelDescriptor::IOProcessor()) {
                 std::cout << std::endl;
                 std::cout << "  The subcycle mechanism requested subcycled timesteps of maximum length dt = " << dt_subcycle << "," << std::endl
@@ -531,7 +319,9 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
 
         if (num_subcycles_remaining > max_subcycles) {
             amrex::Print() << std::endl
-                           << "  The subcycle mechanism requested " << num_subcycles_remaining << " subcycled timesteps, which is larger than the maximum of " << max_subcycles << "." << std::endl
+                           << "  The subcycle mechanism requested " << num_subcycles_remaining
+                           << " subcycled timesteps, which is larger than the maximum of "
+                           << max_subcycles << "." << std::endl
                            << "  If you would like to override this, increase the parameter castro.max_subcycles." << std::endl;
             amrex::Abort("Error: too many subcycles.");
         }
@@ -540,9 +330,12 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
 
         if (verbose && ParallelDescriptor::IOProcessor()) {
             std::cout << std::endl;
-            std::cout << "  Beginning subcycle " << sub_iteration + 1 << " starting at time " << subcycle_time
-                      << " with dt = " << dt_subcycle << std::endl;
-            std::cout << "  Estimated number of subcycles remaining: " << num_subcycles_remaining << std::endl << std::endl;
+            std::cout << Font::Bold << FGColor::Green
+                      << "  Beginning subcycle " << sub_iteration + 1
+                      << " starting at time " << subcycle_time
+                      << " with dt = " << dt_subcycle << ResetDisplay << std::endl;
+            std::cout << "  Estimated number of subcycles remaining: "
+                      << num_subcycles_remaining << std::endl << std::endl;
         }
 
         // Swap the time levels. Only do this after the first iteration;
@@ -551,25 +344,26 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
 
         if (do_swap) {
 
-            swap_state_time_levels(0.0);
+            for (int lev = level; lev <= max_level_to_advance; ++lev) {
+                getLevel(lev).swap_state_time_levels(0.0);
 
 #ifdef GRAVITY
-            if (do_grav) {
-                gravity->swapTimeLevels(level);
-            }
+                if (do_grav) {
+                    getLevel(lev).gravity->swapTimeLevels(lev);
+                }
 #endif
+            }
 
-        }
-        else {
-
+        }  else {
             do_swap = true;
-
         }
 
         // Set the relevant time levels.
 
-        for (int k = 0; k < num_state_type; k++) {
-          state[k].setTimeLevel(subcycle_time + dt_subcycle, dt_subcycle, 0.0);
+        for (int lev = level; lev <= max_level_to_advance; ++lev) {
+            for (int k = 0; k < num_state_type; k++) {
+                getLevel(lev).state[k].setTimeLevel(subcycle_time + dt_subcycle, dt_subcycle, 0.0);
+            }
         }
 
         // Do the advance and construct the relevant source terms. For CTU this
@@ -596,21 +390,24 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
             num_sub_iters = sdc_iters;
         }
 
-        advance_status status;
+        advance_status status {};
 
         for (int n = 0; n < num_sub_iters; ++n) {
 
             if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
-                sdc_iteration = n;
+                for (int lev = level; lev <= max_level_to_advance; ++lev) {
+                    getLevel(lev).sdc_iteration = n;
+                }
+
                 amrex::Print() << "Beginning SDC iteration " << n + 1 << " of " << num_sub_iters << "." << std::endl << std::endl;
             }
 
             // We do the hydro advance here, and record whether we completed it.
 
-            status = do_advance_ctu(subcycle_time, dt_subcycle, amr_iteration, amr_ncycle);
+            status = do_advance_ctu(subcycle_time, dt_subcycle);
 
-            if (in_retry) {
-                in_retry = false;
+            for (int lev = level; lev <= max_level_to_advance; ++lev) {
+                getLevel(lev).in_retry = false;
             }
 
             if (!status.success) {
@@ -629,18 +426,12 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
         }
 
         if (verbose && ParallelDescriptor::IOProcessor()) {
-            std::cout << "  Subcycle completed" << std::endl << std::endl;
+            std::cout << Font::Bold << FGColor::Green << "  Subcycle completed" << ResetDisplay << std::endl << std::endl;
         }
 
         // Set sdc_iters to its original value, in case we modified it above.
 
         sdc_iters = sdc_iters_old;
-
-        // If we have hit a CFL violation during this subcycle, we must abort.
-
-        if (cfl_violation && !use_retry) {
-          amrex::Abort("CFL is too high at this level; go back to a checkpoint and restart with lower CFL number, or set castro.use_retry = 1");
-        }
 
         // If we're allowing for retries, check for that here.
 
@@ -650,16 +441,18 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
             // The retry function will handle resetting the state,
             // and updating dt_subcycle.
 
-            if (retry_advance_ctu(subcycle_time, dt_subcycle, amr_iteration, amr_ncycle, status)) {
+            if (retry_advance_ctu(dt_subcycle, status)) {
                 do_swap = false;
-                lastDtRetryLimited = true;
-                lastDtFromRetry = dt_subcycle;
-                in_retry = true;
+                for (int lev = level; lev <= max_level_to_advance; ++lev) {
+                    getLevel(lev).in_retry = true;
+                }
 
                 continue;
             }
             else {
-                in_retry = false;
+                for (int lev = level; lev <= max_level_to_advance; ++lev) {
+                    getLevel(lev).in_retry = false;
+                }
             }
 
         }
@@ -667,7 +460,7 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
         subcycle_time += dt_subcycle;
         sub_iteration += 1;
 
-        // Continually record the last timestep we took on this level
+        // Continually record the last timestep we took on each level advanced
         // in case we need it later. We only record it if the subcycle
         // was completed successfully (i.e. we got to this point).
         // Note: this is different from last_dt_subcycle. This variable
@@ -675,12 +468,21 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
         // the other one records the timestep as if it had not been
         // modified by the constraint of matching the final time.
 
-        lastDt = dt_subcycle;
+        for (int lev = level; lev <= max_level_to_advance; ++lev) {
+            getLevel(lev).lastDt = dt_subcycle;
+        }
 
     }
 
-    if (verbose && ParallelDescriptor::IOProcessor())
-        std::cout << "  Subcycling complete" << std::endl << std::endl;
+    if (verbose) {
+        amrex::Print() << "  Subcycling complete" << std::endl << std::endl;
+    }
+
+    // Record the number of subcycles we took for diagnostic purposes.
+
+    for (int lev = level; lev <= max_level_to_advance; ++lev) {
+        getLevel(lev).num_subcycles_taken = sub_iteration;
+    }
 
     if (sub_iteration > 1) {
 
@@ -690,14 +492,14 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
         // we still have the last iteration's old data if we need
         // it later.
 
-        for (int k = 0; k < num_state_type; k++) {
-
-            if (prev_state[k]->hasOldData())
-                state[k].replaceOldData(*prev_state[k]);
-
-            state[k].setTimeLevel(time + dt, dt, 0.0);
-            prev_state[k]->setTimeLevel(time + dt, dt_subcycle, 0.0);
-
+        for (int lev = level; lev <= max_level_to_advance; ++lev) {
+            for (int k = 0; k < num_state_type; k++) {
+                if (getLevel(lev).prev_state[k]->hasOldData()) {
+                    getLevel(lev).state[k].replaceOldData(*getLevel(lev).prev_state[k]);
+                }
+                getLevel(lev).state[k].setTimeLevel(time + dt, dt, 0.0);
+                getLevel(lev).prev_state[k]->setTimeLevel(time + dt, dt_subcycle, 0.0);
+            }
         }
 
         // If we took more than one step and are going to do a reflux,
@@ -709,8 +511,10 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
             // reflux immediately following this, skip this if we're on the
             // finest level and this is not the last iteration.
 
-            if (!(amr_iteration < amr_ncycle && level == parent->finestLevel())) {
-              keep_prev_state = true;
+            for (int lev = level; lev <= max_level_to_advance; ++lev) {
+                if (!(amr_iteration < amr_ncycle && lev == parent->finestLevel())) {
+                    getLevel(lev).keep_prev_state = true;
+                }
             }
 
         }

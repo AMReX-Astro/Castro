@@ -1,0 +1,42 @@
+name: exact Riemann
+
+on: [pull_request]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exact_riemann:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get submodules
+        run: |
+          git submodule update --init
+          cd external/Microphysics
+          git fetch; git checkout development
+          cd ../amrex
+          git fetch; git checkout development
+          cd ../..
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -y -qq
+          sudo apt-get -qq -y install g++
+
+      - name: Compile exact_riemann
+        run: |
+          cd Util/exact_riemann
+          make -j 4
+
+      - name: Run test1
+        run: |
+          cd Util/exact_riemann
+          ./Castro3d.gnu.ex inputs.test1.helm
+
+      - name: Compare to stored output
+        run: |
+          cd Util/exact_riemann
+          diff riemann.out ci-benchmarks/test1-riemann.out

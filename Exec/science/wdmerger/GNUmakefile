@@ -14,18 +14,19 @@ USE_GRAV ?= TRUE
 USE_REACT ?= TRUE
 USE_ROTATION ?= TRUE
 
-# We want to use the dimension agnostic version of certain source files.
+USE_MODEL_PARSER = TRUE
+NUM_MODELS = 2
 
-GPU_COMPATIBLE_PROBLEM = TRUE
+# Disable burning in shocks
+USE_SHOCK_VAR = TRUE
 
-# Opt in to the auto-generated problem parameters.
+# define the location of the CASTRO top directory
+CASTRO_HOME  ?= ../../..
 
-USE_PROB_PARAMS = TRUE
-
-# Turn on hybrid momentum, but note that it only is used in 3D at present.
+# Turn on hybrid momentum? but note that it only is used in 3D at present.
 
 ifeq ($(DIM), 3)
-  USE_HYBRID_MOMENTUM ?= TRUE
+  USE_HYBRID_MOMENTUM ?= FALSE
 endif
 
 # Set the default integrator for the burner.
@@ -36,7 +37,7 @@ INTEGRATOR_DIR ?= VODE
 
 COMP ?= gnu
 
-# This sets the EOS directory in $(MICROPHYSICS_HOME)/eos
+# This sets the EOS directory in $(MICROPHYSICS_HOME)/EOS
 
 EOS_DIR ?= helmholtz
 
@@ -52,7 +53,7 @@ endif
 
 # Location where the source files are coming from.
 
-PROBLEM_DIR ?= $(CASTRO_HOME)/Exec/science/wdmerger
+PROBLEM_DIR ?= ./
 
 Blocs = $(PROBLEM_DIR)
 Bpack = $(PROBLEM_DIR)/Make.package

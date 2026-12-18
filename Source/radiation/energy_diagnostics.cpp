@@ -2,13 +2,14 @@
 
 #include <cstdio>
 #include <iostream>
+#include <numbers>
+
 using std::cout;
 using std::cerr;
 using std::endl;
 
-#include "Castro.H"
-#include "Radiation.H"
-#include "Castro_F.H"
+#include <Castro.H>
+#include <Radiation.H>
 
 using namespace amrex;
 
@@ -33,9 +34,9 @@ Castro::do_energy_diagnostics()
           r += getLevel(lev).volWgtSum("rad", prev_time + dt);
       }
       else {
-          char rad_name[10];
+          std::string rad_name;
           for (int igroup = 0; igroup < Radiation::nGroups; igroup++) {
-              sprintf(rad_name, "rad%d", igroup);
+              rad_name = "rad" + std::to_string(igroup);
               r += getLevel(lev).volWgtSum(rad_name, prev_time + dt);
           }
       }
@@ -54,24 +55,24 @@ Castro::do_energy_diagnostics()
 
     // Geometric corrections:
 
-#if (BL_SPACEDIM == 1)
+#if (AMREX_SPACEDIM == 1)
     if (Geom().IsSPHERICAL()) {
       // Internal to the radiation class, fluxes in flux registers have
       // been weighted by r^2 in spherical coords.  We multiply by an
       // additional 4*pi here because we want to weight them as covering
       // the full surface of a spherical shell.  This is compatible
       // with what volWgtSum does for volumes.
-      rr  *= (4.0 * M_PI);
-      rry *= (4.0 * M_PI);
+      rr  *= (4.0 * std::numbers::pi);
+      rry *= (4.0 * std::numbers::pi);
     }
-#elif (BL_SPACEDIM == 2)
+#elif (AMREX_SPACEDIM == 2)
     if (Geom().IsRZ()) {
       // Internal to the radiation class, fluxes in flux registers have
       // been weighted by r in RZ coordinates.  We multiply by an
       // additional 2*pi here to be compatible with what volWgtSum
       // does for volumes.
-      rr  *= (2.0 * M_PI);
-      rry *= (2.0 * M_PI);
+      rr  *= (2.0 * std::numbers::pi);
+      rry *= (2.0 * std::numbers::pi);
     }
 #endif
 

@@ -1,10 +1,12 @@
 CASTRO_HOME ?= /path/to/Castro
 
+# clang-tidy support via AMReX
+CLANG_TIDY_CONFIG_FILE := $(CASTRO_HOME)/.clang-tidy
+# space-separated list of paths to skip when running clang-tidy
+CLANG_TIDY_IGNORE_SOURCES = $(AMREX_HOME)/Src $(MICROPHYSICS_HOME)
+
 # radiation needs hypre
 HYPRE_DIR ?= /path/to/Hypre
-
-# system blas
-BLAS_LIBRARY ?= -lopenblas
 
 TOP := $(CASTRO_HOME)
 
@@ -33,6 +35,8 @@ EOS_HOME ?= $(MICROPHYSICS_HOME)/EOS
 NETWORK_HOME ?= $(MICROPHYSICS_HOME)/networks
 CONDUCTIVITY_HOME ?= $(MICROPHYSICS_HOME)/conductivity
 
+BL_NO_FORT := TRUE
+
 # AMReX is a git submodule of Castro. By default
 # we assume it is in the external/ directory.
 # The user may override this with their own installation
@@ -48,10 +52,16 @@ ifeq ("$(wildcard $(AMREX_HOME)/Tools/GNUMake/Make.defs)","")
   $(error AMReX has not been downloaded. Please run "git submodule update --init" from the top level of the code)
 endif
 
+# Require C++20
+CXXSTD := c++20
+
+# Use Lazy QueueReduction for the timing outputs
+LAZY := TRUE
+
 # default integrator
 INTEGRATOR_DIR ?= VODE
 
-# number of passively advected quantities that are not species or auxillary
+# number of passively advected quantities that are not species or auxiliary
 NUMADV ?= 0
 
 # number of radiation groups
@@ -62,12 +72,6 @@ NGROUPS ?= 1
 USE_ALL_CASTRO ?= TRUE
 
 USE_AMR_CORE ?= TRUE
-
-# hack for now -- CUDA processing doesn't respect functions blocked by
-# ifdefs, so we need to define EXTRA_THERMO
-ifeq ($(USE_CUDA),TRUE)
-  DEFINES += -DEXTRA_THERMO
-endif
 
 # all Castro problems use a dimension-agnostic interface
 DIMENSION_AGNOSTIC = TRUE
@@ -82,60 +86,96 @@ ifeq ($(USE_SDC), TRUE)
   $(error USE_SDC is no longer supported.  Use with USE_SIMPLIFIED_SDC or USE_TRUE_SDC)
 endif
 
+ifeq ($(USE_SIMPLIFIED_SDC), TRUE)
+  ifeq ($(USE_TRUE_SDC), TRUE)
+    $(error USE_SIMPLIFIED_SDC cannot be combined with USE_TRUE_SDC)
+  endif
+endif
+
 # need to put any build suffices before Make.defs
 ifeq ($(USE_SIMPLIFIED_SDC), TRUE)
-  USERSuffix = .SMPLSDC
+  ifneq ($(USERSuffix),)
+    USERSuffix := .SMPLSDC$(USERSuffix)
+  else
+    USERSuffix = .SMPLSDC
+  endif
 endif
 
 ifeq ($(USE_TRUE_SDC), TRUE)
-  USERSuffix = .TRUESDC
+  ifneq ($(USERSuffix),)
+    USERSuffix := .TRUESDC$(USERSuffix)
+  else
+    USERSuffix = .TRUESDC
+  endif
+  EXTERN_CORE += $(MICROPHYSICS_HOME)/util/hybrj
 endif
 
-ifeq ($(USE_SYSTEM_BLAS), TRUE)
-  LIBRARIES += $(BLAS_LIBRARY)
+USE_MLMG = FALSE
+
+ifeq ($(USE_RAD), TRUE)
+  USE_HYPRE := TRUE
+  USE_MLMG = TRUE
+endif
+
+ifeq ($(USE_MPI), TRUE)
+  # Use thread support in MPI to support asynchronous I/O
+  MPI_THREAD_MULTIPLE := TRUE
+  # But keep the suffix MPI, not MTMPI, for simplicity
+  MPI_THREAD_MULTIPLE_UPDATE_SUFFIX := FALSE
 endif
 
 ifeq ($(USE_CUDA),TRUE)
-  USE_GPU_PRAGMA = TRUE
-  DEFINES += -DCUDA
   CUDA_VERBOSE = FALSE
 endif
 
-# Allow a problem to specify that we want to initialize
-# on the GPU if we're using CUDA. This is a subset of
-# dimension agnostic problems, and it requires a different
-# interface to initdata, so we want to define this even
-# if we're not using CUDA.
-
-ifeq ($(GPU_COMPATIBLE_PROBLEM),TRUE)
-    DEFINES += -DGPU_COMPATIBLE_PROBLEM
-endif
+AMREX_NO_PROBINIT := TRUE
 
 include $(AMREX_HOME)/Tools/GNUMake/Make.defs
 
+ifeq ($(USE_GPU),TRUE)
+  # We don't currently support host-side OpenMP being enabled
+  # when using GPUs. Throw an error to prevent this case.
+  ifeq ($(USE_OMP),TRUE)
+    $(error OpenMP is not supported by Castro when building with GPU support)
+  endif
+endif
+
+ifeq ($(USE_GPU_PRINTF),TRUE)
+  DEFINES += -DALLOW_GPU_PRINTF
+endif
+
 CASTRO_AUTO_SOURCE_DIR := $(TmpBuildDir)/castro_sources/$(optionsSuffix).EXE
 
+# for rich output
+ESC := $(shell printf '\033')
+
+define info-green
+$(info $(ESC)[32m$(1)$(ESC)[0m)
+endef
+
+comma := ,
 
 all: build_status $(executable)
 	@echo SUCCESS
+	$(call info-green,Be sure to "make clean" before rebuilding with a different integrator$(comma))
+	$(call info-green,network$(comma) or changing any build options in the GNUmakefile.)
 
 build_status:
 	$(AMREX_HOME)/Tools/C_scripts/describe_sources.py \
           --git_names "Castro AMReX Microphysics" \
           --git_dirs "$(TOP) $(AMREX_HOME) $(MICROPHYSICS_HOME)"
 
-# Castro uses a coarse grained OMP approach
-DEFINES += -DCRSEGRNDOMP
+# If we make and then make again with a different network, undefined
+# behavior may result.  One should always do a `make clean` before
+# changing networks.  This tries to check if there is an inconsistency.
+.PHONY: check_network
+check_network:
+	$(CASTRO_HOME)/Util/scripts/check_network.py $(NETWORK_DIR) $(CASTRO_AUTO_SOURCE_DIR)
+	@if [ ! -d $(CASTRO_AUTO_SOURCE_DIR) ]; then mkdir -p $(CASTRO_AUTO_SOURCE_DIR); fi
+	echo $(NETWORK_DIR) > $(CASTRO_AUTO_SOURCE_DIR)/NETWORK_USED
 
 # The default is to include the sponge functionality
 DEFINES += -DSPONGE
-
-# OpenACC support
-ifeq ($(USE_ACC), TRUE)
-  DEFINES += -DACC
-endif
-
-USE_MLMG = FALSE
 
 
 #------------------------------------------------------------------------------
@@ -144,22 +184,30 @@ USE_MLMG = FALSE
 
 ifeq ($(USE_ALL_CASTRO), TRUE)
   Bdirs := Source/driver Source/hydro \
-           Source/problems Source/sources \
-           Source/scf Util/model_parser Util/conservative_interpolate
+           Source/problems Source/sources
 endif
 
+MAX_NPTS_MODEL ?= 10000
+NUM_MODELS ?= 1
+
+ifeq ($(USE_MODEL_PARSER), TRUE)
+  Bdirs += Util/model_parser
+  DEFINES += -DMODEL_PARSER -DNPTS_MODEL=$(MAX_NPTS_MODEL) -DNUM_MODELS=$(NUM_MODELS)
+endif
+
+ifeq ($(USE_RNG_STATE_INIT), TRUE)
+  DEFINES += -DRNG_STATE_INIT
+endif
 
 # add / define any special physics we need
 
 ifeq ($(USE_MHD), TRUE)
   Bdirs += Source/mhd
   DEFINES += -DMHD
-else
-  Bdirs += Source/hydro
 endif
 
 ifeq ($(USE_GRAV), TRUE)
-  Bdirs += Source/gravity
+  Bdirs += Source/gravity Source/scf 
   DEFINES += -DGRAVITY
   USE_MLMG = TRUE
 endif
@@ -171,39 +219,9 @@ endif
 ifeq ($(USE_REACT), TRUE)
   Bdirs += Source/reactions
   DEFINES += -DREACTIONS
-
-  ifeq ($(USE_TRUE_SDC), TRUE)
-    # we need the compositional derivatives for SDC
-    DEFINES += -DEXTRA_THERMO
-  endif
-
-  ifeq ($(USE_SIMPLIFIED_SDC), TRUE)
-    # we need the compositional derivatives for SDC
-    DEFINES += -DEXTRA_THERMO
-  endif
-
-  ifeq ($(USE_CXX_REACTIONS), TRUE)
-    DEFINES += -DCXX_REACTIONS
-  endif
-endif
-
-ifeq ($(USE_REACT_SPARSE_JACOBIAN), TRUE)
-  DEFINES += -DREACT_SPARSE_JACOBIAN
-
-  # The following is sometimes useful to turn on for debugging sparse J indices
-  # (if a get/set/scale is called with (row, col) not in the sparse J, stop)
-  # Otherwise, set/scale do nothing, and get returns 0.
-  ifeq ($(USE_SPARSE_STOP_ON_OOB), TRUE)
-    DEFINES += -DSPARSE_STOP_ON_OOB
-  endif
-endif
-
-ifeq ($(USE_SIMPLIFIED_SDC), TRUE)
-  DEFINES += -DSIMPLIFIED_SDC -DPRIM_SPECIES_HAVE_SOURCES -DSDC_EVOLVE_ENERGY
 endif
 
 ifeq ($(USE_TRUE_SDC), TRUE)
-  DEFINES += -DTRUE_SDC
   Bdirs += Source/sdc
 endif
 
@@ -226,10 +244,6 @@ ifeq ($(USE_SHOCK_VAR), TRUE)
   DEFINES += -DSHOCK_VAR
 endif
 
-ifeq ($(USE_AUX_UPDATE), TRUE)
-  DEFINES += -DAUX_UPDATE
-endif
-
 ifeq ($(USE_POST_SIM), TRUE)
   DEFINES += -DDO_PROBLEM_POST_SIMULATION
 endif
@@ -238,12 +252,8 @@ ifeq ($(USE_RAD), TRUE)
   Bdirs += Source/radiation Source/radiation/_interpbndry
   DEFINES += -DRADIATION
   DEFINES += -DRAD_INTERP
-  USE_HYPRE := TRUE
-  DEFINES += -DHYPRE
 
   DEFINES += -DNGROUPS=$(NGROUPS)
-
-  EXTERN_CORE += $(TOP)/Util/LAPACK
 endif
 
 ifeq ($(USE_MAESTRO_INIT), TRUE)
@@ -258,6 +268,10 @@ endif
 ifeq ($(USE_ROTATION), TRUE)
   Bdirs += Source/rotation
   DEFINES += -DROTATION
+endif
+
+ifeq ($(USE_SPECIES_SOURCES), TRUE)
+  DEFINES += -DCONS_SPECIES_HAVE_SOURCES
 endif
 
 ifeq ($(USE_PARTICLES), TRUE)
@@ -286,16 +300,7 @@ ifeq ($(USE_PARTICLES), TRUE)
  Pdirs += Particle
 endif
 
-ifeq ($(USE_RAD), TRUE)
-  Pdirs += LinearSolvers/C_CellMG
-else
 ifeq ($(USE_MLMG), TRUE)
-  Pdirs += LinearSolvers/C_CellMG
-endif
-endif
-
-ifeq ($(USE_MLMG), TRUE)
-   DEFINES += -DCASTRO_MLMG
    Pdirs += LinearSolvers/MLMG
 endif
 
@@ -311,8 +316,6 @@ Bpack	+= $(foreach dir, $(Pdirs), $(AMREX_HOME)/Src/$(dir)/Make.package)
 # directory
 NETWORK_OUTPUT_PATH = $(CASTRO_AUTO_SOURCE_DIR)
 
-USE_CXX_EOS := TRUE
-
 include $(MICROPHYSICS_HOME)/Make.Microphysics_extern
 
 Bpack += $(foreach dir, $(EXTERN_CORE), $(dir)/Make.package)
@@ -321,40 +324,13 @@ Blocs += $(foreach dir, $(EXTERN_CORE), $(dir))
 
 
 #------------------------------------------------------------------------------
-# external libraries
-#------------------------------------------------------------------------------
-
-ifeq ($(USE_HYPRE), TRUE)
-  INCLUDE_LOCATIONS += $(HYPRE_DIR)/include
-  LIBRARY_LOCATIONS += $(HYPRE_DIR)/lib
-
-  LIBRARIES += -lHYPRE
-endif
-
-ifeq ($(USE_HDF5), TRUE)
-  INCLUDE_LOCATIONS += $(HDF5_DIR)/include
-  INCLUDE_LOCATIONS += $(HDF5_INCL)
-  LIBRARY_LOCATIONS += $(HDF5_DIR)/lib
-  LIBRARIES += -lhdf5 -lhdf5_fortran -lhdf5 -lz
-endif
-
-
-#------------------------------------------------------------------------------
 # include all of the necessary directories
 #------------------------------------------------------------------------------
 
 include $(Bpack)
 
-ifeq ($(MEGA_FORTRAN), TRUE)
-   F90EXE_sources += mega_f.F90
-   #$(depEXETempDir)/f90.depends: mega_f.F90
-else
-   f90EXE_sources += $(ca_f90EXE_sources)
-   F90EXE_sources += $(ca_F90EXE_sources)
-endif
-
-mega_f.F90: $(ca_F90EXE_sources) $(ca_f90EXE_sources)
-	$(AMREX_HOME)/Tools/F_scripts/f90cat.py $^
+f90EXE_sources += $(ca_f90EXE_sources)
+F90EXE_sources += $(ca_F90EXE_sources)
 
 INCLUDE_LOCATIONS += $(Blocs)
 VPATH_LOCATIONS   += $(Blocs)
@@ -372,22 +348,26 @@ include $(TOP)/Exec/Make.auto_source
 
 include $(AMREX_HOME)/Tools/GNUMake/Make.rules
 
-ifeq ($(USE_CUDA),TRUE)
-ifeq ($(USE_GPU_PRAGMA), TRUE)
-
-include $(TOP)/Exec/Make.cuda_rules
-
-endif
-endif
+# Require a successful network check before any of these targets' recipes run.
+# Attach it to generated headers and objects as well as the executable so that
+# parallel builds cannot generate or compile files before the check finishes.
+# This also covers requests for individual targets instead of "all".
+#
+# The "|" makes check_network an order-only prerequisite: it must succeed, but
+# does not make an otherwise up-to-date target need rebuilding.  Since the check
+# is .PHONY, make runs it once per invocation that needs it, even if a file named
+# check_network exists.  A normal prerequisite would force rebuilding every
+# dependent target on every invocation because the check is phony.
+$(AUTO_BUILD_SOURCES) $(objForExecs) $(executable) \
+  $(srcTempDir)/AMReX_Config.H $(srcTempDir)/AMReX_Version.H: | check_network
 
 clean::
 	$(SILENT) $(RM) extern.F90 prob_params_auto.F90 extern_parameters.H extern_parameters_F.H extern_parameters.cpp
 	$(SILENT) $(RM) AMReX_buildInfo.cpp
-	$(SILENT) $(RM) $(CASTRO_AUTO_SOURCE_DIR)/*.H $(CASTRO_AUTO_SOURCE_DIR)/*.[fF]90
-	@if [ -L helm_table.dat ]; then rm -f helm_table.dat; fi
+	$(SILENT) $(RM) $(CASTRO_AUTO_SOURCE_DIR)/*.H $(CASTRO_AUTO_SOURCE_DIR)/*.[fF]90 $(CASTRO_AUTO_SOURCE_DIR)/*.cpp
 
 # these files are now created directly in the CASTRO_AUTO_SOURCE_DIR so eventually we
-# can get rid of explicitly removing them (this is for backwards compatability)
+# can get rid of explicitly removing them (this is for backwards compatibility)
 clean::
 	$(RM) set_conserved.H set_primitive.H set_godunov.H set_indices.F90 state_sizes.f90
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 
 import matplotlib
 matplotlib.use('agg')
@@ -14,9 +14,10 @@ from mpl_toolkits.axes_grid1 import ImageGrid
 
 # assume that our data is in CGS
 from yt.units import cm, amu
+from yt.frontends.boxlib.api import CastroDataset
 
 plotfile = sys.argv[1]
-ds = yt.load(plotfile)
+ds = CastroDataset(plotfile)
 
 xmin = ds.domain_left_edge[0]
 xmax = ds.domain_right_edge[0]
@@ -42,7 +43,7 @@ grid = ImageGrid(fig, 111, nrows_ncols=(len(fields), 1),
 
 for i, f in enumerate(fields):
 
-    sp = yt.SlicePlot(ds, "theta", f, center=[xctr, yctr, 0.0], width=[L_x, L_y, 0.0], fontsize="12")
+    sp = yt.SlicePlot(ds, "theta", f, center=[xctr, yctr, 0.0*cm], width=[L_x, L_y, 0.0*cm], fontsize="12")
     sp.set_buff_size((2400,2400))
 
     if f == "Temp":
@@ -50,6 +51,8 @@ for i, f in enumerate(fields):
         sp.set_cmap(f, "magma_r")
     elif f == "enuc":
         sp.set_zlim(f, 1.e14, 3.e17)
+        # set the background color to the bottom value of the colormap
+        sp.set_background_color("enuc", None)
     elif f == "density":
         sp.set_zlim(f, 1.e-3, 5.e8)
     elif f == "z_velocity":
@@ -83,8 +86,8 @@ for i, f in enumerate(fields):
 
     sp._setup_plots()
 
-fig.text(0.05, 0.05, "time = {:8.5f} s".format(float(ds.current_time)), transform=fig.transFigure)
+fig.text(0.05, 0.05, f"time = {float(ds.current_time):8.5f} s", transform=fig.transFigure)
 
 fig.set_size_inches(19.2, 10.8)
 plt.tight_layout()
-plt.savefig("{}_slice.png".format(os.path.basename(plotfile)))
+plt.savefig(f"{os.path.basename(plotfile)}_slice.png")

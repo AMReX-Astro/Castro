@@ -1,39 +1,24 @@
 #ifndef CASTRO_H
 #define CASTRO_H
 
-#include <state_indices.H>
+#include <format>
 
-#ifdef MHD
-#include <mhd_sizes.H>
-#endif
+#include <state_indices.H>
 
 // runtime parameters
 #include <castro_params.H>
+#include <prob_parameters.H>
+#include <Castro_io.H>
+#include <Castro_util.H>
+#include <timestep.H>
+
 using namespace castro;
 
 #ifdef AMREX_PARTICLES
 #include <particles_params.H>
 #endif
 
-
-constexpr int HISTORY_SIZE=40;
-constexpr int PSTAR_BISECT_FACTOR = 5;
-
-// for backwards compatibility with the old way of naming variables
-// these keys are deprecated and may be removed in the future
-constexpr int Density = URHO;
-constexpr int Xmom = UMX;
-constexpr int Ymom = UMY;
-constexpr int Zmom = UMZ;
-constexpr int Eden = UEDEN;
-constexpr int Eint = UEINT;
-constexpr int Temp = UTEMP;
-constexpr int FirstAdv = UFA;
-constexpr int FirstSpec = UFS;
-constexpr int FirstAux = UFX;
-#ifdef SHOCK_VAR
-constexpr int Shock = USHK;
-#endif
+#include <fundamental_constants.H>
 
 #include <AMReX_BC_TYPES.H>
 #include <AMReX_AmrLevel.H>
@@ -42,8 +27,10 @@ constexpr int Shock = USHK;
 #include <AMReX_FluxRegister.H>
 #include <network.H>
 #include <eos.H>
-#ifdef CXX_REACTIONS
+#ifndef TRUE_SDC
+#ifdef REACTIONS
 #include <burner.H>
+#endif
 #endif
 
 #ifdef BL_LAZY
@@ -51,52 +38,48 @@ constexpr int Shock = USHK;
 #endif
 
 #ifdef AMREX_PARTICLES
-#include "AMReX_AmrParticles.H"
+#include <AMReX_AmrParticles.H>
 #endif
 
 #ifdef RADIATION
-#include "RadSolve.H"
+#include <RadSolve.H>
 #endif
 
 #include <memory>
 #include <iostream>
 
+#include <params_type.H>
+
 using std::istream;
 using std::ostream;
 
-#define AMREX_ARR4_TO_FORTRAN_ANYD(a) a.p,&((a).begin.x),amrex::GpuArray<int,3>{(a).end.x-1,(a).end.y-1,(a).end.z-1}.data()
-
-enum StateType { State_Type = 0,
+enum StateType : std::uint8_t {
+               State_Type = 0,
 #ifdef RADIATION
-                 Rad_Type,
+               Rad_Type,
 #endif
 #ifdef GRAVITY
-                 PhiGrav_Type,
-                 Gravity_Type,
+               PhiGrav_Type,
+               Gravity_Type,
 #endif
-#ifdef ROTATION
-                 PhiRot_Type,
-                 Rotation_Type,
-#endif
-                 Source_Type,
+               Source_Type,
 #ifdef REACTIONS
-                 Reactions_Type,
+               Reactions_Type,
 #endif
 #ifdef MHD
                Mag_Type_x,
                Mag_Type_y,
                Mag_Type_z,
 #endif
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-                 Simplified_SDC_React_Type
-#endif
+               Simplified_SDC_React_Type
 #endif
 };
 
 // Create storage for all source terms.
 
-enum sources { thermo_src = 0,
+enum sources : std::uint8_t {
+               thermo_src = 0,
 #ifdef DIFFUSION
                diff_src,
 #endif
@@ -113,42 +96,27 @@ enum sources { thermo_src = 0,
                sponge_src,
 #endif
                ext_src,
+               geom_src,
                num_src };
 
 
 // time integration method
 
-enum int_method { CornerTransportUpwind = 0,
-                  UnusedTimeIntegration,
-                  SpectralDeferredCorrections,
-                  SimplifiedSpectralDeferredCorrections
-                };
-
-
-#if AMREX_SPACEDIM == 1
-constexpr int dg0 = 1;
-constexpr int dg1 = 0;
-constexpr int dg2 = 0;
-
-#elif AMREX_SPACEDIM == 2
-constexpr int dg0 = 1;
-constexpr int dg1 = 1;
-constexpr int dg2 = 0;
-
-#else
-constexpr int dg0 = 1;
-constexpr int dg1 = 1;
-constexpr int dg2 = 1;
-
-#endif
-
+enum int_method : std::uint8_t {
+    CornerTransportUpwind = 0,
+    UnusedTimeIntegration,
+    SpectralDeferredCorrections,
+    SimplifiedSpectralDeferredCorrections
+};
 
 // Struct that returns information about
 // why an advance failed.
 
 struct advance_status {
-    bool success;
-    std::string reason;
+    bool success{true};
+    Real suggested_dt{};
+    std::string reason{};
+    advance_status() = default;
 };
 
 ///
@@ -190,11 +158,19 @@ public:
     ~Castro () override;
 
 ///
+/// Remove copy/move constructors/assignment operators.
+///
+    Castro (const Castro&) = delete;
+    Castro (Castro&&) = delete;
+    Castro& operator= (const Castro&) = delete;
+    Castro& operator= (Castro&&) = delete;
+
+///
 /// Restart from a checkpoint file.
 ///
 /// @param papa             parent ``amrex::Amr`` object
-/// @param is
-/// @param bReadSpecial
+/// @param is               input stream for checkpoint data
+/// @param bReadSpecial     whether to read problem-specific restart data
 ///
     void restart (amrex::Amr&     papa,
                   istream& is,
@@ -251,7 +227,7 @@ public:
     void writeSmallPlotFile (const std::string& dir,
                              ostream&       os,
                              amrex::VisMF::How     how) override;
-  
+
 ///
 /// @param dir      directory to write to
 /// @param os       output stream
@@ -274,7 +250,7 @@ public:
 
 
 ///
-/// Dump build info 
+/// Dump build info
 ///
     static void writeBuildInfo ();
 
@@ -352,7 +328,7 @@ public:
 ///
 /// Timestamp particles
 ///
-/// @param ngrow
+/// @param ngrow    number of ghost cells
 ///
     void TimestampParticles (int ngrow);
 
@@ -449,26 +425,18 @@ public:
 /// This routine will advance the old state data (called ``S_old`` here)
 /// to the new time, for a single level.  The new data is called
 /// ``S_new`` here.  The update includes reactions (if we are not doing
-/// SDC), hydro, and the source terms. The advance is doing using the CTU
+/// SDC), hydro, and the source terms. The advance is done using the CTU
 /// (corner transport upwind) approach. We also use this interface for the
 /// simplified SDC update.
 ///
 /// @param time     the current simulation time
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
 ///
-    advance_status do_advance_ctu(amrex::Real time,
-                                  amrex::Real dt,
-                                  int  amr_iteration,
-                                  int  amr_ncycle);
+    advance_status do_advance_ctu (amrex::Real time, amrex::Real dt);
 
 
-#ifndef AMREX_USE_CUDA
+#ifndef AMREX_USE_GPU
     amrex::Real do_advance_sdc (amrex::Real time,
                                 amrex::Real dt,
                                 int  amr_iteration,
@@ -476,24 +444,23 @@ public:
 #endif
 
 ///
+/// Save a copy of the old state data for use by a retry.
+///
+    void save_data_for_retry();
+
+///
 /// Should we retry advancing the simulation? By default, we
 /// don't do a retry unless the criteria are violated. This is
 /// used only for the CTU advance.
 ///
-/// @param time     the current simulation time
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
 /// @param advance_status  was the advance successful?
 ///
-    bool retry_advance_ctu(amrex::Real& time, amrex::Real dt, int amr_iteration, int amr_ncycle, advance_status status);
+    bool retry_advance_ctu(amrex::Real dt, const advance_status& status);
 
 ///
-/// Subcyles until we've reached the target time, ``time`` + ``dt``.
+/// Subcycles until we've reached the target time, ``time`` + ``dt``.
 /// The last timestep will be shortened if needed so that
 /// it does not overshoot the ending time. This is used only for
 /// the CTU advance.
@@ -522,55 +489,33 @@ public:
 ///                    level will take a number of steps to reach the
 ///                    final time of the coarser level below it.  This
 ///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
 ///
-    void initialize_advance(amrex::Real time, amrex::Real dt, int amr_iteration, int amr_ncycle);
+    void initialize_advance(amrex::Real time, amrex::Real dt, int amr_iteration);
 
 ///
 /// If required, adds material lost in timestep to cumulative
 /// losses, does refluxing, and clears arrays/data containers
 /// initialized at start of the level's advance.
 ///
-/// @param time     the current simulation time
-/// @param dt       the timestep to advance (e.g., go from time to
-///                    time + dt)
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
-///
-    void finalize_advance(amrex::Real time, amrex::Real dt, int amr_iteration, int amr_ncycle);
+    void finalize_advance();
 
 ///
 /// Performed at the start of ::do_advance, resets flags and
 /// ensures required ghost zones are filled.
 ///
 /// @param time     the current simulation time
-/// @param dt       the timestep to advance (e.g., go from time to
-///                    time + dt)
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
+/// @param dt       the timestep to advance
 ///
-    void initialize_do_advance(amrex::Real time, amrex::Real dt, int amr_iteration, int amr_ncycle);
+    advance_status initialize_do_advance (amrex::Real time, amrex::Real dt);
 
 ///
 /// Performed at the end of ::do_advance, cleans up temporary data
 /// created by ::initialize_do_advance
 ///
 /// @param time     the current simulation time
-/// @param dt       the timestep to advance (e.g., go from time to
-///                    time + dt)
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
+/// @param dt       the timestep to advance
 ///
-    void finalize_do_advance(amrex::Real time, amrex::Real dt, int amr_iteration, int amr_ncycle);
+    advance_status finalize_do_advance (amrex::Real time, amrex::Real dt);
 
 ///
 /// Check for NaNs in the given MultiFab
@@ -578,7 +523,7 @@ public:
 /// @param state        MultiFab to check
 /// @param check_ghost  do we check the ghost cells?
 ///
-    void check_for_nan(amrex::MultiFab& state, int check_ghost=0);
+    static void check_for_nan(const amrex::MultiFab& state, int check_ghost=0);
 
 
 #include <Castro_sources.H>
@@ -593,32 +538,10 @@ public:
 #include <Castro_mhd.H>
 #endif
 
-
 ///
 /// Estimate time step.
 ///
-/// @param dt_old   previous timestep
-///
-    amrex::Real estTimeStep (amrex::Real dt_old);
-
-
-///
-/// Compute the CFL timestep
-///
-    amrex::Real estdt_cfl(const amrex::Real time);
-
-
-#ifdef MHD
-///
-/// Compute the CFL timestep
-///
-    amrex::Real estdt_mhd();
-#endif
-
-///
-/// Diffusion-limited timestep
-///
-    amrex::Real estdt_temp_diffusion();
+    amrex::Real estTimeStep (int is_new = 1);
 
 ///
 /// Compute initial time step.
@@ -629,16 +552,16 @@ public:
 /// Compute initial ``dt``.
 ///
 /// @param finest_level     Index of finest level
-/// @param sub_cycle
+/// @param subcycle         unused
 /// @param n_cycle          the number of subcycles at this level
-/// @param ref_ratio        Vector of refinement ratios between levels
+/// @param ref_ratio        unused
 /// @param dt_level         Real Vector, will contain initial timestep at each level.
 /// @param stop_time        End time of simulation
 ///
     void computeInitialDt (int                   finest_level,
-                           int                   sub_cycle,
+                           int                   /*subcycle*/,
                            amrex::Vector<int>&           n_cycle,
-                           const amrex::Vector<amrex::IntVect>& ref_ratio,
+                           const amrex::Vector<amrex::IntVect>& /*ref_ratio*/,
                            amrex::Vector<amrex::Real>&          dt_level,
                            amrex::Real                  stop_time) override;
 
@@ -646,18 +569,18 @@ public:
 /// Compute new ``dt``.
 ///
 /// @param finest_level     Index of finest level
-/// @param sub_cycle
+/// @param subcycle         unused
 /// @param n_cycle          the number of subcycles at this level
-/// @param ref_ratio        Vector of refinement ratios between levels
-/// @param dt_min
-/// @param dt_level
+/// @param ref_ratio        unused
+/// @param dt_min          minimum timestep allowed at each level
+/// @param dt_level        timestep at each level
 /// @param stop_time        End time of simulation
 /// @param post_regrid_flag Have we done regridding yet?
 ///
     void computeNewDt (int                   finest_level,
-                       int                   sub_cycle,
+                       int                   /*subcycle*/,
                        amrex::Vector<int>&           n_cycle,
-                       const amrex::Vector<amrex::IntVect>& ref_ratio,
+                       const amrex::Vector<amrex::IntVect>& /*ref_ratio*/,
                        amrex::Vector<amrex::Real>&          dt_min,
                        amrex::Vector<amrex::Real>&          dt_level,
                        amrex::Real                  stop_time,
@@ -673,18 +596,6 @@ public:
 ///
     void removeOldData () override;
 
-///
-/// Passes some data about the grid to a Fortran module.
-///
-/// Send refinement data to Fortran. We do it here
-/// because now the grids have been initialized and
-/// we need this data for setting up the problem.
-///
-/// @note this routine will always get called
-/// on level 0, even if we are doing a restart,
-/// so it is safe to put this here.
-///
-    void setGridInfo();
 
 ///
 /// Print information about energy budget.
@@ -701,22 +612,15 @@ public:
 ///
 /// Contains operations to be done only after a full coarse timestep.
 ///
-/// @param cumtime
+/// @param cumtime    cumulative simulation time
 ///
     void postCoarseTimeStep (amrex::Real cumtime) override;
 
 ///
-/// Check whether we want to do a regrid.
-///
-/// @param time     current time
-///
-    void check_for_post_regrid (amrex::Real time);
-
-///
 /// Do work after regrid().
 ///
-/// @param lbase
-/// @param new_finest
+/// @param lbase         the coarsest level affected by regridding
+/// @param new_finest    the new finest AMR level
 ///
     void post_regrid (int lbase,
                       int new_finest) override;
@@ -757,7 +661,7 @@ public:
 ///
 /// Do work at the end of the simulation - before the last outputs
 ///
-/// @param amr_level
+/// @param amr_level    AMR levels in the simulation hierarchy
 ///
     static void problem_post_simulation (amrex::Vector<std::unique_ptr<AmrLevel> >& amr_level);
 #endif
@@ -766,14 +670,14 @@ public:
 ///
 /// Error estimation for regridding.
 ///
-/// @param tb           TagBoxArray of tags
+/// @param tags         TagBoxArray of tags
 /// @param clearval     integer
 /// @param tagval       integer
 /// @param time         current time
 /// @param n_error_buf  integer
 /// @param ngrow        Number of ghost cells
 ///
-    void errorEst (amrex::TagBoxArray& tb,
+    void errorEst (amrex::TagBoxArray& tags,
                    int          clearval,
                    int          tagval,
                    amrex::Real  time,
@@ -782,7 +686,7 @@ public:
 
 
 ///
-/// Apply the ::set_problem_tags routine.
+/// Apply the ::problem_tagging routine.
 ///
 /// @param tags         TagBoxArray of tags
 /// @param time         current time
@@ -791,13 +695,12 @@ public:
 
 
 ///
-/// Apply a given tagging function.
+/// Apply any tagging restrictions that must be satisfied by all problems.
 ///
 /// @param tags         TagBoxArray of tags
 /// @param time         current time
-/// @param j            integer
 ///
-    void apply_tagging_func (amrex::TagBoxArray& tags, amrex::Real time, int j);
+    void apply_tagging_restrictions (amrex::TagBoxArray& tags, amrex::Real time);
 
 
 ///
@@ -825,8 +728,6 @@ public:
                  amrex::MultiFab&          mf,
                  int                dcomp) override;
 
-    static int numGrow();
-
 
 #ifdef REACTIONS
 #include <Castro_react.H>
@@ -839,7 +740,7 @@ public:
 #ifdef RADIATION
 
 ///
-/// @param S_new
+/// @param S_new        state at the new time
 /// @param iteration    where we are in the current AMR subcycle
 /// @param ncycle       the number of subcycles at this level
 ///
@@ -851,6 +752,9 @@ public:
 ///
 /// Reset the internal energy
 ///
+/// @param Bx       magnetic field in x
+/// @param By       magnetic field in y
+/// @param Bz       magnetic field in z
 /// @param State    Current state (MultiFab)
 /// @param ng       number of ghost cells
 ///
@@ -867,34 +771,37 @@ public:
 /// Reset the internal energy
 ///
 /// @param bx       Box to update
+/// @param Bx       magnetic field in x
+/// @param By       magnetic field in y
+/// @param Bz       magnetic field in z
 /// @param u        Current state (Fab)
 ///
-    void reset_internal_energy (const amrex::Box& bx,
+    static void reset_internal_energy (const amrex::Box& bx,
 #ifdef MHD
-                                amrex::Array4<amrex::Real> const Bx,
-                                amrex::Array4<amrex::Real> const By,
-                                amrex::Array4<amrex::Real> const Bz,
+                                amrex::Array4<amrex::Real> const& Bx,
+                                amrex::Array4<amrex::Real> const& By,
+                                amrex::Array4<amrex::Real> const& Bz,
 #endif
-                                amrex::Array4<amrex::Real> const u);
+                                amrex::Array4<amrex::Real> const& u);
 
 
 #ifdef MHD
 ///
 /// Add magnetic contribution to energy density
-/// @param Bx       magnetic field in x    
+/// @param Bx       magnetic field in x
 /// @param By       magnetic field in y
 /// @param Bz       magnetic field in z
 /// @param state    the state to operate on
 ///
-    void add_magnetic_e (
-                         amrex::MultiFab& Bx,
-                         amrex::MultiFab& By,
-                         amrex::MultiFab& Bz,
-                         amrex::MultiFab& state);
+    static void add_magnetic_e (
+        amrex::MultiFab& Bx,
+        amrex::MultiFab& By,
+        amrex::MultiFab& Bz,
+        amrex::MultiFab& state);
 
 ///
 /// Check if divergence of B is zero at initialization
-/// @param Bx       magnetic field in x    
+/// @param Bx       magnetic field in x
 /// @param By       magnetic field in y
 /// @param Bz       magnetic field in z
 /// @param state    the state to operate on
@@ -912,6 +819,9 @@ public:
 ///
 /// Compute the current temperature
 ///
+/// @param Bx       magnetic field in x
+/// @param By       magnetic field in y
+/// @param Bz       magnetic field in z
 /// @param state    the state to operate on
 /// @param time     current time
 /// @param ng       number of ghost cells
@@ -953,6 +863,16 @@ public:
 ///
 /// Volume weighted sum of given quantity
 ///
+/// @param mf           MultiFab containing quantity
+/// @param comp         integer index of quantity in MultiFab
+/// @param local        boolean, is sum local (over each patch) or over entire MultiFab?
+/// @param finemask     boolean, should we build a mask to exclude finer levels?
+///
+    amrex::Real volWgtSum (const MultiFab& mf, int comp, bool local=false, bool finemask=true);
+
+///
+/// Volume weighted sum of given quantity
+///
 /// @param name         Name of quantity
 /// @param time         current time
 /// @param local        boolean, is sum local (over each patch) or over entire MultiFab?
@@ -960,16 +880,15 @@ public:
 ///
     amrex::Real volWgtSum (const std::string& name, amrex::Real time, bool local=false, bool finemask=true);
 
-
 ///
-/// Volume weight sum of (given quantity) squared
+/// Sum weighted by volume multiplied by distance from center in given direction
 ///
-/// @param name     Name of quantity
-/// @param time     current time
+/// @param mf       MultiFab containing quantity
+/// @param comp     integer index of quantity in MultiFab
+/// @param idir     Axis along which to compute distance from center
 /// @param local    boolean, is sum local (over each patch) or over entire MultiFab?
 ///
-    amrex::Real volWgtSquaredSum (const std::string& name, amrex::Real time, bool local=false);
-
+    amrex::Real locWgtSum (const MultiFab& mf, int comp, int idir, bool local=false);
 
 ///
 /// Sum weighted by volume multiplied by distance from center in given direction
@@ -981,6 +900,16 @@ public:
 ///
     amrex::Real locWgtSum (const std::string& name, amrex::Real time, int idir, bool local=false);
 
+///
+/// Volume weighted sum of the product of two quantities
+///
+/// @param mf1      MultiFab containing first quantity
+/// @param mf2      MultiFab containing second quantity
+/// @param comp1    integer index of quantity in first MultiFab
+/// @param comp2    integer index of quantity in second MultiFab
+/// @param local    boolean, is sum local (over each patch) or over entire MultiFab?
+///
+    amrex::Real volProductSum (const MultiFab& mf1, const MultiFab& mf2, int comp1, int comp2, bool local=false);
 
 ///
 /// Volume weighted sum of the product of two quantities
@@ -1005,26 +934,35 @@ public:
 
 #ifdef GRAVITY
 ///
+/// Calculate the gravitational wave signal
+///
+/// @param time       current time
+/// @param h_plus_1   gravitational wave signal in x-direction
+/// @param h_cross_1  gravitational wave signal in x-direction
+/// @param h_plus_2   gravitational wave signal in y-direction
+/// @param h_cross_2  gravitational wave signal in y-direction
+/// @param h_plus_3   gravitational wave signal in z-direction
+/// @param h_cross_3  gravitational wave signal in z-direction
+/// @param local      is sum local
+
+    void gwstrain (Real time,
+                   Real& h_plus_1, Real& h_cross_1,
+                   Real& h_plus_2, Real& h_cross_2,
+                   Real& h_plus_3, Real& h_cross_3,
+                   bool local);
+#endif
+
+#ifdef GRAVITY
+///
 /// Are we using point mass gravity?
 ///
-    int using_point_mass ();
+    static int using_point_mass ();
 
 ///
 /// Return the value of the point mass.
 ///
-    amrex::Real get_point_mass ();
+    static amrex::Real get_point_mass ();
 #endif
-
-
-///
-/// Add source terms to ``state``
-///
-/// @param state    State
-/// @param source   Source terms
-/// @param dt       timestep
-/// @param ng       number of ghost cells
-///
-    void apply_source_to_state (amrex::MultiFab& state, amrex::MultiFab& source, amrex::Real dt, int ng);
 
 
 ///
@@ -1037,47 +975,23 @@ public:
 ///
     void expand_state(amrex::MultiFab& S, amrex::Real time, int ng);
 
-#ifdef GRAVITY
-
-///
-/// Calculate state in radial direction by averaging
-///
-/// @param is_new   do we use new (0) or old (1) data?
-///
-    void make_radial_data (int is_new);
-#endif
-
-#ifdef AUX_UPDATE
-
-///
-/// Calculate auxiliary variables at new timestep
-///
-/// @param time     current time
-/// @param dt       timestep
-///
-    void advance_aux(amrex::Real time, amrex::Real dt);
-#endif
 
 
 // Hydrodynamics
 #include <Castro_hydro.H>
 
-// SDC 
+// SDC
 #ifdef TRUE_SDC
 #include <Castro_sdc.H>
 #endif
 
     static void extern_init ();
 
-    static void amrinfo_init();
-
-    static void amrinfo_finalize();
-
     static void read_params ();
 
 
 ///
-/// @param lev
+/// @param lev    AMR level index
 ///
     Castro& getLevel (int lev);
 
@@ -1088,10 +1002,11 @@ public:
 ///
 /// Do refluxing
 ///
-/// @param crse_level
-/// @param fine_level
+/// @param crse_level         coarse AMR level index
+/// @param fine_level         fine AMR level index
+/// @param in_post_timestep   true if called from post_timestep()
 ///
-    void reflux (int crse_level, int fine_level);
+    void reflux (int crse_level, int fine_level, bool in_post_timestep);
 
 
 ///
@@ -1100,7 +1015,7 @@ public:
 /// @param S_new    State
 /// @param ng       number of ghost cells
 ///
-    void normalize_species (amrex::MultiFab& S_new, int ng);
+    static void normalize_species (amrex::MultiFab& S_new, int ng);
 
 
 ///
@@ -1111,7 +1026,7 @@ public:
 ///
 /// @param S  State
 ///
-    void enforce_consistent_e (
+    static void enforce_consistent_e (
 #ifdef MHD
                                amrex::MultiFab& Bx, amrex::MultiFab& By, amrex::MultiFab& Bz,
 #endif
@@ -1127,13 +1042,18 @@ public:
     void enforce_min_density (amrex::MultiFab& state, int ng);
 
 ///
+/// After a hydro advance, check to see whether any density went too small.
+///
+    advance_status check_for_negative_density ();
+
+///
 /// Ensure the magnitude of the velocity is not larger than ``castro.speed_limit``
 /// in any zone.
 ///
 /// @param state        state
 /// @param ng           number of ghost cells
 ///
-    void enforce_speed_limit (amrex::MultiFab& state, int ng);
+    static void enforce_speed_limit (amrex::MultiFab& state, int ng);
 
 ///
 /// Given ``State_Type`` state data, perform a number of cleaning steps to make
@@ -1175,7 +1095,17 @@ public:
 ///
     void sum_integrated_quantities ();
 
+///
+/// Problem-specific diagnostics (called by sum_integrated_quantities)
+///
+    void problem_diagnostics ();
+
     void write_info ();
+
+///
+/// Return BCs
+///
+    static amrex::BCRec physbc () { return phys_bc; }
 
 #ifdef GRAVITY
 
@@ -1185,7 +1115,7 @@ public:
 /// @param S        Current state
 /// @param time     current time
 ///
-    void define_new_center (amrex::MultiFab& S, amrex::Real time);
+    void define_new_center (const amrex::MultiFab& S, amrex::Real time);
     void write_center ();
 
 ///
@@ -1195,28 +1125,31 @@ public:
     void pointmass_update(amrex::Real time, amrex::Real dt);
 #endif
 
-    void stopJob ();
+    static void stopJob ();
 
 ///
 /// Returns true if we're on the GPU and the total
 /// memory on this level oversubscribes GPU memory.
 ///
-    bool oversubscribing() {
+    bool oversubscribing() {    // NOLINT(readability-convert-member-functions-to-static)
 #ifdef AMREX_USE_GPU
-        return (amrex::MultiFab::queryMemUsage("AmrLevel_Level_" + std::to_string(level)) >= amrex::Gpu::Device::totalGlobalMem());
+        return (amrex::MultiFab::queryMemUsage(std::format("AmrLevel_Level_{}", level)) >=
+                static_cast<Long>(amrex::Gpu::Device::totalGlobalMem()));
 #else
         return false;
 #endif
     }
 
 #ifdef AMREX_PARTICLES
-    static amrex::AmrTracerParticleContainer* theTracerPC () { return TracerPC; }
+    static amrex::AmrTracerParticleContainer* theTracerPC () { return TracerPC.get(); }
 #endif
 
     static amrex::Vector<std::string> source_names;
 
-    static amrex::Vector<int> upass_map;
-    static amrex::Vector<int> qpass_map;
+///
+/// Vector storing list of error tags.
+///
+    static amrex::Vector<amrex::AMRErrorTag> error_tags;
 
 ///
 /// This MultiFab is on the coarser level.  This is useful for the coarser level
@@ -1237,12 +1170,24 @@ public:
 ///
     static amrex::Real num_zones_advanced;
 
+///
+/// diagnostics
+///
+    static Vector<std::unique_ptr<std::fstream> > data_logs;
+    static Vector<std::unique_ptr<std::fstream> > problem_data_logs;
+
+///
+/// runtime parameters
+//
+    static params_t params;
+
+
 protected:
 
 
 ///
-/// Build a mask that ghost cells overlapping with interior cells in the same multifab
-///     are set to 0, whereas others are set to 1.
+/// Build a mask where ghost cells overlapping interior cells in the same
+/// multifab are set to 0, and all others are set to 1.
 ///
     amrex::Vector<std::unique_ptr<amrex::iMultiFab> > ib_mask;
 
@@ -1260,6 +1205,15 @@ protected:
 ///
     amrex::MultiFab comp_minus_level_phi;
     amrex::Vector<std::unique_ptr<amrex::MultiFab> > comp_minus_level_grad_phi;
+#endif
+
+
+#ifdef REACTIONS
+///
+/// Storage for the burn_weights
+///
+    amrex::MultiFab burn_weights;
+    static std::vector<std::string> burn_weight_names;
 #endif
 
 
@@ -1282,8 +1236,10 @@ protected:
 #endif
 
 
+
+#ifdef TRUE_SDC
 ///
-/// A state array for the some reaction stuff with SDC
+/// A state array for reaction-related data used by SDC
 ///
     amrex::MultiFab Sburn;
 
@@ -1291,19 +1247,15 @@ protected:
 ///
 /// The primitive variable state array.
 ///
-#ifdef TRUE_SDC
     amrex::MultiFab q;
-#endif
-
 
 ///
-/// we need a second version when doing fourth order
+/// A second primitive-state array used by the fourth-order method
 ///
     amrex::MultiFab q_bar;
 
-
 ///
-/// for diffusion in fourth order we need the cell-center temperature
+/// Cell-centered temperature needed for fourth-order diffusion
 //
 #ifdef DIFFUSION
     amrex::MultiFab T_cc;
@@ -1312,16 +1264,9 @@ protected:
 ///
 /// The auxiliary primitive variable state array.
 ///
-#ifdef TRUE_SDC
     amrex::MultiFab qaux;
-#endif
     amrex::MultiFab qaux_bar;
-
-
-///
-/// Source terms to the hydrodynamics solve.
-///
-    amrex::MultiFab sources_for_hydro;
+#endif
 
 
 ///
@@ -1331,17 +1276,10 @@ protected:
 
 
 ///
-/// Source term representing hydrodynamics update - this should just be
-///     \f$-\nabla\cdot \{F(U)\}\f$ - no source terms
-///
-    amrex::MultiFab hydro_source;
-
-
-///
 /// Hydrodynamic (and radiation) fluxes.
 ///
     amrex::Vector<std::unique_ptr<amrex::MultiFab> > fluxes;
-#if (BL_SPACEDIM <= 2)
+#if (AMREX_SPACEDIM <= 2)
     amrex::MultiFab         P_radial;
 #endif
 #ifdef RADIATION
@@ -1351,7 +1289,7 @@ protected:
     amrex::Vector<std::unique_ptr<amrex::MultiFab> > mass_fluxes;
 
     amrex::FluxRegister flux_reg;
-#if (BL_SPACEDIM <= 2)
+#if (AMREX_SPACEDIM <= 2)
     amrex::FluxRegister pres_reg;
 #endif
 #ifdef RADIATION
@@ -1367,16 +1305,11 @@ protected:
     amrex::Real flux_crse_scale;
     amrex::Real flux_fine_scale;
 
-#if (BL_SPACEDIM <= 2)
+#if (AMREX_SPACEDIM <= 2)
     amrex::Real pres_crse_scale;
     amrex::Real pres_fine_scale;
 #endif
 
-
-///
-/// Did we trigger a CFL violation?
-///
-    int cfl_violation;
 
 
 ///
@@ -1389,7 +1322,7 @@ protected:
 ///
 /// Flag for indicating that we want to save prev_state until the reflux.
 ///
-    bool keep_prev_state;
+    bool keep_prev_state{};
 
 
 #ifdef TRUE_SDC
@@ -1429,13 +1362,14 @@ protected:
 ///
     amrex::MultiFab             volume;
     amrex::Array<amrex::MultiFab,3> area;
-    amrex::MultiFab             dLogArea[1];
     amrex::Vector< amrex::Vector<amrex::Real> > radius;
-
+#if AMREX_SPACEDIM <= 2
+    amrex::Array<amrex::MultiFab,2> dLogArea;
+#endif
 
 ///
 /// For initialization of the C++ values of the runtime parameters
-  static int do_init_probparams;
+  static int do_cxx_prob_initialize;
 
 
 ///
@@ -1447,32 +1381,25 @@ protected:
     // Static data members.
     //
 
-#ifdef SPONGE
-#include <sponge_params.H>
-#endif
-
-
     static bool      signalStopJob;
     static int       radius_grow;
     static std::vector<std::string> err_list_names;
     static std::vector<int> err_list_ng;
     static int              num_err_list_default;
     static amrex::BCRec     phys_bc;
-    static int       NUM_GROW;
 
     static int         lastDtPlotLimited;
     static amrex::Real lastDtBeforePlotLimiting;
 
-    int lastDtRetryLimited;
-    amrex::Real lastDtFromRetry;
     int in_retry;
+    int num_subcycles_taken;
 
     amrex::Real lastDt;
 
 
 ///
-/// for keeping track of the amount of CPU time used -- this will persist
-///     after restarts
+/// for keeping track of the amount of CPU or GPU time used -- this will persist
+/// after restarts
 ///
     static amrex::Real      previousCPUTimeUsed;
     static amrex::Real      startCPUTime;
@@ -1488,41 +1415,34 @@ protected:
 ///
 /// There can be only one Gravity object, it covers all levels:
 ///
-    static class Gravity *gravity;
+    static std::unique_ptr<class Gravity> gravity;
 
 
 ///
 /// There can be only one Diffusion object, it covers all levels:
 ///
-    static class Diffusion *diffusion;
+    static std::unique_ptr<class Diffusion> diffusion;
 
 #ifdef RADIATION
-
-///
-/// permits radiation to be turned on and off without recompiling:
-///
-    static int do_radiation;
 
 
 ///
 /// There can be only one Radiation object, it covers all levels:
 ///
-    static class Radiation *radiation;
+    static std::unique_ptr<class Radiation> radiation;
 
     friend class Radiation;
 #endif
 
 #ifdef AMREX_PARTICLES
-    static amrex::AmrTracerParticleContainer* TracerPC;
+    static std::unique_ptr<amrex::AmrTracerParticleContainer> TracerPC;
 #endif
-
-///
-/// Name of the probin file and its length.
-///
-    static std::string probin_file;
 
     static amrex::IntVect hydro_tile_size;
     static amrex::IntVect no_tile_size;
+
+    static int hydro_tile_size_has_been_tuned;
+    static Long largest_box_from_hydro_tile_size_tuning;
 
     static int SDC_Source_Type;
     static int num_state_type;
@@ -1543,8 +1463,10 @@ protected:
 /// sdc
 ///
     int sdc_iteration;
-    int current_sdc_node;
 
+#ifdef TRUE_SDC
+    int current_sdc_node;
+#endif
 
 
 /* problem-specific includes */
@@ -1558,13 +1480,6 @@ public:
 //
 
 inline
-int
-Castro::numGrow()
-{
-    return NUM_GROW;
-}
-
-inline
 amrex::MultiFab*
 Castro::Area ()
 {
@@ -1573,7 +1488,7 @@ Castro::Area ()
 
 
 ///
-/// @param dir
+/// @param dir    coordinate direction
 ///
 inline
 amrex::MultiFab&
@@ -1591,7 +1506,7 @@ Castro::Volume ()
 
 
 ///
-/// @param lev
+/// @param lev    AMR level index
 ///
 inline
 Castro&

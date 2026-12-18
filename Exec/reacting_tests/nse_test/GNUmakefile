@@ -3,27 +3,35 @@ PROFILE    = FALSE
 
 DEBUG      = FALSE
 
-DIM        = 1
+DIM        = 2
 
-COMP	   = gnu
+COMP       = gnu
 
-USE_MPI    = FALSE
+USE_MPI    = TRUE
 
 USE_REACT  = TRUE
 
-USE_PROB_PARAMS = TRUE
+USE_SIMPLIFIED_SDC := TRUE
 
-CASTRO_HOME = ../../..
+CASTRO_HOME ?= ../../..
 
-# This sets the EOS directory in $(MICROPHYSICS_HOME)/eos
+# This sets the EOS directory in $(MICROPHYSICS_HOME)/EOS
 EOS_DIR     := helmholtz
 
-# This sets the EOS directory in $(MICROPHYSICS_HOME)/networks
-NETWORK_DIR := aprox19
+# This sets the network directory in $(MICROPHYSICS_HOME)/networks
+ifeq ($(USE_NSE_NET), TRUE)
+	NETWORK_DIR := ase
+	SCREEN_METHOD := chabrier1998
+else
+	USE_NSE_TABLE := TRUE
+	NETWORK_DIR := aprox19
+endif
 
 INTEGRATOR_DIR := VODE
 
-Bpack   := ./Make.package
-Blocs   := .
+PROBLEM_DIR ?= ./
+
+Bpack   := $(PROBLEM_DIR)/Make.package
+Blocs   := $(PROBLEM_DIR)
 
 include $(CASTRO_HOME)/Exec/Make.Castro

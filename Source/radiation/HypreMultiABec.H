@@ -1,10 +1,10 @@
 #ifndef CASTRO_HYPREMULTIABEC_H
 #define CASTRO_HYPREMULTIABEC_H
 
-#include "HypreABec.H"
+#include <HypreABec.H>
 
 #include <list>
-#include "HYPRE_sstruct_ls.h"
+#include <HYPRE_sstruct_ls.h>
 
 ///
 /// An AuxVar is an intermediate variable used in building up a
@@ -21,38 +21,34 @@ class AuxVar {
 
   class Connex {
    public:
-    Connex() {
-      other = NULL;
-    }
+    Connex() :
+      other(nullptr)
+    {}
 
 ///
 /// @param p
 /// @param r
 ///
-    Connex(AuxVar* p, amrex::Real r) {
-      val   = r;
-      other = p;
-    }
+    Connex(AuxVar* p, amrex::Real r) :
+        val(r), other(p)
+    {}
 
 ///
 /// @param lev
 /// @param iv
 /// @param r
 ///
-    Connex(int lev, const amrex::IntVect& iv, amrex::Real r) {
-      val   = r;
-      index = iv;
-      level = lev;
-      other = NULL;
-    }
+    Connex(int lev, const amrex::IntVect& iv, amrex::Real r) :
+        val(r), index(iv), level(lev), other(nullptr)
+    {}
 
 ///
 /// @param c
 ///
-    bool same_target(const Connex& c) {
-      return ((other != NULL)
+    [[nodiscard]] bool same_target(const Connex& c) const {
+      return ((other != nullptr)
               ? (other == c.other)
-              : (c.other == NULL && level == c.level && index == c.index));
+              : (c.other == nullptr && level == c.level && index == c.index));
     }
 
     amrex::Real val;
@@ -63,8 +59,7 @@ class AuxVar {
 
  public:
 
-  AuxVar() : slave_flag(0) {
-  }
+  AuxVar() = default;
 
 
 ///
@@ -72,7 +67,7 @@ class AuxVar {
 /// @param r
 ///
   void push(AuxVar* p, amrex::Real r) {
-    a.push_back(Connex(p,r));
+    a.emplace_back(p, r);
   }
 
 
@@ -82,21 +77,21 @@ class AuxVar {
 /// @param r
 ///
   void push(int lev, const amrex::IntVect& iv, amrex::Real r) {
-    a.push_back(Connex(lev,iv,r));
+    a.emplace_back(lev, iv, r);
   }
 
 
 ///
 /// @param p
 ///
-  void push_slave(AuxVar* p) {
+  void push_secondary(AuxVar* p) {
 
 ///
-/// @param p->slave_flag
+/// @param p->secondary_flag
 ///
-    if (p->slave_flag == 0) { // don't count the same slave twice
-      a.push_back(Connex(p,1.0));
-      p->slave_flag = 1;
+    if (p->secondary_flag == 0) { // don't count the same secondary twice
+      a.emplace_back(p, 1.0);
+      p->secondary_flag = 1;
     }
   }
 
@@ -104,8 +99,8 @@ class AuxVar {
     return a.empty();
   }
 
-  bool slave() {
-    return slave_flag;
+  [[nodiscard]] bool secondary() const {
+    return secondary_flag;
   }
 
   void collapse();
@@ -128,7 +123,7 @@ class AuxVar {
  protected:
 
   std::list<Connex> a;
-  int slave_flag;
+  int secondary_flag{};
 };
 
 ///
@@ -149,7 +144,7 @@ class AuxVarBox {
 /// @param bx
 ///
   AuxVarBox(const amrex::Box& bx) : domain(bx) {
-    int numpts = domain.numPts();
+    auto numpts = domain.numPts();
     dptr = new AuxVar[numpts];
   }
 
@@ -157,13 +152,19 @@ class AuxVarBox {
     delete[] dptr;
   }
 
+  AuxVarBox(const AuxVarBox& src) = delete;
+  AuxVarBox(const AuxVarBox&& src) = delete;
+
+  AuxVarBox& operator= (const AuxVarBox& src) = delete;
+  AuxVarBox& operator= (const AuxVarBox&& src) = delete;
+
   AuxVar& operator()(const amrex::IntVect& p) {
     BL_ASSERT(!(dptr == 0));
     BL_ASSERT(domain.contains(p));
     return dptr[domain.index(p)];
   }
 
-  const amrex::Box& box() const {
+  [[nodiscard]] const amrex::Box& box() const {
     return domain;
   }
 
@@ -189,9 +190,9 @@ class BndryAuxVarBase {
 
 ///
 /// Location type explanation ---
-///  INTERIOR: cells along insides of grid faces, overlaps marked "slave".
+///  INTERIOR: cells along insides of grid faces, overlaps marked "secondary".
 ///  EXTERIOR: cells along outsides of grid faces, overlaps (from other
-///            grids this time) marked "slave".
+///            grids this time) marked "secondary".
 ///  GHOST: cells along outsides of grid faces, overlaps not marked.
 ///  (Note that GHOST type is located at cell centers, but the overlap
 ///  behavior more logically resembles that of face-centered data.  It
@@ -255,7 +256,7 @@ class BndryAuxVar : public BndryAuxVarBase {
  protected:
 
   amrex::BoxArray            grids;
-  amrex::Vector<std::unique_ptr<AuxVarBox> >   aux[2*BL_SPACEDIM];
+  amrex::Vector<std::unique_ptr<AuxVarBox> >   aux[2*AMREX_SPACEDIM];
 };
 
 ///
@@ -346,7 +347,9 @@ class CrseBndryAuxVar : public BndryAuxVarBase {
 /// @param ori
 /// @param i
 ///
-  int size (const amrex::Orientation ori, int i) const { return aux[ori][i].size(); }
+  int size (const amrex::Orientation ori, int i) const {
+      return static_cast<int>(aux[ori][i].size());
+  }
 
   AuxVarBox& operator() (const amrex::Orientation ori, int i, int j) {
     return *aux[ori][i][j];
@@ -378,13 +381,13 @@ class CrseBndryAuxVar : public BndryAuxVarBase {
 ///
 /// @param loc
 ///
-  void initialize_slaves(Location loc);
+  void initialize_secondaries(Location loc);
 
   amrex::BoxArray                    cgrids, fgrids;
-  amrex::Vector< amrex::Vector<std::unique_ptr<AuxVarBox> > >  aux[2*BL_SPACEDIM];
-  amrex::Vector< amrex::Vector<std::unique_ptr<amrex::Mask> > >       msk[2*BL_SPACEDIM];
-  amrex::Vector< amrex::Vector<int> >                          fine_index[2*BL_SPACEDIM];
-  amrex::Vector< amrex::Vector<std::unique_ptr<amrex::FArrayBox> > >  face_data[2*BL_SPACEDIM];
+  amrex::Vector< amrex::Vector<std::unique_ptr<AuxVarBox> > >  aux[2*AMREX_SPACEDIM];
+  amrex::Vector< amrex::Vector<std::unique_ptr<amrex::Mask> > >       msk[2*AMREX_SPACEDIM];
+  amrex::Vector< amrex::Vector<int> >                          fine_index[2*AMREX_SPACEDIM];
+  amrex::Vector< amrex::Vector<std::unique_ptr<amrex::FArrayBox> > >  face_data[2*AMREX_SPACEDIM];
 };
 
 ///
@@ -408,6 +411,11 @@ class HypreMultiABec {
 
   virtual ~HypreMultiABec();
 
+  HypreMultiABec(const HypreMultiABec& src) = delete;
+  HypreMultiABec(const HypreMultiABec&& src) = delete;
+
+  HypreMultiABec operator=(const HypreMultiABec& src) = delete;
+  HypreMultiABec operator=(const HypreMultiABec&& src) = delete;
 
 ///
 /// @param level
@@ -422,10 +430,10 @@ class HypreMultiABec {
                 const amrex::DistributionMapping& _dmap,
                 amrex::IntVect         _crse_ratio);
 
-  int crseLevel() {
+  [[nodiscard]] int crseLevel() const {
     return crse_level;
   }
-  int fineLevel() {
+  [[nodiscard]] int fineLevel() const {
     return fine_level;
   }
 
@@ -485,7 +493,7 @@ class HypreMultiABec {
 /// every level.  No numerical data is used---the only info used from
 /// the boundary object are the masks at the coarse-fine interfaces.
 /// If there is only one level then it is not necessary for the call
-/// to setBndry to preceed this one.
+/// to setBndry to precede this one.
 ///
 /// buildMatrixStructure also allocates the coefficient arrays and
 /// initializes the vector objects as well as the matrix object, so
@@ -501,10 +509,10 @@ class HypreMultiABec {
 ///
   void setScalars(amrex::Real alpha, amrex::Real beta);
 
-  amrex::Real getAlpha() const {
+  [[nodiscard]] amrex::Real getAlpha() const {
     return alpha;
   }
-  amrex::Real getBeta() const {
+  [[nodiscard]] amrex::Real getBeta() const {
     return beta;
   }
 
@@ -544,6 +552,35 @@ class HypreMultiABec {
   const amrex::MultiFab& bCoefficients(int level, int dir) {
       return (*bcoefs[level])[dir];
   }
+
+  void hmac (const amrex::Box& bx,
+             amrex::Array4<amrex::GpuArray<amrex::Real, 2 * AMREX_SPACEDIM + 1>> const& mat,
+             amrex::Array4<amrex::Real const> const& a,
+             amrex::Real alpha);
+
+  void hmbc (const amrex::Box& bx,
+             amrex::Array4<amrex::GpuArray<amrex::Real, 2 * AMREX_SPACEDIM + 1>> const& mat,
+             amrex::Array4<amrex::Real const> const& b,
+             amrex::Real beta, const amrex::Real* dx, int n);
+
+  void hmmat (const amrex::Box& bx,
+              amrex::Array4<amrex::GpuArray<amrex::Real, 2 * AMREX_SPACEDIM + 1>> const& mat,
+              int cdir, int bct, int bho, amrex::Real bcl,
+              amrex::Array4<int const> const& mask,
+              amrex::Array4<amrex::Real const> const& b,
+              amrex::Real beta, const amrex::Real* dx);
+
+  void hmmat3 (const amrex::Box& bx,
+               int ori_lo, int idir,
+               amrex::Array4<amrex::GpuArray<amrex::Real, 2 * AMREX_SPACEDIM + 1>> const& mat,
+               int cdir, int bctype,
+               amrex::Array4<int const> const& tf,
+               int bho, amrex::Real bcl,
+               amrex::Array4<int const> const& mask,
+               amrex::Array4<amrex::Real const> const& b,
+               amrex::Real beta, const amrex::Real* dx,
+               const amrex::GeometryData& geomdata, amrex::Real c,
+               amrex::Array4<amrex::Real const> const& spa);
 
   virtual void loadMatrix(); ///< once all level coeffs and scalars have been set
   void finalizeMatrix(); ///< once matrix load completed in derived classes also
@@ -651,7 +688,7 @@ class HypreMultiABec {
   amrex::Vector< amrex::Vector<amrex::BoxArray> > subgrids;
 
   amrex::Vector<std::unique_ptr<amrex::MultiFab> > acoefs;
-  amrex::Vector<std::unique_ptr<amrex::Array<amrex::MultiFab, BL_SPACEDIM> > > bcoefs;
+  amrex::Vector<std::unique_ptr<amrex::Array<amrex::MultiFab, AMREX_SPACEDIM> > > bcoefs;
   amrex::Real alpha, beta;
   amrex::Real reltol, abstol;
 
@@ -707,7 +744,7 @@ class HypreMultiABec {
                                  const amrex::BoxArray& sgr,
                                  amrex::FArrayBox& f, int fcomp);
 
-#if (BL_SPACEDIM == 1)
+#if (AMREX_SPACEDIM == 1)
   static int vl[2];
   static int vh[2];
 #endif
@@ -719,7 +756,7 @@ class HypreMultiABec {
 /// @param i
 ///
   static int* getV1(const amrex::IntVect& i) {
-#if (BL_SPACEDIM == 1)
+#if (AMREX_SPACEDIM == 1)
     vl[0] = i[0];
     return vl;
 #else
@@ -736,7 +773,7 @@ class HypreMultiABec {
 /// @param i
 ///
   static int* getV2(const amrex::IntVect& i) {
-#if (BL_SPACEDIM == 1)
+#if (AMREX_SPACEDIM == 1)
     vh[0] = i[0];
     return vh;
 #else
@@ -753,7 +790,7 @@ class HypreMultiABec {
 /// @param b
 ///
   static int* loV(const amrex::Box& b) {
-#if (BL_SPACEDIM == 1)
+#if (AMREX_SPACEDIM == 1)
     vl[0] = b.smallEnd(0);
     return vl;
 #else
@@ -770,7 +807,7 @@ class HypreMultiABec {
 /// @param b
 ///
   static int* hiV(const amrex::Box& b) {
-#if (BL_SPACEDIM == 1)
+#if (AMREX_SPACEDIM == 1)
     vh[0] = b.bigEnd(0);
     return vh;
 #else

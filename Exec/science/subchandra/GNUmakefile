@@ -1,4 +1,4 @@
-CASTRO_HOME := ../../..
+CASTRO_HOME ?= ../../..
 
 PRECISION  = DOUBLE
 PROFILE    = FALSE
@@ -13,18 +13,26 @@ USE_MPI    = TRUE
 
 USE_GRAV   = TRUE
 USE_REACT  = TRUE
+USE_SHOCK_VAR = TRUE
 
-USE_PROB_PARAMS = TRUE
+USE_MODEL_PARSER = TRUE
 
-# This sets the EOS directory in $(MICROPHYSICS_HOME)/eos
+USE_SIMPLIFIED_SDC = TRUE
+
+# for the networks we tend to use, we can still use Jac caching on GPUs
+USE_JACOBIAN_CACHING = TRUE
+
+# This sets the EOS directory in $(MICROPHYSICS_HOME)/EOS
 EOS_DIR     := helmholtz
 
 # This sets the network directory in $(MICROPHYSICS_HOME)/networks
-NETWORK_DIR := subch
+NETWORK_DIR := he-burn/he-burn-19am
 
-INTEGRATOR_DIR := VODE
+INTEGRATOR_DIR := Rosenbrock
 
-Bpack   := ./Make.package
-Blocs   := .
+PROBLEM_DIR ?= ./
+
+Bpack   := $(PROBLEM_DIR)/Make.package
+Blocs   := $(PROBLEM_DIR)
 
 include $(CASTRO_HOME)/Exec/Make.Castro

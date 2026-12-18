@@ -31,6 +31,9 @@ chk*
 *chk?????
 *plt?????.old*
 *chk?????.old*
+*plt?????.temp.old.*
+*chk?????.temp.old.*
+
 *.xmgr
 
 # build directories
@@ -69,3 +72,12 @@ Docs/source/namespacelist.rst
 Docs/source/runtime_parameters.rst
 Docs/source/*_files.rst
 Docs/source/preprocessed_files
+Docs/source/yt_example.rst
+Docs/source/yt_example_files/
+Docs/source/changelog.md
+
+
+*_diag.out
+
+# agent scratchpads
+agent-notes/

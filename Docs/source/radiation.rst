@@ -10,7 +10,7 @@ Introduction
 Castro has three radiation solvers:
 
 -  SingleGroupSolver: this solver does not have radiation
-   pressre. It is pure hydro plus radiation diffusion. This is only
+   pressure. It is pure hydro plus radiation diffusion. This is only
    applicable when the medium is optically thick and the pressure is small.
 
 -  SGFLDSolver: this is the gray flux-limited diffusion
@@ -41,7 +41,7 @@ to exercise radiation. The only other requirement is a copy
 of the Hypre library. Hypre provides the algebraic multigrid
 solvers used by the implicit radiation update. You can get
 a copy at https://github.com/hypre-space/hypre (the minimum
-supported release version is 2.15.0). Their install
+supported release version is 2.23.0). Their install
 instructions describe what to do; we recommend using the autotools
 and GNU Make build. On HPC clusters, you typically want to build
 with the same compiler you're using to build Castro, and you also
@@ -50,20 +50,17 @@ compatible with the Hypre options, in particular when it comes to
 ``USE_MPI``, ``USE_OMP``, and ``USE_CUDA``.
 
 As an example, to build Hypre on Summit with MPI and CUDA, you
-should load the ``gcc/4.8.5`` and ``spectrum-mpi`` modules and
+should load the ``gcc/7.4.0`` and ``spectrum-mpi`` modules and
 then do the following from the Hypre ``src/`` directory,
 replacing ``/path/to/Hypre/install`` with the target location
 where you want the Hypre files to be installed.
 ::
 
-   HYPRE_CUDA_SM=70 CXX=mpicxx CC=mpicc FC=mpifort ./configure --prefix=/path/to/Hypre/install --with-MPI --with-cuda --enable-unified-memory
+   CUDA_HOME=$OLCF_CUDA_ROOT HYPRE_CUDA_SM=70 CXX=mpicxx CC=mpicc FC=mpifort ./configure --prefix=/path/to/Hypre/install --with-MPI --with-cuda --enable-unified-memory
    make install
 
 Then, when you are building Castro, you would build with
-``USE_MPI=TRUE`` and ``USE_CUDA=TRUE`` (note that the CUDA build
-of Castro requires the ``pgi`` module to be loaded; you only
-need to use gcc for the Hypre build, which only has to be done
-once).
+``USE_MPI=TRUE`` and ``USE_CUDA=TRUE``.
 
 Castro looks for Hypre in the environment variable ``HYPRE_DIR``,
 which you should point to the install directory you chose above.
@@ -81,7 +78,7 @@ gamma-law and Helmholtz. To use the gamma-law EOS, set
 
 ::
 
-    EOS_DIR := gamma_law_general
+    EOS_DIR := gamma_law
 
 in the GNUmakefile.
 
@@ -129,7 +126,7 @@ frequency, and :math:`m`, :math:`n` and :math:`p` are constants. For the gray so
 
 ::
 
-    Opacity_dir := rad_power_law
+    OPACITY_DIR := rad_power_law
 
 in your GNUmakefile. See § \ `3.3.1 <#sec:opacpars>`__ for instructions on how
 to configure the parameters used for this opacity setup. If you would prefer a different
@@ -167,54 +164,53 @@ The parameters describing the opacity include:
 
 -  For the Planck opacity of the form in :eq:`eq:kappa`,
    the following parameters set the coefficient and exponents.
-   These are set in the ``extern`` namelist in your probin file.
-   ``const_kappa_p`` must be set positive to be used.
+   These are set via the ``opacity`` namespace in the inputs file.
+   ``opacity.const_kappa_p`` must be set positive to be used.
 
-   -  const_kappa_p = -1.0
+   -  ``opacity.const_kappa_p = -1.0``
 
-   -  kappa_p_exp_m = 0.0
+   -  ``opacity.kappa_p_exp_m = 0.0``
 
-   -  kappa_p_exp_n = 0.0
+   -  ``opacity.kappa_p_exp_n = 0.0``
 
-   -  kappa_p_exp_p = 0.0
+   -  ``opacity.kappa_p_exp_p = 0.0``
 
 -  For the Rosseland opacity of the form in :eq:`eq:kappa`,
    the following parameters set the coefficient and exponents.
-   These are set in the ``extern`` namelist in your probin file.
-   ``const_kappa_r`` must be set positive to be used.
+   These are set via the ``opacity`` namespace in the inputs file.
+   ``opacity.const_kappa_r`` must be set positive to be used.
 
-   -  const_kappa_r = -1.0
+   -  ``opacity.const_kappa_r = -1.0``
 
-   -  kappa_r_exp_m = 0.0
+   -  ``opacity.kappa_r_exp_m = 0.0``
 
-   -  kappa_r_exp_n = 0.0
+   -  ``opacity.kappa_r_exp_n = 0.0``
 
-   -  kappa_r_exp_p = 0.0
+   -  ``opacity.kappa_r_exp_p = 0.0``
 
 -  For the scattering coefficient of the form in :eq:`eq:kappa`,
    the following parameters set the coefficient and exponents.
-   These are set in the ``extern`` namelist in your probin file.
+   These are set via the ``opacity`` namespace in the inputs file.
 
-   -  const_scatter = 0.0
+   -  ``opacity.const_scatter = 0.0``
 
-   -  scatter_exp_m = 0.0
+   -  ``opacity.scatter_exp_m = 0.0``
 
-   -  scatter_exp_n = 0.0
+   -  ``opacity.scatter_exp_n = 0.0``
 
-   -  scatter_exp_p = 0.0
+   -  ``opacity.scatter_exp_p = 0.0``
 
 -  Since the formula above, :eq:`eq:kappa`, is non-physical and
    singular, we must set some floors in practice to prevent
    numerical issues. We have one floor for the opacity, which is
    applied to both the Planck and Rosseland opacities, and we
-   also have a temperature floor. These are also set in the
-   ``extern`` namelist in your probin file.
+   also have a temperature floor.
 
-   -  kappa_floor = 1.d-50
+   -  ``opacity.kappa_floor = 1.d-50``
 
-   -  rad_temp_floor = 0.0
+   -  ``opacity.rad_temp_floor = 0.0``
 
--  radiation.do_kappa_stm_emission = 0
+-  ``radiation.do_kappa_stm_emission = 0``
 
    If it is 1, correction for stimulated emission is applied to Planck mean as
    follows
@@ -223,13 +219,6 @@ The parameters describing the opacity include:
 
       \kappa = \mathrm{const}\ \rho^{m} T^{-n} \nu^{p}
           \left [1-\exp{\left (-\frac{h\nu}{k T} \right )} \right ].
-
--  radiation.surface_average = 2
-
-   How the averaging of opacity is done from faces to center for
-   the radiation solver. 0 is arithmetic averaging, 1
-   is harmonic averaging, and 2 is a combination of the two.
-   This is implemented in ``RAD_?D.F`` in kavg.
 
 Note that the unit for opacities is :math:`\mathrm{cm}^{-1}`. For
 the gray solver, the total opacity in the diffusion coefficient is the sum
@@ -492,7 +481,7 @@ radiation.absInTol = 0.0
 
 radiation.convergence_check_type = 0
     |
-    | For the MG solver only. This specifiy the way of checking the
+    | For the MG solver only. This specify the way of checking the
       convergence of an outer iteration. Possible values are
 
     -  0: Check :math:`T`, :math:`Y_e`, and the residues of the equations for

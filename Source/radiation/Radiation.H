@@ -3,11 +3,11 @@
 
 #include <AMReX_AmrLevel.H>
 
-#include "Castro.H"
-#include "RadTypes.H"
-#include "RadBndry.H"
-#include "MGRadBndry.H"
-#include "RadSolve.H"
+#include <Castro.H>
+#include <RadTypes.H>
+#include <RadBndry.H>
+#include <MGRadBndry.H>
+#include <RadSolve.H>
 #include <AMReX_FluxRegister.H>
 #include <AMReX_Array.H>
 
@@ -38,13 +38,8 @@ public:
   static int nGroups;
 
   static int rad_hydro_combined;
-  static int comoving;
   static int Er_Lorentz_term;
-  static int fspace_advection_type;
-  static int do_inelastic_scattering;    ///< Compton scattering for photon only
 
-  static int plot_lambda, plot_kappa_p, plot_kappa_r;
-  static int plot_lab_Er, plot_lab_flux, plot_com_flux;
   static int icomp_lambda, icomp_kp, icomp_kr;
   static int icomp_lab_Er, icomp_lab_Fr, icomp_com_Fr;
   static int nplotvar;   // extra plot variables
@@ -63,7 +58,7 @@ public:
                               ///< 1: rhoe,
                               ///< 2: residue of Eq. rhoe,
                               ///< 3: T
-  amrex::Real relInTol, absInTol; ///< tolerance for inner iternation of J equation
+  amrex::Real relInTol, absInTol; ///< tolerance for inner iteration of J equation
   int maxInIter;           ///< iteration limit for inner iteration of J equation
   int minInIter;
   int skipAccelAllowed;   ///< Skip acceleration if it doesn't help
@@ -74,11 +69,6 @@ public:
   int inner_convergence_check;
   amrex::Real delta_e_rat_dt_tol; ///< energy change tolerance for adjusting timestep
   amrex::Real delta_T_rat_dt_tol; ///< T change tolerance for adjusting timestep
-  static int limiter;          ///< 0: no limiter, 2: Lev-Pom limiter
-                               ///< 12: Bruenn, 22: square root, 32: Minerbo
-  static int closure;      ///< 0: \f$f = \lambda\f$, 1: \f$f = 1/3\f$,
-                           ///< 2: \f$f = 1-2\lambda\f$, 3: \f$f = \lambda+(\lambda R)^2\f$
-                           ///< 4: \f$f = 1/3 + 2/3 (\lambda R)^2\f$
   int update_planck;     ///< after this number of iterations, lag planck
   int update_rosseland;  ///< after this number of iterations, lag rosseland
   int update_opacity;
@@ -87,7 +77,6 @@ public:
                             ///< Stop updating limiter after ? inner iterations
                             ///< 0 means lagging by one outer iteration
   amrex::Real dT;               ///< temperature step for derivative estimate
-  int surface_average;   ///< 0 = arithmetic, 1 = harmonic, 2 = surface formula
   amrex::Real underfac;         ///< factor controlling progressive underrelaxation
   int do_sync;               ///< perform sync (if false zero out sync source)
   int do_kappa_stm_emission;
@@ -122,8 +111,6 @@ public:
 /// @param restart
 ///
   Radiation(amrex::Amr* Parent, class Castro* castro, int restart = 0);
-  ~Radiation() { }
-
 
 ///
 /// @param level
@@ -204,11 +191,11 @@ public:
     return delta_T_rat_level[lev];
   }
 
-  amrex::Real deltaEnergyTol() {
+  [[nodiscard]] amrex::Real deltaEnergyTol() const {
     return delta_e_rat_dt_tol;
   }
 
-  amrex::Real deltaTTol() {
+  [[nodiscard]] amrex::Real deltaTTol() const {
     return delta_T_rat_dt_tol;
   }
 
@@ -273,12 +260,6 @@ public:
 
 
 ///
-/// @param level
-///
-  void inelastic_scattering(int level);
-
-
-///
 /// @param os
 ///
   void write_groups(ostream& os);
@@ -312,13 +293,6 @@ public:
 ///
   void estimate_gamrPr(const amrex::FArrayBox& state, const amrex::FArrayBox& Er,
                        amrex::FArrayBox& gPr, const amrex::Real* dx, const amrex::Box& box);
-
-
-///
-/// @param estdt
-/// @param level
-///
-  void EstTimeStep(amrex::Real& estdt, int level);
 
 
 ///
@@ -475,15 +449,14 @@ public:
 /// @param kcomp
 /// @param Er
 /// @param igroup
-/// @param limiter
 /// @param nGrow_Er
 /// @param Rcomp
 ///
   void scaledGradient(int level,
-                      amrex::Array<amrex::MultiFab, BL_SPACEDIM>& R,
+                      amrex::Array<amrex::MultiFab, AMREX_SPACEDIM>& R,
                       amrex::MultiFab& kappa_r, int kcomp,
                       amrex::MultiFab& Er, int igroup,
-                      int limiter, int nGrow_Er=0, int Rcomp=0);
+                      int nGrow_Er=0, int Rcomp=0);
 
 ///
 /// On input, lambda should contain scaled gradient.
@@ -492,12 +465,11 @@ public:
 /// @param level
 /// @param amrex::Array<amrex::MultiFab
 /// @param lambda
-/// @param limiter
 /// @param lamcomp
 ///
   void fluxLimiter(int level,
-                   amrex::Array<amrex::MultiFab, BL_SPACEDIM>& lambda,
-                   int limiter, int lamcomp=0);
+                   amrex::Array<amrex::MultiFab, AMREX_SPACEDIM>& lambda,
+                   int lamcomp=0);
 
 ///
 /// Fab versions of conversion functions.
@@ -749,7 +721,7 @@ public:
                   amrex::MultiFab& kappa_p, amrex::MultiFab& kappa_r,
                   amrex::MultiFab& etaT, amrex::MultiFab& eta1,
                   amrex::MultiFab& mugT,
-                  amrex::Array<amrex::MultiFab, BL_SPACEDIM>& lambda,
+                  amrex::Array<amrex::MultiFab, AMREX_SPACEDIM>& lambda,
                   RadSolve* solver, MGRadBndry& mgbd,
                   const amrex::BoxArray& grids, int level, amrex::Real time, amrex::Real delta_t, amrex::Real ptc_tau);
 
@@ -864,7 +836,7 @@ public:
 /// @param amrex::Array<amrex::MultiFab
 /// @param lambda
 ///
-  void save_lambda_in_plotvar(int level, const amrex::Array<amrex::MultiFab,BL_SPACEDIM>& lambda);
+  void save_lambda_in_plotvar(int level, const amrex::Array<amrex::MultiFab,AMREX_SPACEDIM>& lambda);
 
 ///
 /// @param level
@@ -884,10 +856,12 @@ public:
 /// @param Er
 /// @param F
 /// @param iflx
+/// @param lab_factor
 ///
-  void save_lab_flux_in_plotvar(int level, const amrex::MultiFab& Snew,
-                                const amrex::Array<amrex::MultiFab,BL_SPACEDIM>& lambda,
-                                const amrex::MultiFab& Er, const amrex::MultiFab& F, int iflx);
+  void save_flux_in_plotvar(int level, const amrex::MultiFab& Snew,
+                            const amrex::Array<amrex::MultiFab,AMREX_SPACEDIM>& lambda,
+                            const amrex::MultiFab& Er, const amrex::MultiFab& F,
+                            int iflx, const amrex::Real lab_factor = 1.0);
 
 ///
 /// @param level
@@ -899,8 +873,10 @@ public:
 /// @param iflx
 ///
   void save_com_flux_in_plotvar(int level, const amrex::MultiFab& Snew,
-                                const amrex::Array<amrex::MultiFab,BL_SPACEDIM>& lambda,
+                                const amrex::Array<amrex::MultiFab,AMREX_SPACEDIM>& lambda,
                                 const amrex::MultiFab& Er, const amrex::MultiFab& F, int iflx);
+
+  amrex::Vector<amrex::Real> xnu, nugroup, dnugroup, lognugroup, dlognugroup;
 
 protected:
 
@@ -930,7 +906,6 @@ protected:
 ///
   amrex::Vector<std::unique_ptr<amrex::MultiFab> > dflux;
 
-  amrex::Vector<amrex::Real> xnu, nugroup, dnugroup;
   std::string group_units;
   amrex::Real group_print_factor;
 

@@ -5,7 +5,7 @@ Timestepping and Retries
 Simulation Time
 ---------------
 
-There are two paramters that can define when a simulation ends:
+There are two parameters that can define when a simulation ends:
 
   * ``max_step``: maximum number of level 0 time steps (integer
     :math:`\geq 0`; default: -1)
@@ -75,15 +75,15 @@ The following parameters affect the timestep choice:
   * ``castro.initial_dt``: initial level 0 time
     step regardless of other settings (Real :math:`> 0`; unused if not set)
 
-  * ``castro.dt_cutoff``: time step below which calculation
-    will abort (Real :math:`> 0`; default: 0.0)
+  * ``castro.dt_cutoff``: as a fraction of the current simulation time,
+    the time step below which the calculation will abort (Real
+    :math:`> 0`; default: 1.e-12); typically not user-defined
 
 As an example, consider::
 
     castro.cfl = 0.9
     castro.init_shrink = 0.01
     castro.change_max = 1.1
-    castro.dt_cutoff = 1.e-20
 
 This defines the :math:`\mathtt{cfl}` parameter in :eq:`eq:cfl` to be
 0.9, but sets (via ``init_shrink``) the first timestep we take to
@@ -93,7 +93,7 @@ the hydrodynamic timestep at the start of a simulation. The
 more than 10% over a coarse timestep. Note that the time step can
 shrink by any factor; this only controls the extent to which it can
 grow. The ``dt_cutoff`` parameter will force the code to abort if
-the timestep ever drops below :math:`10^{-20}`. This is a safety
+the timestep ever drops below :math:`10^{-12}` of the current time. This is a safety
 feature—if the code hits such a small value, then something likely
 went wrong in the simulation, and by aborting, you won’t burn through
 your entire allocation before noticing that there is an issue.
@@ -159,11 +159,15 @@ the timestep constraint. and are set to
 a large number by default, effectively disabling them. Typical choices
 for these values in the literature are :math:`\sim 0.1`.
 
+.. _sec:subcycling:
+
 Subcycling
 ----------
 
+.. index:: amr.subcycling_mode
+
 Subcycling with AMR means that coarser grids can take a larger timestep
-than finer grids.  
+than finer grids.
 Castro supports a number of different modes for subcycling in time,
 set via ``amr.subcycling_mode``.
 
@@ -198,10 +202,14 @@ Alternately, we could do::
 which will subcycle twice at every level (except level 0).
 
 
+.. index:: retry
+
 .. _ch:retry:
 
 Retry Mechanism
 ---------------
+
+.. index:: castro.use_retry, castro.abundance_failure_tolerance, castro.abundance_failure_rho_cutoff, castro.retry_small_density_cutoff, castro.small_dens
 
 Castro's Strang CTU solver has a retry mechanism that can discard a
 time step on a level and restart with a smaller timestep, subcycling
@@ -223,27 +231,19 @@ A retry can be triggered by a number of conditions:
 
   * Exceeding the CFL condition for a level
 
-  * A negative density is encountered
+  * A negative density is encountered.  This check can be disabled
+    in low density regions by setting ``castro.retry_small_density_cutoff`` to the density below which we silently reset the density to
+    ``castro.small_dens``.
+
+  * The mass fractions fall outside of :math:`[0, 1]` -- we use
+    ``castro.abundance_failure_tolerance`` with a default value of
+    ``0.01`` to trigger the retry.  This check can be disabled at low
+    densities by setting ``castro.abundance_failure_rho_cutoff`` to
+    the density below which we want to silently renormalize the species.
 
   * Integration failure in the burner
 
-    Note: this requires that the following be set in your ``&extern``
-    namelist::
-
-      retry_burn = F
-      abort_on_failure = F
-
-    This instructs the integration routine in Microphysics to not
-    abort when the integration fails, but instead to tell the calling
-    Castro routine that the integration failed so Castro can handle
-    the retry itself.
-
-    .. note::
-
-       The combination of ``use_retry = 0`` and ``abort_on_failure = F``
-       is unsafe and not supported.
-
-       For true SDC, we disable retry and reset ``abort_on_failure`` to
-       always be true, since retry is not supported for that integration.
-
-
+    By construction, the integration routines in Microphysics will not
+    abort if the integration fails, but instead return control to the
+    calling function and set ``burn_t burn_state.success=false``.  This
+    allows Castro to handle the failure.

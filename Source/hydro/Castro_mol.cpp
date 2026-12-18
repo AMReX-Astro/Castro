@@ -1,19 +1,22 @@
-#include "Castro.H"
-#include "Castro_F.H"
-#include "Castro_hydro_F.H"
+#include <Castro.H>
 
 #ifdef RADIATION
-#include "Radiation.H"
+#include <Radiation.H>
 #endif
 
 #ifdef GRAVITY
-#include "Gravity.H"
+#include <Gravity.H>
 #endif
 
-#include "ppm.H"
-#include "slope.H"
+#ifdef HYBRID_MOMENTUM
+#include <hybrid.H>
+#endif
+
+#include <ppm.H>
+#include <slope.H>
 
 using namespace amrex;
+using namespace reconstruction;
 
 void
 Castro::mol_plm_reconstruct(const Box& bx,
@@ -30,15 +33,15 @@ Castro::mol_plm_reconstruct(const Box& bx,
   const int* lo_bc = phys_bc.lo();
   const int* hi_bc = phys_bc.hi();
 
-  bool lo_symm = lo_bc[idir] == Symmetry;
-  bool hi_symm = hi_bc[idir] == Symmetry;
+  bool lo_symm = lo_bc[idir] == amrex::PhysBCType::symmetry;
+  bool hi_symm = hi_bc[idir] == amrex::PhysBCType::symmetry;
 
   const auto domlo = geom.Domain().loVect3d();
   const auto domhi = geom.Domain().hiVect3d();
 
   // piecewise linear slopes
   amrex::ParallelFor(bx, NQ,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k, int n) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
   {
 
     bool lo_bc_test = lo_symm && ((idir == 0 && i == domlo[0]) ||
@@ -49,30 +52,10 @@ Castro::mol_plm_reconstruct(const Box& bx,
                                   (idir == 1 && j == domhi[1]) ||
                                   (idir == 2 && k == domhi[2]));
 
-    Real s[5];
+    Real s[nslp];
     Real flat = flatn_arr(i,j,k);
 
-    if (idir == 0) {
-      s[im2] = q_arr(i-2,j,k,n);
-      s[im1] = q_arr(i-1,j,k,n);
-      s[i0]  = q_arr(i,j,k,n);
-      s[ip1] = q_arr(i+1,j,k,n);
-      s[ip2] = q_arr(i+2,j,k,n);
-
-    } else if (idir == 1) {
-      s[im2] = q_arr(i,j-2,k,n);
-      s[im1] = q_arr(i,j-1,k,n);
-      s[i0]  = q_arr(i,j,k,n);
-      s[ip1] = q_arr(i,j+1,k,n);
-      s[ip2] = q_arr(i,j+2,k,n);
-
-    } else {
-      s[im2] = q_arr(i,j,k-2,n);
-      s[im1] = q_arr(i,j,k-1,n);
-      s[i0]  = q_arr(i,j,k,n);
-      s[ip1] = q_arr(i,j,k+1,n);
-      s[ip2] = q_arr(i,j,k+2,n);
-    }
+    load_stencil(q_arr, idir, i, j, k, n, s);
 
     // normal velocity?
     bool vtest = n == QU+idir;
@@ -83,14 +66,14 @@ Castro::mol_plm_reconstruct(const Box& bx,
   if (use_pslope == 1) {
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
+    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
-      Real s[5];
+      Real s[nslp];
       Real flat = flatn_arr(i,j,k);
 
-      Real trho[5];
-      Real src[5];
+      Real trho[nslp];
+      Real src[nslp];
 
       bool lo_bc_test = lo_symm && ((idir == 0 && i == domlo[0]) ||
                                     (idir == 1 && j == domlo[1]) ||
@@ -100,63 +83,9 @@ Castro::mol_plm_reconstruct(const Box& bx,
                                     (idir == 1 && j == domhi[1]) ||
                                     (idir == 2 && k == domhi[2]));
 
-      if (idir == 0) {
-        s[im2] = q_arr(i-2,j,k,QPRES);
-        s[im1] = q_arr(i-1,j,k,QPRES);
-        s[i0]  = q_arr(i,j,k,QPRES);
-        s[ip1] = q_arr(i+1,j,k,QPRES);
-        s[ip2] = q_arr(i+2,j,k,QPRES);
-
-        trho[im2] = q_arr(i-2,j,k,QRHO);
-        trho[im1] = q_arr(i-1,j,k,QRHO);
-        trho[i0]  = q_arr(i,j,k,QRHO);
-        trho[ip1] = q_arr(i+1,j,k,QRHO);
-        trho[ip2] = q_arr(i+2,j,k,QRHO);
-
-        src[im2] = src_q_arr(i-2,j,k,QU);
-        src[im1] = src_q_arr(i-1,j,k,QU);
-        src[i0]  = src_q_arr(i,j,k,QU);
-        src[ip1] = src_q_arr(i+1,j,k,QU);
-        src[ip2] = src_q_arr(i+2,j,k,QU);
-
-      } else if (idir == 1) {
-        s[im2] = q_arr(i,j-2,k,QPRES);
-        s[im1] = q_arr(i,j-1,k,QPRES);
-        s[i0]  = q_arr(i,j,k,QPRES);
-        s[ip1] = q_arr(i,j+1,k,QPRES);
-        s[ip2] = q_arr(i,j+2,k,QPRES);
-
-        trho[im2] = q_arr(i,j-2,k,QRHO);
-        trho[im1] = q_arr(i,j-1,k,QRHO);
-        trho[i0]  = q_arr(i,j,k,QRHO);
-        trho[ip1] = q_arr(i,j+1,k,QRHO);
-        trho[ip2] = q_arr(i,j+2,k,QRHO);
-
-        src[im2] = src_q_arr(i,j-2,k,QV);
-        src[im1] = src_q_arr(i,j-1,k,QV);
-        src[i0]  = src_q_arr(i,j,k,QV);
-        src[ip1] = src_q_arr(i,j+1,k,QV);
-        src[ip2] = src_q_arr(i,j+2,k,QV);
-
-      } else {
-        s[im2] = q_arr(i,j,k-2,QPRES);
-        s[im1] = q_arr(i,j,k-1,QPRES);
-        s[i0]  = q_arr(i,j,k,QPRES);
-        s[ip1] = q_arr(i,j,k+1,QPRES);
-        s[ip2] = q_arr(i,j,k+2,QPRES);
-
-        trho[im2] = q_arr(i,j,k-2,QRHO);
-        trho[im1] = q_arr(i,j,k-1,QRHO);
-        trho[i0]  = q_arr(i,j,k,QRHO);
-        trho[ip1] = q_arr(i,j,k+1,QRHO);
-        trho[ip2] = q_arr(i,j,k+2,QRHO);
-
-        src[im2] = src_q_arr(i,j,k-2,QW);
-        src[im1] = src_q_arr(i,j,k-1,QW);
-        src[i0]  = src_q_arr(i,j,k,QW);
-        src[ip1] = src_q_arr(i,j,k+1,QW);
-        src[ip2] = src_q_arr(i,j,k+2,QW);
-      }
+      load_stencil(q_arr, idir, i, j, k, QPRES, s);
+      load_stencil(q_arr, idir, i, j, k, QRHO, trho);
+      load_stencil(src_q_arr, idir, i, j, k, QU+idir, src);
 
       Real dp = dq(i,j,k,QPRES);
       pslope(trho, s, src, flat, lo_bc_test, hi_bc_test, dx[idir], dp);
@@ -166,7 +95,7 @@ Castro::mol_plm_reconstruct(const Box& bx,
   }
 
   amrex::ParallelFor(bx, NQ,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k, int n) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
   {
 
 
@@ -213,140 +142,8 @@ Castro::mol_plm_reconstruct(const Box& bx,
   // we have to do this after the loops above, since here we will
   // consider interfaces, not zones
 
-  if (idir == 0) {
-    if (lo_symm) {
+  enforce_reflect_states(bx, idir, qm, qp);
 
-      amrex::ParallelFor(bx,
-      [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
-      {
-
-       // reset the left state at domlo(0) if needed -- it is outside the domain
-       if (i == domlo[0]) {
-         for (int n = 0; n < NQ; n++) {
-           if (n == QU) {
-             qm(i,j,k,QU) = -qp(i,j,k,QU);
-           } else {
-             qm(i,j,k,n) = qp(i,j,k,n);
-           }
-         }
-       }
-      });
-
-    }
-
-
-    if (hi_symm) {
-
-      amrex::ParallelFor(bx,
-      [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
-      {
-
-       // reset the right state at domhi(0)+1 if needed -- it is outside the domain
-       if (i == domhi[0]+1) {
-         for (int n = 0; n < NQ; n++) {
-           if (n == QU) {
-             qp(i,j,k,QU) = -qm(i,j,k,QU);
-           } else {
-             qp(i,j,k,n) = qm(i,j,k,n);
-           }
-         }
-       }
-      });
-
-    }
-
-#if AMREX_SPACEDIM >= 2
-  } else if (idir == 1) {
-
-    if (lo_symm) {
-
-      amrex::ParallelFor(bx,
-      [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
-      {
-
-       // reset the left state at domlo(0) if needed -- it is outside the domain
-       if (j == domlo[1]) {
-         for (int n = 0; n < NQ; n++) {
-           if (n == QV) {
-             qm(i,j,k,QV) = -qp(i,j,k,QV);
-           } else {
-             qm(i,j,k,n) = qp(i,j,k,n);
-           }
-         }
-       }
-      });
-
-    }
-
-
-    if (hi_symm) {
-
-      amrex::ParallelFor(bx,
-      [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
-      {
-
-       // reset the right state at domhi(0)+1 if needed -- it is outside the domain
-       if (j == domhi[1]+1) {
-         for (int n = 0; n < NQ; n++) {
-           if (n == QV) {
-             qp(i,j,k,QV) = -qm(i,j,k,QV);
-           } else {
-             qp(i,j,k,n) = qm(i,j,k,n);
-           }
-         }
-       }
-      });
-
-    }
-
-#endif
-#if AMREX_SPACEDIM == 3
-  } else {
-
-    if (lo_symm) {
-
-      amrex::ParallelFor(bx,
-      [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
-      {
-
-       // reset the left state at domlo(0) if needed -- it is outside the domain
-       if (k == domlo[2]) {
-         for (int n = 0; n < NQ; n++) {
-           if (n == QW) {
-             qm(i,j,k,QW) = -qp(i,j,k,QW);
-           } else {
-             qm(i,j,k,n) = qp(i,j,k,n);
-           }
-         }
-       }
-      });
-
-    }
-
-
-    if (hi_symm) {
-
-      amrex::ParallelFor(bx,
-      [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
-      {
-
-       // reset the right state at domhi(0)+1 if needed -- it is outside the domain
-       if (k == domhi[2]+1) {
-         for (int n = 0; n < NQ; n++) {
-           if (n == QW) {
-             qp(i,j,k,QW) = -qm(i,j,k,QW);
-           } else {
-             qp(i,j,k,n) = qm(i,j,k,n);
-           }
-         }
-       }
-      });
-
-    }
-
-#endif
-
-  }
 }
 
 
@@ -359,37 +156,15 @@ Castro::mol_ppm_reconstruct(const Box& bx,
                             Array4<Real> const& qp) {
 
   amrex::ParallelFor(bx, NQ,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k, int n) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
   {
 
-    Real s[5];
+    Real s[nslp];
     Real flat = flatn_arr(i,j,k);
     Real sm;
     Real sp;
 
-    if (idir == 0) {
-      s[im2] = q_arr(i-2,j,k,n);
-      s[im1] = q_arr(i-1,j,k,n);
-      s[i0]  = q_arr(i,j,k,n);
-      s[ip1] = q_arr(i+1,j,k,n);
-      s[ip2] = q_arr(i+2,j,k,n);
-
-    } else if (idir == 1) {
-      s[im2] = q_arr(i,j-2,k,n);
-      s[im1] = q_arr(i,j-1,k,n);
-      s[i0]  = q_arr(i,j,k,n);
-      s[ip1] = q_arr(i,j+1,k,n);
-      s[ip2] = q_arr(i,j+2,k,n);
-
-    } else {
-      s[im2] = q_arr(i,j,k-2,n);
-      s[im1] = q_arr(i,j,k-1,n);
-      s[i0]  = q_arr(i,j,k,n);
-      s[ip1] = q_arr(i,j,k+1,n);
-      s[ip2] = q_arr(i,j,k+2,n);
-
-    }
-
+    load_stencil(q_arr, idir, i, j, k, n, s);
     ppm_reconstruct(s, flat, sm, sp);
 
     if (idir == 0) {
@@ -417,12 +192,21 @@ Castro::mol_ppm_reconstruct(const Box& bx,
 
   });
 
+  // special care for reflecting BCs
+
+  // we have to do this after the loops above, since here we will
+  // consider interfaces, not zones
+
+  enforce_reflect_states(bx, idir, qm, qp);
+
 }
 
 
 void
-Castro::mol_consup(const Box& bx,
+Castro::mol_consup(const Box& bx,  // NOLINT(readability-convert-member-functions-to-static)
+#ifdef SHOCK_VAR
                    Array4<Real const> const& shk,
+#endif
                    Array4<Real const> const& srcU,
                    Array4<Real> const& update,
                    const Real dt,
@@ -440,20 +224,30 @@ Castro::mol_consup(const Box& bx,
 #if AMREX_SPACEDIM == 3
                    Array4<Real const> const& area2,
 #endif
+#if AMREX_SPACEDIM <= 2
                    Array4<Real const> const& q0,
+#if AMREX_SPACEDIM == 2
+                   Array4<Real const> const& q1,
+#endif
+#endif
                    Array4<Real const> const& vol) {
 
+  amrex::ignore_unused(dt);
 
   // For hydro, we will create an update source term that is
   // essentially the flux divergence.  This can be added with dt to
   // get the update
 
+#if AMREX_SPACEDIM <= 2
   const auto dx = geom.CellSizeArray();
-
   auto coord = geom.Coord();
+#if AMREX_SPACEDIM == 2
+  auto prob_lo = geom.ProbLoArray();
+#endif
+#endif
 
   amrex::ParallelFor(bx, NUM_STATE,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k, int n) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
   {
 
 #if AMREX_SPACEDIM == 1
@@ -469,22 +263,22 @@ Castro::mol_consup(const Box& bx,
                         flux2(i,j,k,n) * area2(i,j,k) - flux2(i,j,k+1,n) * area2(i,j,k+1) ) / vol(i,j,k);
 #endif
 
-#if AMREX_SPACEDIM == 1
+#if AMREX_SPACEDIM <= 2
     if (do_hydro == 1) {
-      if (n == UMX) {
-        update(i,j,k,UMX) -= (q0(i+1,j,k,GDPRES) - q0(i,j,k,GDPRES)) / dx[0];
-      }
-    }
-#endif
+        if (n == UMX && !mom_flux_has_p(0, 0, coord)) {
+            // Add gradp term to radial momentum equation -- only for axisymmetric
+            // coords.
+
+            update(i,j,k,UMX) -= (q0(i+1,j,k,GDPRES) - q0(i,j,k,GDPRES)) / dx[0];
 
 #if AMREX_SPACEDIM == 2
-    if (do_hydro == 1) {
-      if (n == UMX) {
-        // add the pressure source term for axisymmetry
-        if (coord > 0) {
-          update(i,j,k,n) -= (q0(i+1,j,k,GDPRES) - q0(i,j,k,GDPRES)) / dx[0];
+        } else if (n == UMY && !mom_flux_has_p(1, 1, coord)) {
+            // Add gradp term to polar(theta) momentum equation for Spherical 2D geometry
+
+            Real r = prob_lo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0];
+            update(i,j,k,UMY) -= (q1(i,j+1,k,GDPRES) - q1(i,j,k,GDPRES)) / (r * dx[1]);
+#endif
         }
-      }
     }
 #endif
 
@@ -502,7 +296,7 @@ Castro::mol_consup(const Box& bx,
   // we'll be multiplying that for the update calculation.
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
     update(i,j,k,USHK) = shk(i,j,k) / dt;
   });
@@ -521,7 +315,7 @@ Castro::mol_diffusive_flux(const Box& bx,
   const auto dx = geom.CellSizeArray();
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real cond_int;
@@ -543,5 +337,145 @@ Castro::mol_diffusive_flux(const Box& bx,
     flux(i,j,k,UEINT) += diff_term;
     flux(i,j,k,UEDEN) += diff_term;
 
+  });
+}
+
+
+void
+Castro::compute_flux_from_q(const Box& bx,
+                            Array4<Real const> const& qint,
+                            Array4<Real> const& F,
+                            const int idir) {
+
+  // given a primitive state, compute the flux in direction idir
+  //
+
+  int iu, iv1, iv2;
+  int im1, im2, im3;
+
+  auto coord = geom.Coord();
+  auto mom_check = mom_flux_has_p(idir, idir, coord);
+
+  if (idir == 0) {
+    iu = QU;
+    iv1 = QV;
+    iv2 = QW;
+    im1 = UMX;
+    im2 = UMY;
+    im3 = UMZ;
+
+  } else if (idir == 1) {
+    iu = QV;
+    iv1 = QU;
+    iv2 = QW;
+    im1 = UMY;
+    im2 = UMX;
+    im3 = UMZ;
+
+  } else {
+    iu = QW;
+    iv1 = QU;
+    iv2 = QV;
+    im1 = UMZ;
+    im2 = UMX;
+    im3 = UMY;
+  }
+
+#ifdef HYBRID_MOMENTUM
+  GeometryData geomdata = geom.data();
+#endif
+
+  amrex::ParallelFor(bx,
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  {
+
+    Real u_adv = qint(i,j,k,iu);
+    Real rhoeint = qint(i,j,k,QREINT);
+
+    // Compute fluxes, order as conserved state (not q)
+    F(i,j,k,URHO) = qint(i,j,k,QRHO)*u_adv;
+
+    F(i,j,k,im1) = F(i,j,k,URHO)*qint(i,j,k,iu);
+    if (mom_check) {
+      F(i,j,k,im1) += qint(i,j,k,QPRES);
+    }
+    F(i,j,k,im2) = F(i,j,k,URHO)*qint(i,j,k,iv1);
+    F(i,j,k,im3) = F(i,j,k,URHO)*qint(i,j,k,iv2);
+
+    Real rhoetot = rhoeint + 0.5_rt * qint(i,j,k,QRHO)*
+      (qint(i,j,k,iu)*qint(i,j,k,iu) +
+       qint(i,j,k,iv1)*qint(i,j,k,iv1) +
+       qint(i,j,k,iv2)*qint(i,j,k,iv2));
+
+    F(i,j,k,UEDEN) = u_adv*(rhoetot + qint(i,j,k,QPRES));
+    F(i,j,k,UEINT) = u_adv*rhoeint;
+
+    F(i,j,k,UTEMP) = 0.0;
+#ifdef SHOCK_VAR
+    F(i,j,k,USHK) = 0.0;
+#endif
+
+#ifdef NSE_NET
+    F(i,j,k,UMUP) = 0.0;
+    F(i,j,k,UMUN) = 0.0;
+#endif
+    // passively advected quantities
+    for (int ipassive = 0; ipassive < npassive; ipassive++) {
+      int n  = upassmap(ipassive);
+      int nqp = qpassmap(ipassive);
+
+      F(i,j,k,n) = F(i,j,k,URHO)*qint(i,j,k,nqp);
+    }
+
+#ifdef HYBRID_MOMENTUM
+    // the hybrid routine uses the Godunov indices, not the full NQ state
+    GpuArray<Real, NGDNV> qgdnv_zone;
+    qgdnv_zone[GDRHO] = qint(i,j,k,QRHO);
+    qgdnv_zone[GDU] = qint(i,j,k,QU);
+    qgdnv_zone[GDV] = qint(i,j,k,QV);
+    qgdnv_zone[GDW] = qint(i,j,k,QW);
+    qgdnv_zone[GDPRES] = qint(i,j,k,QPRES);
+    GpuArray<Real, NUM_STATE> F_zone;
+    for (int n = 0; n < NUM_STATE; n++) {
+        F_zone[n] = F(i,j,k,n);
+    }
+    compute_hybrid_flux(qgdnv_zone, geomdata, idir, i, j, k, F_zone);
+    for (int n = 0; n < NUM_STATE; n++) {
+        F(i,j,k,n) = F_zone[n];
+    }
+#endif
+  });
+}
+
+void
+Castro::store_godunov_state(const Box& bx,
+                            Array4<Real const> const& qint,
+#ifdef RADIATION
+                            Array4<Real const> const& lambda,
+#endif
+                            Array4<Real> const& qgdnv) {
+
+  // this copies the full interface state (NQ -- one for each primitive
+  // variable) over to a smaller subset of size NGDNV for use later in the
+  // hydro advancement.
+
+  amrex::ParallelFor(bx,
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  {
+
+
+#ifdef HYBRID_MOMENTUM
+    qgdnv(i,j,k,GDRHO) = qint(i,j,k,QRHO);
+#endif
+    qgdnv(i,j,k,GDU) = qint(i,j,k,QU);
+    qgdnv(i,j,k,GDV) = qint(i,j,k,QV);
+    qgdnv(i,j,k,GDW) = qint(i,j,k,QW);
+    qgdnv(i,j,k,GDPRES) = qint(i,j,k,QPRES);
+#ifdef RADIATION
+    for (int g = 0; g < NGROUPS; g++) {
+      qgdnv(i,j,k,GDLAMS+g) = lambda(i,j,k,g);
+      qgdnv(i,j,k,GDERADS+g) = qint(i,j,k,QRAD+g);
+    }
+#endif
   });
 }

@@ -1,12 +1,10 @@
-#include "Castro.H"
-#include "Castro_F.H"
+#include <Castro.H>
 
-#include "ppm.H"
+#include <ppm.H>
 
 using namespace amrex;
 
-#include "mhd_eigen.H"
-#include "mhd_slope.H"
+#include <mhd_eigen.H>
 
 void
 Castro::ppm_mhd(const Box& bx,
@@ -72,7 +70,7 @@ Castro::ppm_mhd(const Box& bx,
 
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     // compute the eigenvectors and eigenvalues for this coordinate direction
@@ -103,7 +101,7 @@ Castro::ppm_mhd(const Box& bx,
 
     // do the parabolic reconstruction and compute the integrals under
     // the characteristic waves
-    Real s[5];
+    Real s[nslp];
     Real flat = flatn(i,j,k);
     Real sm;
     Real sp;
@@ -119,29 +117,7 @@ Castro::ppm_mhd(const Box& bx,
 
       int v = cvars[n];
 
-      if (idir == 0) {
-        s[im2] = q_arr(i-2,j,k,v);
-        s[im1] = q_arr(i-1,j,k,v);
-        s[i0]  = q_arr(i,j,k,v);
-        s[ip1] = q_arr(i+1,j,k,v);
-        s[ip2] = q_arr(i+2,j,k,v);
-
-      } else if (idir == 1) {
-        s[im2] = q_arr(i,j-2,k,v);
-        s[im1] = q_arr(i,j-1,k,v);
-        s[i0]  = q_arr(i,j,k,v);
-        s[ip1] = q_arr(i,j+1,k,v);
-        s[ip2] = q_arr(i,j+2,k,v);
-
-      } else {
-        s[im2] = q_arr(i,j,k-2,v);
-        s[im1] = q_arr(i,j,k-1,v);
-        s[i0]  = q_arr(i,j,k,v);
-        s[ip1] = q_arr(i,j,k+1,v);
-        s[ip2] = q_arr(i,j,k+2,v);
-
-      }
-
+      load_stencil(q_arr, idir, i, j, k, v, s);
       ppm_reconstruct(s, flat, sm, sp);
 
       Real Ipt = 0.0;
@@ -202,8 +178,8 @@ Castro::ppm_mhd(const Box& bx,
       smhd[IEIGN_BTT] = q_zone(QW);
 
       // cross-talk of normal magnetic field direction
-      for (int n = 0; n < NEIGN; n++) {
-        smhd[n] = smhd[n] * (Bx(i+1,j,k) - Bx(i,j,k)) / dx[idir];
+      for (auto & source : smhd) {
+          source *= (Bx(i+1,j,k) - Bx(i,j,k)) / dx[idir];
       }
 
     } else if (idir == 1) {
@@ -211,8 +187,8 @@ Castro::ppm_mhd(const Box& bx,
       smhd[IEIGN_BTT] = q_zone(QW);
 
       // cross-talk of normal magnetic field direction
-      for (int n = 0; n < NEIGN; n++) {
-        smhd[n] = smhd[n] * (By(i,j+1,k) - By(i,j,k)) / dx[idir];
+      for (auto & source : smhd) {
+          source *= (By(i,j+1,k) - By(i,j,k)) / dx[idir];
       }
 
     } else {
@@ -220,8 +196,8 @@ Castro::ppm_mhd(const Box& bx,
       smhd[IEIGN_BTT] = q_zone(QV);
 
       // cross-talk of normal magnetic field direction
-      for (int n = 0; n < NEIGN; n++) {
-        smhd[n] = smhd[n] * (Bz(i,j,k+1) - Bz(i,j,k)) / dx[idir];
+      for (auto & source : smhd) {
+          source *= (Bz(i,j,k+1) - Bz(i,j,k)) / dx[idir];
       }
     }
 
@@ -356,29 +332,6 @@ Castro::ppm_mhd(const Box& bx,
 
       int v = QFS+n;
 
-      if (idir == 0) {
-        s[im2] = q_arr(i-2,j,k,v);
-        s[im1] = q_arr(i-1,j,k,v);
-        s[i0]  = q_arr(i,j,k,v);
-        s[ip1] = q_arr(i+1,j,k,v);
-        s[ip2] = q_arr(i+2,j,k,v);
-
-      } else if (idir == 1) {
-        s[im2] = q_arr(i,j-2,k,v);
-        s[im1] = q_arr(i,j-1,k,v);
-        s[i0]  = q_arr(i,j,k,v);
-        s[ip1] = q_arr(i,j+1,k,v);
-        s[ip2] = q_arr(i,j+2,k,v);
-
-      } else {
-        s[im2] = q_arr(i,j,k-2,v);
-        s[im1] = q_arr(i,j,k-1,v);
-        s[i0]  = q_arr(i,j,k,v);
-        s[ip1] = q_arr(i,j,k+1,v);
-        s[ip2] = q_arr(i,j,k+2,v);
-
-      }
-
       Real Ips;
       Real Ims;
 
@@ -394,6 +347,7 @@ Castro::ppm_mhd(const Box& bx,
         un = q_arr(i,j,k,QW);
       }
 
+      load_stencil(q_arr, idir, i, j, k, v, s);
       ppm_reconstruct(s, flat, sm, sp);
       ppm_int_profile_single(sm, sp, s[i0], un, dtdx, Ips, Ims);
 
@@ -417,9 +371,11 @@ Castro::ppm_mhd(const Box& bx,
       for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = qleft(i+1,j,k,QFS+n);
       }
+#if NAUX_NET > 0
       for (int n = 0; n < NumAux; n++) {
         eos_state.aux[n] = qleft(i+1,j,k,QFX+n);
       }
+#endif
       eos(eos_input_rp, eos_state);
       qleft(i+1,j,k,QREINT) = eos_state.e * eos_state.rho;
 
@@ -430,9 +386,11 @@ Castro::ppm_mhd(const Box& bx,
       for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = qleft(i,j+1,k,QFS+n);
       }
+#if NAUX_NET > 0
       for (int n = 0; n < NumAux; n++) {
         eos_state.aux[n] = qleft(i,j+1,k,QFX+n);
       }
+#endif
       eos(eos_input_rp, eos_state);
       qleft(i,j+1,k,QREINT) = eos_state.e * eos_state.rho;
 
@@ -443,9 +401,11 @@ Castro::ppm_mhd(const Box& bx,
       for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = qleft(i,j,k+1,QFS+n);
       }
+#if NAUX_NET > 0
       for (int n = 0; n < NumAux; n++) {
         eos_state.aux[n] = qleft(i,j,k+1,QFX+n);
       }
+#endif
       eos(eos_input_rp, eos_state);
       qleft(i,j,k+1,QREINT) = eos_state. e * eos_state.rho;
     }
@@ -455,9 +415,11 @@ Castro::ppm_mhd(const Box& bx,
     for (int n = 0; n < NumSpec; n++) {
       eos_state.xn[n] = qright(i,j,k,QFS+n);
     }
+#if NAUX_NET > 0
     for (int n = 0; n < NumAux; n++) {
       eos_state.aux[n] = qright(i,j,k,QFX+n);
     }
+#endif
 
     eos(eos_input_rp, eos_state);
     qright(i,j,k,QREINT) = eos_state.e * eos_state.rho;
@@ -499,4 +461,3 @@ Castro::ppm_mhd(const Box& bx,
 
   });
 }
-

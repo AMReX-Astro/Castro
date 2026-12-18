@@ -2,6 +2,7 @@
 #include <new>
 #include <cstdio>
 #include <cstring>
+#include <format>
 #include <iostream>
 #include <iomanip>
 
@@ -19,18 +20,45 @@
 #include <AMReX_ParallelDescriptor.H>
 #include <AMReX_AmrLevel.H>
 
-#ifdef HYPRE
-#include "_hypre_utilities.h"
-#endif
+#include <ctime>
 
-#include <time.h>
+#include <Castro.H>
+#include <Castro_io.H>
 
-#include "Castro.H"
-#include "Castro_io.H"
+#include <global.H>
 
 using namespace amrex;
 
-std::string inputs_name = "";
+std::string inputs_name{};
+
+amrex::LevelBld* getLevelBld ();
+
+// Any parameters we want to override the defaults for in AMReX
+
+void override_parameters ()
+{
+    {
+        ParmParse pp("amrex");
+#ifndef RADIATION // Radiation is not yet ready to stop using managed memory
+        if (!pp.contains("the_arena_is_managed")) {
+            // Use device memory allocations, not managed memory.
+            pp.add("the_arena_is_managed", false);
+        }
+#endif
+        if (!pp.contains("abort_on_out_of_gpu_memory")) {
+            // Abort if we run out of GPU memory.
+            pp.add("abort_on_out_of_gpu_memory", true);
+        }
+    }
+
+    {
+        ParmParse pp("amr");
+        // Always check for whether to dump a plotfile or checkpoint.
+        if (!pp.contains("message_int")) {
+            pp.add("message_int", 1);
+        }
+    }
+}
 
 int
 main (int   argc,
@@ -50,7 +78,7 @@ main (int   argc,
     //
     // Make sure to catch new failures.
     //
-    amrex::Initialize(argc,argv);
+    amrex::Initialize(argc, argv, true, MPI_COMM_WORLD, override_parameters);
     {
 
     // Refuse to continue if we did not provide an inputs file.
@@ -64,11 +92,6 @@ main (int   argc,
     if (!strchr(argv[1], '=')) {
         inputs_name = argv[1];
     }
-
-#ifdef HYPRE
-    // Initialize Hypre.
-    HYPRE_Init(argc, argv);
-#endif
 
     BL_PROFILE_VAR("main()", pmain);
 
@@ -103,26 +126,26 @@ main (int   argc,
 
     time_t time_type;
 
-    struct tm* time_pointer;
+    const struct tm* time_pointer = nullptr;
 
     time(&time_type);
 
     time_pointer = gmtime(&time_type);
 
-    if (ParallelDescriptor::IOProcessor())
-      std::cout << std::setfill('0') << "\nStarting run at "
-                << std::setw(2) << time_pointer->tm_hour << ":"
-                << std::setw(2) << time_pointer->tm_min << ":"
-                << std::setw(2) << time_pointer->tm_sec << " UTC on "
-                << time_pointer->tm_year + 1900 << "-"
-                << std::setw(2) << time_pointer->tm_mon + 1 << "-"
-                << std::setw(2) << time_pointer->tm_mday << "." << std::endl;
+    amrex::Print() << std::setfill('0') << "\nStarting run at "
+                   << std::setw(2) << time_pointer->tm_hour << ":"
+                   << std::setw(2) << time_pointer->tm_min << ":"
+                   << std::setw(2) << time_pointer->tm_sec << " UTC on "
+                   << time_pointer->tm_year + 1900 << "-"
+                   << std::setw(2) << time_pointer->tm_mon + 1 << "-"
+                   << std::setw(2) << time_pointer->tm_mday << "." << std::endl;
 
     //
     // Initialize random seed after we're running in parallel.
     //
 
-    Amr* amrptr = new Amr;
+    Amr* amrptr = new Amr(getLevelBld());
+    global::the_amr_ptr = amrptr;
 
     amrptr->init(strt_time,stop_time);
 
@@ -178,24 +201,19 @@ main (int   argc,
     // object because we need to scale it by the number of zones on the coarse grid.
 
     long numPtsCoarseGrid = amrptr->getLevel(0).boxArray().numPts();
-    Real fom = Castro::num_zones_advanced * numPtsCoarseGrid;
+    Real fom = Castro::num_zones_advanced * static_cast<Real>(numPtsCoarseGrid);
 
     time(&time_type);
 
     time_pointer = gmtime(&time_type);
 
-    if (ParallelDescriptor::IOProcessor())
-      std::cout << std::setfill('0') << "\nEnding run at "
-                << std::setw(2) << time_pointer->tm_hour << ":"
-                << std::setw(2) << time_pointer->tm_min << ":"
-                << std::setw(2) << time_pointer->tm_sec << " UTC on "
-                << time_pointer->tm_year + 1900 << "-"
-                << std::setw(2) << time_pointer->tm_mon + 1 << "-"
-                << std::setw(2) << time_pointer->tm_mday << "." << std::endl;
-
-#ifdef HYPRE
-    HYPRE_Finalize();
-#endif
+    amrex::Print() << std::setfill('0') << "\nEnding run at "
+                   << std::setw(2) << time_pointer->tm_hour << ":"
+                   << std::setw(2) << time_pointer->tm_min << ":"
+                   << std::setw(2) << time_pointer->tm_sec << " UTC on "
+                   << time_pointer->tm_year + 1900 << "-"
+                   << std::setw(2) << time_pointer->tm_mon + 1 << "-"
+                   << std::setw(2) << time_pointer->tm_mday << "." << std::endl;
 
     delete amrptr;
     //
@@ -225,7 +243,7 @@ main (int   argc,
         std::cout << "\n";
     }
 
-    if (CArena* arena = dynamic_cast<CArena*>(amrex::The_Arena()))
+    if (auto* arena = dynamic_cast<CArena*>(amrex::The_Arena()))
     {
         //
         // A barrier to make sure our output follows that of RunStats.
@@ -238,14 +256,8 @@ main (int   argc,
         //
         // It's actually the high water mark of heap space required by FABs.
         //
-        char buf[256];
-
-        sprintf(buf,
-                "CPU(%d): Heap Space (bytes) used by Coalescing FAB Arena: %ld",
-                ParallelDescriptor::MyProc(),
-                arena->heap_space_used());
-
-        std::cout << buf << std::endl;
+        std::cout << std::format("CPU({}): Heap Space (bytes) used by Coalescing FAB Arena: {}\n",
+                                 ParallelDescriptor::MyProc(), arena->heap_space_used());
     }
 
     BL_PROFILE_VAR_STOP(pmain);

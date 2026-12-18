@@ -9,16 +9,6 @@
 #endif
 
 ///
-/// Calculate primitive variables from given conserved variables
-///
-/// @param u        MultiFab of conserved variables
-/// @param q        MultiFab to save primitive variables to
-/// @param qaux     MultiFab of auxiliary variables
-/// @param time     Current time
-///
-    void cons_to_prim(amrex::MultiFab& u, amrex::MultiFab& q, amrex::MultiFab& qaux, const amrex::Real time);
-
-///
 /// convert the conservative state cell averages to primitive cell
 /// averages with 4th order accuracy
 ///
@@ -41,7 +31,7 @@
 /// @param time     current time
 /// @param dt       timestep
 ///
-    void construct_ctu_hydro_source(amrex::Real time, amrex::Real dt);
+    advance_status construct_ctu_hydro_source(amrex::Real time, amrex::Real dt);
 
 ///
 /// this constructs the hydrodynamic source (essentially the flux
@@ -54,36 +44,60 @@
 ///
     void construct_mol_hydro_source(amrex::Real time, amrex::Real dt, amrex::MultiFab& A_update);
 
+
+///
+/// when using simplified-SDC, add the SDC source term predictor to
+/// the interface states
+///
+/// @param bx          the box to operate over
+/// @param idir        coordinate direction
+/// @param dt          timestep
+/// @param qleft       left state at the interface
+/// @param qright      right state at the interface
+/// @param sdc_source  primitive variable SDC source array
+///
+    static void add_sdc_source_to_states(const Box& bx, const int idir, const Real dt,
+                                      Array4<Real> const& qleft,
+                                      Array4<Real> const& qright,
+                                      Array4<Real const> const& sdc_src);
+
 ///
 /// convert the conserved form of the source terms, S(U), into source terms
 /// for the primitive variable equations, S(q).
 ///
 /// @param bx      the box to operate over
+/// @param dt      timestep
 /// @param q_arr   primitive variable state array
-/// @param src     conserved source array
+/// @param old_src conserved source array
+#ifndef TRUE_SDC
+/// @param src_corr source correction array
+#endif
 /// @param srcQ    primitive variable source array
 ///
-    void src_to_prim(const amrex::Box& bx,
+    void src_to_prim(const amrex::Box& bx, const Real dt,
                      amrex::Array4<amrex::Real const> const& q_arr,
-                     amrex::Array4<amrex::Real const> const& src,
+                     amrex::Array4<amrex::Real const> const& old_src,
+#ifndef TRUE_SDC
+                     amrex::Array4<amrex::Real const> const& src_corr,
+#endif
                      amrex::Array4<amrex::Real> const& srcQ);
 
 ///
-/// the actual work routine that does the conversion of conserved to primtiive
+/// the actual work routine that does the conversion of conserved to primitive
 /// variables.
 ///
 /// @param bx        the box to operate over
 /// @param time      current time
 /// @param uin       input conserved state
-/// @param Bx        x-component of magentic field (if USE_MHD=TRUE)
-/// @param By        y-component of magentic field (if USE_MHD=TRUE)
-/// @param Bz        z-component of magentic field (if USE_MHD=TRUE)
+/// @param Bx        x-component of magnetic field (if USE_MHD=TRUE)
+/// @param By        y-component of magnetic field (if USE_MHD=TRUE)
+/// @param Bz        z-component of magnetic field (if USE_MHD=TRUE)
 /// @param Erin      radiation energy (if USE_RAD=TRUE)
 /// @param lam       radiation flux limiter (if USE_RAD=TRUE)
 /// @param q_arr     output primitive state
-/// @param qaux_arr  output auxillary quantities
+/// @param qaux_arr  output auxiliary quantities
 ///
-    void ctoprim(const amrex::Box& bx,
+    static void ctoprim(const amrex::Box& bx,
                  const amrex::Real time,
                  amrex::Array4<amrex::Real const> const& uin,
 #ifdef MHD
@@ -98,29 +112,18 @@
                  amrex::Array4<amrex::Real> const& q_arr,
                  amrex::Array4<amrex::Real> const& qaux_arr);
 
-///
-/// compute the flattening coefficient.  This is 0 if we are in a shock and
-/// 1 if we are not applying any flattening
-///
-/// @param bx         the box to operate over
-/// @param q_arr      the primitive variable state
-/// @param flatn      the flattening coefficient
-/// @param pres_comp  index into q_arr of the pressure component
-///
-    void uflatten(const amrex::Box& bx,
-                  amrex::Array4<amrex::Real const> const& q_arr,
-                  amrex::Array4<amrex::Real> const& flatn,
-                  const int pres_comp);
 
 ///
 /// A multidimensional shock detection algorithm
 ///
-/// @param bx     the box to operate over
-/// @param q_arr  the primitive variable state
-/// @param shk    the shock flag (1 = shock, 0 = no shock)
+/// @param bx         the box to operate over
+/// @param q_arr      the primitive variable state
+/// @param U_scr_arr  the conservative state sources
+/// @param shk        the shock flag (1 = shock, 0 = no shock)
 ///
     void shock(const amrex::Box& bx,
                amrex::Array4<amrex::Real const> const& q_arr,
+               amrex::Array4<amrex::Real const> const& U_src_arr,
                amrex::Array4<amrex::Real> const& shk);
 
 ///
@@ -135,7 +138,7 @@
               amrex::Array4<amrex::Real> const& div);
 
 ///
-/// Update the flux with the artifical viscosity.  This is a 2nd order
+/// Update the flux with the artificial viscosity.  This is a 2nd order
 /// accurate implementation.
 ///
 /// @param bx    the box to operate over
@@ -152,7 +155,7 @@
 
 #ifdef RADIATION
 ///
-/// Update the radiation flux with the artifical viscosity.  This is a 2nd order
+/// Update the radiation flux with the artificial viscosity.  This is a 2nd order
 /// accurate implementation.
 ///
 /// @param bx       the box to operate over
@@ -166,6 +169,30 @@
                       amrex::Array4<amrex::Real const> const& div,
                       amrex::Array4<amrex::Real const> const& Erin,
                       amrex::Array4<amrex::Real> const& radflux);
+
+
+    void
+    ctu_rad_consup(const amrex::Box& bx,
+                   amrex::Array4<amrex::Real> const& update,
+                   amrex::Array4<amrex::Real const> const& Erin,
+                   amrex::Array4<amrex::Real> const& Erout,
+                   amrex::Array4<amrex::Real const> const& radflux1,
+                   amrex::Array4<amrex::Real const> const& qx,
+                   amrex::Array4<amrex::Real const> const& area1,
+#if AMREX_SPACEDIM >= 2
+                   amrex::Array4<amrex::Real const> const& radflux2,
+                   amrex::Array4<amrex::Real const> const& qy,
+                   amrex::Array4<amrex::Real const> const& area2,
+#endif
+#if AMREX_SPACEDIM == 3
+                   amrex::Array4<amrex::Real const> const& radflux3,
+                   amrex::Array4<amrex::Real const> const& qz,
+                   amrex::Array4<amrex::Real const> const& area3,
+#endif
+                   int& nstep_fsp,
+                   amrex::Array4<amrex::Real const> const& vol,
+                   const amrex::Real dt);
+
 #endif
 
 ///
@@ -176,9 +203,10 @@
 ///
 /// @param bx       the box to operate over
 /// @param vbx      the valid region box (excludes ghost cells)
+/// @param U_arr    the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr    the primitive variable state
-/// @param flatn    flattening coefficient
-/// @param qaux_arr the auxillary state
+/// @param qaux_arr the auxiliary state
 /// @param srcQ     the source terms for the primitive variable equations
 /// @param qxm      left interface state in x, q_{i-1/2,j,k,L}
 /// @param qxp      right interface state in x, q_{i-1/2,j,k,R}
@@ -186,12 +214,14 @@
 /// @param qyp      right interface state in y, q_{i,j-1/2,k,R}
 /// @param qzm      left interface state in z, q_{i,j,k-1/2,L}
 /// @param qzp      right interface state in z, q_{i,j,k-1/2,R}
-/// @param dloga    the geometric factor d(log area)
+/// @param dlogaX   the geometric factor d(log area) in x (r) dir
+/// @param dlogaY   the geometric factor d(log area) in y (theta) dir
 /// @param dt       timestep
 ///
     void ctu_ppm_states(const amrex::Box& bx, const amrex::Box& vbx,
+                        amrex::Array4<amrex::Real const> const& U_arr,
+                        amrex::Array4<amrex::Real const> const& rho_inv_arr,
                         amrex::Array4<amrex::Real const> const& q_arr,
-                        amrex::Array4<amrex::Real const> const& flatn,
                         amrex::Array4<amrex::Real const> const& qaux_arr,
                         amrex::Array4<amrex::Real const> const& srcQ,
                         amrex::Array4<amrex::Real> const& qxm,
@@ -205,7 +235,10 @@
                         amrex::Array4<amrex::Real> const& qzp,
 #endif
 #if AMREX_SPACEDIM < 3
-                        amrex::Array4<amrex::Real const> const& dloga,
+                        amrex::Array4<amrex::Real const> const& dlogaX,
+#endif
+#if AMREX_SPACEDIM == 2
+                        amrex::Array4<amrex::Real const> const& dlogaY,
 #endif
                         const amrex::Real dt);
 
@@ -217,9 +250,10 @@
 ///
 /// @param bx       the box to operate over
 /// @param vbx      the valid region box (excludes ghost cells)
+/// @param U_arr    the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr    the primitive variable state
-/// @param flatn    flattening coefficient
-/// @param qaux_arr the auxillary state
+/// @param qaux_arr the auxiliary state
 /// @param srcQ     the source terms for the primitive variable equations
 /// @param qxm      left interface state in x, q_{i-1/2,j,k,L}
 /// @param qxp      right interface state in x, q_{i-1/2,j,k,R}
@@ -227,12 +261,14 @@
 /// @param qyp      right interface state in y, q_{i,j-1/2,k,R}
 /// @param qzm      left interface state in z, q_{i,j,k-1/2,L}
 /// @param qzp      right interface state in z, q_{i,j,k-1/2,R}
-/// @param dloga    the geometric factor d(log area)
+/// @param dlogaX   the geometric factor d(log area) in x (r) dir
+/// @param dlogaY   the geometric factor d(log area) in y (theta) dir
 /// @param dt       timestep
 ///
     void ctu_plm_states(const amrex::Box& bx, const amrex::Box& vbx,
+                        amrex::Array4<amrex::Real const> const& U_arr,
+                        amrex::Array4<amrex::Real const> const& rho_inv_arr,
                         amrex::Array4<amrex::Real const> const& q_arr,
-                        amrex::Array4<amrex::Real const> const& flatn,
                         amrex::Array4<amrex::Real const> const& qaux_arr,
                         amrex::Array4<amrex::Real const> const& srcQ,
                         amrex::Array4<amrex::Real> const& qxm,
@@ -246,7 +282,10 @@
                         amrex::Array4<amrex::Real> const& qzp,
 #endif
 #if AMREX_SPACEDIM < 3
-                        amrex::Array4<amrex::Real const> const& dloga,
+                        amrex::Array4<amrex::Real const> const& dlogaX,
+#endif
+#if AMREX_SPACEDIM == 2
+                        amrex::Array4<amrex::Real const> const& dlogaY,
 #endif
                         const amrex::Real dt);
 
@@ -259,9 +298,10 @@
 ///
 /// @param bx       the box to operate over
 /// @param vbx      the valid region box (excludes ghost cells)
+/// @param U_arr    the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr    the primitive variable state
-/// @param flatn    flattening coefficient
-/// @param qaux_arr the auxillary state
+/// @param qaux_arr the auxiliary state
 /// @param srcQ     the source terms for the primitive variable equations
 /// @param qxm      left interface state in x, q_{i-1/2,j,k,L}
 /// @param qxp      right interface state in x, q_{i-1/2,j,k,R}
@@ -269,12 +309,14 @@
 /// @param qyp      right interface state in y, q_{i,j-1/2,k,R}
 /// @param qzm      left interface state in z, q_{i,j,k-1/2,L}
 /// @param qzp      right interface state in z, q_{i,j,k-1/2,R}
-/// @param dloga    the geometric factor d(log area)
+/// @param dlogaX   the geometric factor d(log area) in x (r) dir
+/// @param dlogaY   the geometric factor d(log area) in y (theta) dir
 /// @param dt       timestep
 ///
     void ctu_ppm_rad_states(const amrex::Box& bx, const amrex::Box& vbx,
+                            amrex::Array4<amrex::Real const> const& U_arr,
+                            amrex::Array4<amrex::Real const> const& rho_inv_arr,
                             amrex::Array4<amrex::Real const> const& q_arr,
-                            amrex::Array4<amrex::Real const> const& flatn,
                             amrex::Array4<amrex::Real const> const& qaux_arr,
                             amrex::Array4<amrex::Real const> const& srcQ,
                             amrex::Array4<amrex::Real> const& qxm,
@@ -288,7 +330,10 @@
                             amrex::Array4<amrex::Real> const& qzp,
 #endif
 #if AMREX_SPACEDIM < 3
-                            amrex::Array4<amrex::Real const> const& dloga,
+                            amrex::Array4<amrex::Real const> const& dlogaX,
+#endif
+#if AMREX_SPACEDIM == 2
+                            amrex::Array4<amrex::Real const> const& dlogaY,
 #endif
                             const amrex::Real dt);
 #endif
@@ -304,7 +349,8 @@
 /// @param idir        coordinate direction (0 = x, 1 = y, 2 = z)
 /// @param q_arr       the primitive variable state
 /// @param flatn_arr   flattening coefficient
-/// @param dq          slope of the primtiive variables
+/// @param src_q_arr   source terms for the primitive variable equations
+/// @param dq          slope of the primitive variables
 /// @param qm          left interface state, e.g., q_{i-1/2,j,k,L}
 /// @param qp          right interface state, e.g., q_{i-1/2,j,k,R}
 ///
@@ -353,11 +399,14 @@
 /// @param area0   area of x faces
 /// @param area1   area of y faces
 /// @param area2   area of z faces
-/// @param q0      Godunuv state on x faces
+/// @param q0      Godunov state on x faces
+/// @param q1      Godunov state on y faces
 /// @param vol     cell volume
 ///
     void mol_consup(const amrex::Box& bx,
+#ifdef SHOCK_VAR
                     amrex::Array4<amrex::Real const> const& shk,
+#endif
                     amrex::Array4<amrex::Real const> const& srcU,
                     amrex::Array4<amrex::Real> const& update,
                     const amrex::Real dt,
@@ -375,7 +424,12 @@
 #if AMREX_SPACEDIM == 3
                     amrex::Array4<amrex::Real const> const& area2,
 #endif
+#if AMREX_SPACEDIM <= 2
                     amrex::Array4<amrex::Real const> const& q0,
+#if AMREX_SPACEDIM == 2
+                    amrex::Array4<amrex::Real const> const& q1,
+#endif
+#endif
                     amrex::Array4<amrex::Real const> const& vol);
 
 ///
@@ -406,14 +460,14 @@
 /// @param qmo       updated left interface state
 /// @param qp        input right interface state
 /// @param qpo       updated right interface state
-/// @param qaux      auxillary state
+/// @param qaux      auxiliary state
 /// @param flux_t    flux in the idir_t direction
 /// @param rflux_t   radiation flux in the idir_t direction
 /// @param q_t       Godunov state in the idir_t direction
 /// @param area_t    face area in the idir_t direction
 /// @param vol       cell volume
 /// @param hdt       1/2 * timestep
-/// @param cdt       weight * timestep, where the weight comes from the CTU algorithm
+/// @param cdtdx     weighted timestep over cell width from the CTU algorithm
 ///
      void trans_single(const amrex::Box& bx,
                        int idir_t, int idir_n,
@@ -444,14 +498,14 @@
 ///                  we are updating
 /// @param q_arr     input interface state
 /// @param qo_arr    updated interface state
-/// @param qaux      auxillary state
+/// @param qaux      auxiliary state
 /// @param flux_t    flux in the idir_t direction
 /// @param rflux_t   radiation flux in the idir_t direction
 /// @param q_t       Godunov state in the idir_t direction
 /// @param area_t    face area in the idir_t direction
 /// @param vol       cell volume
 /// @param hdt       1/2 * timestep
-/// @param cdt       weight * timestep, where the weight comes from the CTU algorithm
+/// @param cdtdx     weighted timestep over cell width from the CTU algorithm
 ///
      void actual_trans_single(const amrex::Box& bx,
                               int idir_t, int idir_n, int d,
@@ -482,19 +536,17 @@
 /// @param qmo       updated left interface state
 /// @param qp        input right interface state
 /// @param qpo       updated right interface state
-/// @param qaux      auxillary state
+/// @param qaux      auxiliary state
 /// @param flux_t1   flux in the idir_t1 direction
 /// @param rflux_t1  radiation flux in the idir_t1 direction
 /// @param flux_t2   flux in the idir_t2 direction
 /// @param rflux_t2  radiation flux in the idir_t2 direction
 /// @param q_t1      Godunov state in the idir_t1 direction
 /// @param q_t2      Godunov state in the idir_t2 direction
-/// @param hdt       1/2 * timestep
-/// @param cdtdx_n   weight * timestep in idir_n direction
 /// @param cdtdx_t1  weight * timestep in idir_t1 direction
 /// @param cdtdx_t2  weight * timestep in idir_t2 direction
 ///
-     void trans_final(const amrex::Box& bx,
+     static void trans_final(const amrex::Box& bx,
                       int idir_n, int idir_t1, int idir_t2,
                       amrex::Array4<amrex::Real const> const& qm,
                       amrex::Array4<amrex::Real> const& qmo,
@@ -511,7 +563,6 @@
 #endif
                       amrex::Array4<amrex::Real const> const& q_t1,
                       amrex::Array4<amrex::Real const> const& q_t2,
-                      amrex::Real hdt, amrex::Real cdtdx_n,
                       amrex::Real cdtdx_t1, amrex::Real cdtdx_t2);
 
 ///
@@ -525,19 +576,17 @@
 /// @param d         a flag set by the driver to indicate which state we are operating on
 /// @param q_arr     input interface state
 /// @param qo_arr    updated interface state
-/// @param qaux      auxillary state
+/// @param qaux      auxiliary state
 /// @param flux_t1   flux in the idir_t1 direction
 /// @param rflux_t1  radiation flux in the idir_t1 direction
 /// @param flux_t2   flux in the idir_t2 direction
 /// @param rflux_t2  radiation flux in the idir_t2 direction
 /// @param q_t1      Godunov state in the idir_t1 direction
 /// @param q_t2      Godunov state in the idir_t2 direction
-/// @param hdt       1/2 * timestep
-/// @param cdtdx_n   weight * timestep in idir_n direction
 /// @param cdtdx_t1  weight * timestep in idir_t1 direction
 /// @param cdtdx_t2  weight * timestep in idir_t2 direction
 ///
-     void actual_trans_final(const amrex::Box& bx,
+     static void actual_trans_final(const amrex::Box& bx,
                              int idir_n, int idir_t1, int idir_t2, int d,
                              amrex::Array4<amrex::Real const> const& q_arr,
                              amrex::Array4<amrex::Real> const& qo_arr,
@@ -552,20 +601,20 @@
 #endif
                              amrex::Array4<amrex::Real const> const& q_t1,
                              amrex::Array4<amrex::Real const> const& q_t2,
-                             amrex::Real hdt, amrex::Real cdtdx_n,
                              amrex::Real cdtdx_t1, amrex::Real cdtdx_t2);
 
 ///
-/// Reconstruct the primtive state as parabola, integrate under them,
+/// Reconstruct the primitive state as parabola, integrate under them,
 /// and perform the characteristic tracing to get the interface states.
 /// This is for the CTU hydrodynamics scheme.
 ///
 /// @param bx        the box to operate over
 /// @param idir      coordinate direction of the interface (0 = x, 1 = y, 2 = z)
+/// @param U_arr     the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr     primitive variable state
-/// @param qaux_arr  the auxillary state
+/// @param qaux_arr  the auxiliary state
 /// @param srcQ      primitive variable equation source terms
-/// @param flatn     flattening coefficient
 /// @param qm        left interface state (e.g., q_{i-1/2,j,k,L})
 /// @param qp        right interface state (e.g., q_{i-1/2,j,k,R})
 /// @param dloga     geometric factor dlog(area)
@@ -574,10 +623,11 @@
 ///
     void trace_ppm(const amrex::Box& bx,
                    const int idir,
+                   amrex::Array4<amrex::Real const> const& U_arr,
+                   amrex::Array4<amrex::Real const> const& rho_inv_arr,
                    amrex::Array4<amrex::Real const> const& q_arr,
                    amrex::Array4<amrex::Real const> const& qaux_arr,
                    amrex::Array4<amrex::Real const> const& srcQ,
-                   amrex::Array4<amrex::Real const> const& flatn,
                    amrex::Array4<amrex::Real> const& qm,
                    amrex::Array4<amrex::Real> const& qp,
 #if (AMREX_SPACEDIM < 3)
@@ -587,27 +637,29 @@
                    const amrex::Real dt);
 
 ///
-/// Reconstruct the primtive state as pieceeise linear, integrate under them,
+/// Reconstruct the primitive state as piecewise linear, integrate under them,
 /// and perform the characteristic tracing to get the interface states.
 /// This is for the CTU hydrodynamics scheme.
 ///
 /// @param bx           the box to operate over
 /// @param idir         coordinate direction of the interface (0 = x, 1 = y, 2 = z)
+/// @param U_arr        the conserved variable state
+/// @param rho_inv_arr  the inverse density array
 /// @param q_arr        primitive variable state
-/// @param qaux_arr     the auxillary state
-/// @param flatn_arr    flattening coefficient
+/// @param qaux_arr     the auxiliary state
+/// @param SrcQ         primitive variable equation source terms
 /// @param qm           left interface state (e.g., q_{i-1/2,j,k,L})
 /// @param qp           right interface state (e.g., q_{i-1/2,j,k,R})
 /// @param dloga        geometric factor dlog(area)
-/// @param srcQ         primitive variable equation source terms
 /// @param vbx          the valid region box (excluding ghost cells)
 /// @param dt           timestep
 ///
     void trace_plm(const amrex::Box& bx,
                    const int idir,
+                   amrex::Array4<amrex::Real const> const& U_arr,
+                   amrex::Array4<amrex::Real const> const& rho_inv_arr,
                    amrex::Array4<amrex::Real const> const& q_arr,
                    amrex::Array4<amrex::Real const> const& qaux_arr,
-                   amrex::Array4<amrex::Real const> const& flatn_arr,
                    amrex::Array4<amrex::Real> const& qm,
                    amrex::Array4<amrex::Real> const& qp,
 #if (AMREX_SPACEDIM < 3)
@@ -618,16 +670,17 @@
                    const amrex::Real dt);
 
 ///
-/// Reconstruct the primtive state as parabola, integrate under them,
+/// Reconstruct the primitive state as parabola, integrate under them,
 /// and perform the characteristic tracing to get the interface states.
 /// This is for the CTU radiation hydrodynamics scheme.
 ///
 /// @param bx        the box to operate over
 /// @param idir      coordinate direction of the interface (0 = x, 1 = y, 2 = z)
+/// @param U_arr     the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr     primitive variable state
-/// @param qaux_arr  the auxillary state
+/// @param qaux_arr  the auxiliary state
 /// @param srcQ      primitive variable equation source terms
-/// @param flatn     flattening coefficient
 /// @param qm        left interface state (e.g., q_{i-1/2,j,k,L})
 /// @param qp        right interface state (e.g., q_{i-1/2,j,k,R})
 /// @param dloga     geometric factor dlog(area)
@@ -636,10 +689,11 @@
 ///
     void trace_ppm_rad(const amrex::Box& bx,
                        const int idir,
+                       amrex::Array4<amrex::Real const> const& U_arr,
+                       amrex::Array4<amrex::Real const> const& rho_inv_arr,
                        amrex::Array4<amrex::Real const> const& q_arr,
                        amrex::Array4<amrex::Real const> const& qaux_arr,
                        amrex::Array4<amrex::Real const> const& srcQ,
-                       amrex::Array4<amrex::Real const> const& flatn,
                        amrex::Array4<amrex::Real> const& qm,
                        amrex::Array4<amrex::Real> const& qp,
 #if (AMREX_SPACEDIM < 3)
@@ -653,37 +707,27 @@
 /// in update so it can be applied later to advance the state
 ///
 /// @param bx      the box to operate over
-/// @param shk     the shock flag
-/// @param update  the hydrodynamics update term, -div{F} + S(U)
+/// @param U_new   the new hydrodynamics conserved state
 /// @param flux0   flux in the x direction
 /// @param qx      Godunov state in the x direction
-/// @param area0   area of x faces
 /// @param flux1   flux in the y direction
 /// @param qy      Godunov state in the y direction
-/// @param area1   area of y faces
 /// @param flux2   flux in the z direction
 /// @param qz      Godunov state in the z direction
-/// @param area2   area of z faces
-/// @param vol     volume of the cell
 /// @param dt      timestep
 ///
     void consup_hydro(const amrex::Box& bx,
-                      amrex::Array4<amrex::Real const> const& shk,
-                      amrex::Array4<amrex::Real> const& update,
+                      amrex::Array4<amrex::Real> const& U_new,
                       amrex::Array4<amrex::Real> const& flux0,
                       amrex::Array4<amrex::Real const> const& qx,
-                      amrex::Array4<amrex::Real const> const& area0,
 #if AMREX_SPACEDIM >= 2
                       amrex::Array4<amrex::Real> const& flux1,
                       amrex::Array4<amrex::Real const> const& qy,
-                      amrex::Array4<amrex::Real const> const& area1,
 #endif
 #if AMREX_SPACEDIM == 3
                       amrex::Array4<amrex::Real> const& flux2,
                       amrex::Array4<amrex::Real const> const& qz,
-                      amrex::Array4<amrex::Real const> const& area2,
 #endif
-                      amrex::Array4<amrex::Real const> const& vol,
                       const amrex::Real dt);
 
 
@@ -697,140 +741,32 @@
 /// @param qm          left state on the interface
 /// @param qp          right state on the interface
 /// @param flx         flux through the interface
-/// @param qint        tempoary storage of the full interface state
 /// @param rflux       radiation fluxes through the interface
-/// @param lambda_int  radiation flux limiter on the interface
-/// @param qgdnv       Godunov state on the interface
-/// @param qaux        auxillary state
+/// @param qgdnv       Godunov state on the interface [either NQ or NGDNV]
+/// @param qaux        auxiliary state
 /// @param shk         shock flag
 /// @param idir        coordinate direction of the solve (0 = x, 1 = y, 2 = z)
+/// @param store_full_state do we store all NQ or just the NGDNV subset in qgdnv
 ///
     void cmpflx_plus_godunov(const amrex::Box& bx,
                              amrex::Array4<amrex::Real> const& qm,
                              amrex::Array4<amrex::Real> const& qp,
                              amrex::Array4<amrex::Real> const& flx,
-                             amrex::Array4<amrex::Real> const& qint,
 #ifdef RADIATION
                              amrex::Array4<amrex::Real> const& rflx,
-                             amrex::Array4<amrex::Real> const& lambda_int,
 #endif
                              amrex::Array4<amrex::Real> const& qgdnv,
                              amrex::Array4<amrex::Real const> const& qaux,
                              amrex::Array4<amrex::Real const> const& shk,
-                             const int idir);
-
-///
-/// Call the hydrodynamic Riemann solvers and return the interface state, without
-/// computing the fluxes
-///
-/// @param bx              the box to operate over
-/// @param qm              left state on the interface
-/// @param qp              right state on the interface
-/// @param qint            the full hydrodynamic interface state
-/// @param lambda_int      radiation flux limiter on the interface
-/// @param qaux            auxillary state
-/// @param idir            coordinate direction of the solve (0 = x, 1 = y, 2 = z)
-/// @param compute_gammas  do we call the EOS using the interface states to get Gamma_1 on interfaces
-///
-    void riemann_state(const amrex::Box& bx,
-                       amrex::Array4<amrex::Real> const& qm,
-                       amrex::Array4<amrex::Real> const& qp,
-                       amrex::Array4<amrex::Real> const& qint,
-#ifdef RADIATION
-                       amrex::Array4<amrex::Real> const& lambda_int,
-#endif
-                       amrex::Array4<amrex::Real const> const& qaux,
-                       const int idir, const int compute_gammas);
-
-///
-/// The Colella-Glaz Riemann solver for pure hydrodynamics.  This is a
-/// two shock approximate state Riemann solver.
-///
-/// @param bx         the box to operate over
-/// @param ql         the left interface state
-/// @param qr         the right interface state
-/// @param qaux_arr   the auxillary state
-/// @param qint       the full Godunov state on the interface
-/// @param idir       coordinate direction for the solve (0 = x, 1 = y, 2 = z)
-///
-    void riemanncg(const amrex::Box& bx,
-                   amrex::Array4<amrex::Real> const& ql,
-                   amrex::Array4<amrex::Real> const& qr,
-                   amrex::Array4<amrex::Real const> const& qaux_arr,
-                   amrex::Array4<amrex::Real> const& qint,
-                   const int idir);
-
-///
-/// The Colella-Glaz-Ferguson Riemann solver for hydrodynamics and
-/// radiation hydrodynamics.  This is a two shock approximate state
-/// Riemann solver.
-///
-/// @param bx          the box to operate over
-/// @param ql          the left interface state
-/// @param qr          the right interface state
-/// @param qaux_arr    the auxillary state
-/// @param qint        the full Godunov state on the interface
-/// @param lambda_int  the radiation flux limiter on the interface
-/// @param idir        coordinate direction for the solve (0 = x, 1 = y, 2 = z)
-///
-    void riemannus(const amrex::Box& bx,
-                   amrex::Array4<amrex::Real> const& ql,
-                   amrex::Array4<amrex::Real> const& qr,
-                   amrex::Array4<amrex::Real const> const& qaux_arr,
-                   amrex::Array4<amrex::Real> const& qint,
-#ifdef RADIATION
-                   amrex::Array4<amrex::Real> const& lambda_int,
-#endif
-                   const int idir, const int compute_gammas);
-
-///
-/// A HLLC Riemann solver for pure hydrodynamics
-///
-/// @param bx          the box to operate over
-/// @param ql          the left interface state
-/// @param qr          the right interface state
-/// @param qaux_arr    the auxillary state
-/// @param uflx        the flux through the interface
-/// @param qint        an approximate Godunov state on the interface
-/// @param idir        coordinate direction for the solve (0 = x, 1 = y, 2 = z)
-///
-    void HLLC(const amrex::Box& bx,
-              amrex::Array4<amrex::Real const> const& ql,
-              amrex::Array4<amrex::Real const> const& qr,
-              amrex::Array4<amrex::Real const> const& qaux_arr,
-              amrex::Array4<amrex::Real> const& uflx,
-              amrex::Array4<amrex::Real> const& qint,
-              const int idir);
-
-///
-/// A simple HLL Riemann solver for pure hydrodynamics.  This takes just a
-/// single interface's data and returns the HLL flux
-///
-/// @param ql     the left interface state
-/// @param qr     the right interface state
-/// @param cl     sound speed on the left interface
-/// @param cr     sound speed on the right interface
-/// @param idir   coordinate direction for the solve (0 = x, 1 = y, 2 = z)
-/// @param coord  geometry type (0 = Cartesian, 1 = axisymmetric, 2 = spherical)
-/// @param f      the HLL fluxes
-///
-    AMREX_GPU_HOST_DEVICE
-    void HLL(const amrex::Real* ql, const amrex::Real* qr,
-             const amrex::Real cl, const amrex::Real cr,
-             const int idir, const int coord,
-             amrex::Real* f);
+                             const int idir, const bool store_full_state);
 
     void
-    compute_flux_q(const amrex::Box& bx,
-                   amrex::Array4<amrex::Real const> const& qint,
-                   amrex::Array4<amrex::Real> const& F,
-#ifdef RADIATION
-                   amrex::Array4<amrex::Real const> const& lambda,
-                   amrex::Array4<amrex::Real> const& rF,
-#endif
-                   const int idir, const int enforce_eos);
+    compute_flux_from_q(const amrex::Box& bx,
+                        amrex::Array4<amrex::Real const> const& qint,
+                        amrex::Array4<amrex::Real> const& F,
+                        const int idir);
 
-    void
+    static void
     store_godunov_state(const amrex::Box& bx,
                         amrex::Array4<amrex::Real const> const& qint,
 #ifdef RADIATION
@@ -838,43 +774,33 @@
 #endif
                         amrex::Array4<amrex::Real> const& qgdnv);
 
+    static void normalize_species_fluxes(const amrex::Box& bx, amrex::Array4<amrex::Real> const& flux);
 
-    AMREX_GPU_HOST_DEVICE
-    void
-    dflux(const GpuArray<Real, NUM_STATE>& u,
-          const GpuArray<Real, NQ>& q,
-          int dir, int coord,
-          const GeometryData& geomdata,
-          const GpuArray<Real, 3>& center,
-          const GpuArray<int, 3>& idx,
-          GpuArray<Real, NUM_STATE>& flux);
-
-    void normalize_species_fluxes(const amrex::Box& bx, amrex::Array4<amrex::Real> const& flux);
-
-    void
+#ifndef MHD
+    static void
     limit_hydro_fluxes_on_small_dens(const amrex::Box& bx,
                                      int idir,
                                      amrex::Array4<amrex::Real const> const& u,
-                                     amrex::Array4<amrex::Real const> const& q,
                                      amrex::Array4<amrex::Real const> const& vol,
                                      amrex::Array4<amrex::Real> const& flux,
                                      amrex::Array4<amrex::Real const> const& area,
-                                     amrex::Real dt);
+                                     amrex::Real dt,
+                                     bool scale_by_dAdt = true);
+#endif
 
-    void
-    limit_hydro_fluxes_on_large_vel(const amrex::Box& bx,
-                                    int idir,
-                                    amrex::Array4<amrex::Real const> const& u,
-                                    amrex::Array4<amrex::Real const> const& q,
-                                    amrex::Array4<amrex::Real const> const& vol,
-                                    amrex::Array4<amrex::Real> const& flux,
-                                    amrex::Array4<amrex::Real const> const& area,
-                                    amrex::Real dt);
+
+///
+/// For a reflecting boundary, we simply reflect the interface state
+/// just inside the domain to overwrite the state on the same
+/// interface but just outside the domain.  This ensures that the flux
+/// through the reflecting boundary is zero.
+///
+   void enforce_reflect_states(const amrex::Box& bx, const int idir,
+                               amrex::Array4<amrex::Real> const& qm,
+                               amrex::Array4<amrex::Real> const& qp);
+
 
     void scale_flux(const amrex::Box& bx,
-#if AMREX_SPACEDIM == 1
-                    amrex::Array4<amrex::Real const> const& qint,
-#endif
                     amrex::Array4<amrex::Real> const& flux,
                     amrex::Array4<amrex::Real const> const& area,
                     const amrex::Real dt);
@@ -886,17 +812,18 @@
                         const amrex::Real dt);
 #endif
 
-    void reset_edge_state_thermo(const amrex::Box& bx,
-                                 amrex::Array4<amrex::Real> const& qedge);
+#ifndef MHD
+    static void reset_edge_state_thermo(const amrex::Box& bx,
+                                        amrex::Array4<amrex::Real> const& qedge);
 
-    void edge_state_temp_to_pres(const amrex::Box& bx,
+    static void edge_state_temp_to_pres(const amrex::Box& bx,
                                  amrex::Array4<amrex::Real> const& qm,
                                  amrex::Array4<amrex::Real> const& qp);
-
+#endif
 
     void do_enforce_minimum_density(const amrex::Box& bx,
                                     amrex::Array4<amrex::Real> const& state_arr,
-                                    const int verbose);
+                                    const int verbose_warnings);
 
 #ifdef HYBRID_MOMENTUM
 
@@ -928,9 +855,9 @@
 ///
 /// @param state        Current state
 /// @param source       MultiFab to save source to
-/// @param mult_factor
+/// @param mult_factor scaling factor applied to the source terms
 ///
-    void fill_hybrid_hydro_source(amrex::MultiFab& state, amrex::MultiFab& source, const amrex::Real mult_factor);
+    void fill_hybrid_hydro_source(amrex::MultiFab& source, const amrex::MultiFab& state, const amrex::Real mult_factor);
 
 
 ///
@@ -984,31 +911,37 @@
                               amrex::Array4<amrex::Real> const& F,
                               const int idir, const bool is_avg);
 
+    static
     void make_cell_center(const Box& bx,
                           Array4<Real const> const& U,
                           Array4<Real> const& U_cc,
                           GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void make_cell_center_in_place(const Box& bx,
                                    Array4<Real> const& U,
                                    Array4<Real> const& tmp,
                                    GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void compute_lap_term(const Box& bx,
                           Array4<Real const> const& U,
                           Array4<Real> const& lap, const int ncomp,
                           GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void make_fourth_average(const Box& bx,
                              Array4<Real> const& q,
                              Array4<Real const> const& q_bar,
                              GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void make_fourth_in_place(const Box& bx,
                               Array4<Real> const& q,
                               Array4<Real> const& tmp,
                               GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void make_fourth_in_place_n(const Box& bx,
                                 Array4<Real> const& q, const int ncomp,
                                 Array4<Real> const& tmp,

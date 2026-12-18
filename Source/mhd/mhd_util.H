@@ -1,29 +1,38 @@
 #ifndef CASTRO_MHD_SOUND_SPEED_H
 #define CASTRO_MHD_SOUND_SPEED_H
 
-#include "Castro_util.H"
-#include "mhd_sizes.H"
+#include <Castro_util.H>
+#include <mhd_sizes.H>
 
 using namespace amrex;
 
-// sound speed calc for ideal MHD
+struct magnetosonic_speeds_squared {
+  Real fast;
+  Real gap; // fast minus slow, both squared
+
+  // The product of the roots is as * B_normal^2 / rho. Subtracting
+  // nearly equal terms to get the smaller root loses weak slow waves.
+  AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+  Real slow(Real as, Real can) const {
+    return fast > 0.0_rt ? as * (can / fast) : 0.0_rt;
+  }
+};
+
+// as = gamma_1 P / rho, ca = B^2 / rho, cat = B_transverse^2 / rho
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-void
-eos_soundspeed_mhd(Real& c, Real as, Real ca, Real bd) {
+magnetosonic_speeds_squared
+magnetosonic_speeds(Real as, Real ca, Real cat) {
 
-  // inputs:
-  // as = P_g * gam1/rho
-  // ca = B^2/rho
-  // bd = B_direction^2/rho
-
-  // Fast Magneto-Sonic Wave
-  c = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*bd));
-  c = std::sqrt(c);
+  // Avoid cancellation when the field is normal and the sound and
+  // Alfven speeds coincide. Compute cat directly from the field components.
+  const Real diff = as - ca;
+  const Real root = std::sqrt(diff * diff + 4.0_rt * as * cat);
+  return {0.5_rt * (as + ca + root), root};
 }
 
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 void
-qflux(Real* qflx, Real* flx, Real* q_zone) {
+qflux(Real* qflx, const Real* flx, const Real* q_zone) {
 
   // Calculate the C to P Jacobian applied to the fluxes
 
@@ -48,9 +57,11 @@ qflux(Real* qflx, Real* flx, Real* q_zone) {
   for (int n = 0; n < NumSpec; n++) {
     eos_state.xn[n] = q_zone[QFS+n];
   }
+#if NAUX_NET > 0
   for (int n = 0; n < NumAux; n++) {
     eos_state.aux[n] = q_zone[QFX+n];
   }
+#endif
 
   eos(eos_input_rp, eos_state);
 
@@ -76,7 +87,7 @@ qflux(Real* qflx, Real* flx, Real* q_zone) {
 
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 void
-electric(Real* q_zone, Real& E_zone, const int comp) {
+electric(const Real* q_zone, Real& E_zone, const int comp) {
 
   // this takes the cell-center primitive state, q_zone, and computes the cell-center
   // electric field, E_zone, using Faraday's law:
@@ -97,7 +108,7 @@ electric(Real* q_zone, Real& E_zone, const int comp) {
 
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 void
-ConsToPrim(Real* q_zone, Real* U_zone) {
+ConsToPrim(Real* q_zone, const Real* U_zone) {
 
   // calculate the primitive variables from the conserved
   // U has NUM_STATE+3 components
@@ -129,9 +140,11 @@ ConsToPrim(Real* q_zone, Real* U_zone) {
   for (int n = 0; n < NumSpec; n++) {
     eos_state.xn[n] = q_zone[QFS+n];
   }
+#if NAUX_NET > 0
   for (int n = 0; n < NumAux; n++) {
     eos_state.aux[n] = q_zone[QFX+n];
   }
+#endif
   eos_state.T = 100.0_rt; // initial guess
 
   eos(eos_input_re, eos_state);
@@ -165,9 +178,11 @@ PToC(Array1D<Real, 0, NQ-1>& q,
   for (int n = 0; n < NumSpec; n++) {
     eos_state.xn[n] = q(QFS+n);
   }
+#if NAUX_NET > 0
   for (int n = 0; n < NumAux; n++) {
     eos_state.aux[n] = q(QFX+n);
   }
+#endif
   eos_state.T = 100.0;  // dummy initial guess
 
   eos(eos_input_rp, eos_state);

@@ -1,11 +1,9 @@
-#include "Castro.H"
-#include "Castro_F.H"
+#include <Castro.H>
 
 using namespace amrex;
 
-#include "mhd_eigen.H"
-#include "mhd_slope.H"
-
+#include <mhd_eigen.H>
+#include <slope.H>
 void
 Castro::plm(const Box& bx,
             const int idir,
@@ -25,79 +23,68 @@ Castro::plm(const Box& bx,
 
   const auto dx = geom.CellSizeArray();
 
+  const int* lo_bc = phys_bc.lo();
+  const int* hi_bc = phys_bc.hi();
+
+  bool lo_symm = lo_bc[idir] == amrex::PhysBCType::symmetry;
+  bool hi_symm = hi_bc[idir] == amrex::PhysBCType::symmetry;
+
+  const auto domlo = geom.Domain().loVect3d();
+  const auto domhi = geom.Domain().hiVect3d();
+
   Real dtdx = dt/dx[idir];
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
+
+    bool lo_bc_test = lo_symm && ((idir == 0 && i == domlo[0]) ||
+                                  (idir == 1 && j == domlo[1]) ||
+                                  (idir == 2 && k == domlo[2]));
+
+    bool hi_bc_test = hi_symm && ((idir == 0 && i == domhi[0]) ||
+                                  (idir == 1 && j == domhi[1]) ||
+                                  (idir == 2 && k == domhi[2]));
 
     // compute the 1-sided differences used for the slopes
 
-    Real dQL[NEIGN];
-    Real dQR[NEIGN];
+    Real Q[NEIGN][nslp];
 
     // we use a reduced eigensystem, the normal B field component is
     // omitted
 
+    // for reflect BCs, we need to know what the normal component of
+    // the velocity is
+    int QUN;
+
+    load_stencil(s, idir, i, j, k, QRHO, Q[IEIGN_RHO]);
+    load_stencil(s, idir, i, j, k, QU, Q[IEIGN_U]);
+    load_stencil(s, idir, i, j, k, QV, Q[IEIGN_V]);
+    load_stencil(s, idir, i, j, k, QW, Q[IEIGN_W]);
+    load_stencil(s, idir, i, j, k, QPRES, Q[IEIGN_P]);
+
     if (idir == 0) {
+        QUN = IEIGN_U;
 
-      // component (Bx) is omitted
-
-      dQL[IEIGN_RHO] = s(i,j,k,QRHO) - s(i-1,j,k,QRHO);
-      dQL[IEIGN_U] = s(i,j,k,QU) - s(i-1,j,k,QU);
-      dQL[IEIGN_V] = s(i,j,k,QV) - s(i-1,j,k,QV);
-      dQL[IEIGN_W] = s(i,j,k,QW) - s(i-1,j,k,QW);
-      dQL[IEIGN_P] = s(i,j,k,QPRES) - s(i-1,j,k,QPRES);
-      dQL[IEIGN_BT] = s(i,j,k,QMAGY) - s(i-1,j,k,QMAGY);
-      dQL[IEIGN_BTT] = s(i,j,k,QMAGZ) - s(i-1,j,k,QMAGZ);
-
-      dQR[IEIGN_RHO] = s(i+1,j,k,QRHO) - s(i,j,k,QRHO);
-      dQR[IEIGN_U] = s(i+1,j,k,QU) - s(i,j,k,QU);
-      dQR[IEIGN_V] = s(i+1,j,k,QV) - s(i,j,k,QV);
-      dQR[IEIGN_W] = s(i+1,j,k,QW) - s(i,j,k,QW);
-      dQR[IEIGN_P] = s(i+1,j,k,QPRES) - s(i,j,k,QPRES);
-      dQR[IEIGN_BT] = s(i+1,j,k,QMAGY) - s(i,j,k,QMAGY);
-      dQR[IEIGN_BTT] = s(i+1,j,k,QMAGZ) - s(i,j,k,QMAGZ);
+        // component (Bx) is omitted
+        load_stencil(s, idir, i, j, k, QMAGY, Q[IEIGN_BT]);
+        load_stencil(s, idir, i, j, k, QMAGZ, Q[IEIGN_BTT]);
 
     } else if (idir == 1) {
 
-      // component (By) is omitted
+        QUN = IEIGN_V;
 
-      dQL[IEIGN_RHO] = s(i,j,k,QRHO) - s(i,j-1,k,QRHO);
-      dQL[IEIGN_U] = s(i,j,k,QU) - s(i,j-1,k,QU);
-      dQL[IEIGN_V] = s(i,j,k,QV) - s(i,j-1,k,QV);
-      dQL[IEIGN_W] = s(i,j,k,QW) - s(i,j-1,k,QW);
-      dQL[IEIGN_P] = s(i,j,k,QPRES) - s(i,j-1,k,QPRES);
-      dQL[IEIGN_BT] = s(i,j,k,QMAGX) - s(i,j-1,k,QMAGX);
-      dQL[IEIGN_BTT] = s(i,j,k,QMAGZ) - s(i,j-1,k,QMAGZ);
-
-      dQR[IEIGN_RHO] = s(i,j+1,k,QRHO) - s(i,j,k,QRHO);
-      dQR[IEIGN_U] = s(i,j+1,k,QU) - s(i,j,k,QU);
-      dQR[IEIGN_V] = s(i,j+1,k,QV) - s(i,j,k,QV);
-      dQR[IEIGN_W] = s(i,j+1,k,QW) - s(i,j,k,QW);
-      dQR[IEIGN_P] = s(i,j+1,k,QPRES) - s(i,j,k,QPRES);
-      dQR[IEIGN_BT] = s(i,j+1,k,QMAGX) - s(i,j,k,QMAGX);
-      dQR[IEIGN_BTT] = s(i,j+1,k,QMAGZ) - s(i,j,k,QMAGZ);
+        // component (By) is omitted
+        load_stencil(s, idir, i, j, k, QMAGX, Q[IEIGN_BT]);
+        load_stencil(s, idir, i, j, k, QMAGZ, Q[IEIGN_BTT]);
 
     } else {
 
-      // component (Bz) is omitted
+        QUN = IEIGN_W;
 
-      dQL[IEIGN_RHO] = s(i,j,k,QRHO) - s(i,j,k-1,QRHO);
-      dQL[IEIGN_U] = s(i,j,k,QU) - s(i,j,k-1,QU);
-      dQL[IEIGN_V] = s(i,j,k,QV) - s(i,j,k-1,QV);
-      dQL[IEIGN_W] = s(i,j,k,QW) - s(i,j,k-1,QW);
-      dQL[IEIGN_P] = s(i,j,k,QPRES) - s(i,j,k-1,QPRES);
-      dQL[IEIGN_BT] = s(i,j,k,QMAGX) - s(i,j,k-1,QMAGX);
-      dQL[IEIGN_BTT] = s(i,j,k,QMAGY) - s(i,j,k-1,QMAGY);
-
-      dQR[IEIGN_RHO] = s(i,j,k+1,QRHO) - s(i,j,k,QRHO);
-      dQR[IEIGN_U] = s(i,j,k+1,QU) - s(i,j,k,QU);
-      dQR[IEIGN_V] = s(i,j,k+1,QV) - s(i,j,k,QV);
-      dQR[IEIGN_W] = s(i,j,k+1,QW) - s(i,j,k,QW);
-      dQR[IEIGN_P] = s(i,j,k+1,QPRES) - s(i,j,k,QPRES);
-      dQR[IEIGN_BT] = s(i,j,k+1,QMAGX) - s(i,j,k,QMAGX);
-      dQR[IEIGN_BTT] = s(i,j,k+1,QMAGY) - s(i,j,k,QMAGY);
+        // component (Bz) is omitted
+        load_stencil(s, idir, i, j, k, QMAGX, Q[IEIGN_BT]);
+        load_stencil(s, idir, i, j, k, QMAGY, Q[IEIGN_BTT]);
 
     }
 
@@ -143,8 +130,8 @@ Castro::plm(const Box& bx,
       smhd[IEIGN_BTT] = q_zone(QW);
 
       // cross-talk of normal magnetic field direction
-      for (int n = 0; n < NEIGN; n++) {
-        smhd[n] = smhd[n] * (Bx(i+1,j,k) - Bx(i,j,k)) / dx[idir];
+      for (auto & source : smhd) {
+          source *= (Bx(i+1,j,k) - Bx(i,j,k)) / dx[idir];
       }
 
     } else if (idir == 1) {
@@ -152,8 +139,8 @@ Castro::plm(const Box& bx,
       smhd[IEIGN_BTT] = q_zone(QW);
 
       // cross-talk of normal magnetic field direction
-      for (int n = 0; n < NEIGN; n++) {
-        smhd[n] = smhd[n] * (By(i,j+1,k) - By(i,j,k)) / dx[idir];
+      for (auto & source : smhd) {
+          source *= (By(i,j+1,k) - By(i,j,k)) / dx[idir];
       }
 
     } else {
@@ -161,84 +148,102 @@ Castro::plm(const Box& bx,
       smhd[IEIGN_BTT] = q_zone(QV);
 
       // cross-talk of normal magnetic field direction
-      for (int n = 0; n < NEIGN; n++) {
-        smhd[n] = smhd[n] * (Bz(i,j,k+1) - Bz(i,j,k)) / dx[idir];
+      for (auto & source : smhd) {
+          source *= (Bz(i,j,k+1) - Bz(i,j,k)) / dx[idir];
       }
     }
 
-    // Perform the characteristic projection.  Since we are using
-    // Using HLLD, we sum over all eigenvalues -- see the discussion after Eq. 31
+    // compute the slopes
+    Real dq[NEIGN] = {};
 
-    // We'll follow the method from Colella 1990 (as also written in Stone 2008)
-    // where we first compute a reference state using the fastest moving eigenvalue
-    // toward the interface and the project the difference of the waves from that
+    if (mhd_limit_characteristic == 1) {
 
-    // compute the limited primitive variable slopes where we limit on
-    // the characteristic variables.  Note, we need this final result
-    // ahead of time to compute the reference states
+      // we are limiting on characteristic variables
+      for (int ii = 0; ii < NEIGN; ii++) {
 
-    Real dq_lim[NEIGN] = {};
-    for (int ii = 0; ii < NEIGN; ii++) {
-      Real dL = 0.0;
-      Real dR = 0.0;
+        // construct the ii-th primitive variables
+        Real W[nslp] = {};
+        for (int n = 0; n < NEIGN; n++) {
+            for (int idx = 0; idx < nslp; ++idx) {
+                W[idx] += leig(ii, n) * Q[n][idx];
+            }
+        }
 
-      for (int n = 0; n < NEIGN; n++) {
-        dL += leig(ii,n) * dQL[n];
-        dR += leig(ii,n) * dQR[n];
+        // now limit
+        Real dW = uslope(W, flatn(i,j,k), false, false);
+
+        // now add this charactistic variable's contribution to the
+        // primitive variable slope
+        for (int n = 0; n < NEIGN; n++) {
+          dq[n] += dW * reig(n, ii);
+        }
       }
 
-      Real dW = 0.0;
-      slope(dW, dL, dR, flatn(i,j,k));
+    } else {
 
-      for (int n = 0; n < NEIGN; n++) {
-        dq_lim[n] += dW * reig(n,ii);
+      // we are limiting on primitive variables
+
+      for (int ii = 0; ii < NEIGN; ii++) {
+        bool vtest = ii == QUN;
+        dq[ii] = uslope(Q[ii], flatn(i,j,k), lo_bc_test && vtest, hi_bc_test && vtest);
       }
+
     }
 
+
+    // Following Colella 1990 (as also written in Stone 2008), first
+    // compute reference states using the fastest wave toward each interface,
+    // then project the differences from those states.  The slopes above
+    // already include the selected primitive or characteristic limiting.
+    // With HLLD, sum over all waves, including those moving away from
+    // the interface.
+
+    const Real lambda_max = amrex::max(lam(NEIGN-1), 0.0_rt);
+    const Real lambda_min = amrex::min(lam(0), 0.0_rt);
 
     Real q_ref_left[NEIGN];
-    Real ref_term = 0.5_rt * (1.0_rt - amrex::max(lam(NEIGN-1), 0.0_rt) * dtdx);
+    Real ref_term = 0.5_rt * (1.0_rt - lambda_max * dtdx);
 
-    q_ref_left[IEIGN_RHO] = q_zone(QRHO) + ref_term * dq_lim[QRHO];
-    q_ref_left[IEIGN_U] = q_zone(QU) + ref_term * dq_lim[QU];
-    q_ref_left[IEIGN_V] = q_zone(QV) + ref_term * dq_lim[QV];
-    q_ref_left[IEIGN_W] = q_zone(QW) + ref_term * dq_lim[QW];
-    q_ref_left[IEIGN_P] = q_zone(QPRES) + ref_term * dq_lim[QPRES];
+    q_ref_left[IEIGN_RHO] = q_zone(QRHO) + ref_term * dq[IEIGN_RHO];
+    q_ref_left[IEIGN_U] = q_zone(QU) + ref_term * dq[IEIGN_U];
+    q_ref_left[IEIGN_V] = q_zone(QV) + ref_term * dq[IEIGN_V];
+    q_ref_left[IEIGN_W] = q_zone(QW) + ref_term * dq[IEIGN_W];
+    q_ref_left[IEIGN_P] = q_zone(QPRES) + ref_term * dq[IEIGN_P];
     if (idir == 0) {
-      q_ref_left[IEIGN_BT] = q_zone(QMAGY) + ref_term * dq_lim[IEIGN_BT];
-      q_ref_left[IEIGN_BTT] = q_zone(QMAGZ) + ref_term * dq_lim[IEIGN_BTT];
+      q_ref_left[IEIGN_BT] = q_zone(QMAGY) + ref_term * dq[IEIGN_BT];
+      q_ref_left[IEIGN_BTT] = q_zone(QMAGZ) + ref_term * dq[IEIGN_BTT];
 
     } else if (idir == 1) {
-      q_ref_left[IEIGN_BT] = q_zone(QMAGX) + ref_term * dq_lim[IEIGN_BT];
-      q_ref_left[IEIGN_BTT] = q_zone(QMAGZ) + ref_term * dq_lim[IEIGN_BTT];
+      q_ref_left[IEIGN_BT] = q_zone(QMAGX) + ref_term * dq[IEIGN_BT];
+      q_ref_left[IEIGN_BTT] = q_zone(QMAGZ) + ref_term * dq[IEIGN_BTT];
 
     } else if (idir == 2) {
-      q_ref_left[IEIGN_BT] = q_zone(QMAGX) + ref_term * dq_lim[IEIGN_BT];
-      q_ref_left[IEIGN_BTT] = q_zone(QMAGY) + ref_term * dq_lim[IEIGN_BTT];
+      q_ref_left[IEIGN_BT] = q_zone(QMAGX) + ref_term * dq[IEIGN_BT];
+      q_ref_left[IEIGN_BTT] = q_zone(QMAGY) + ref_term * dq[IEIGN_BTT];
 
     }
 
     Real q_ref_right[NEIGN];
     // note: Stone et al. 2008 Eq. 41 has a sign error, compare to
     // Colella 1990 Eq. 2.11
-    ref_term = 0.5_rt * (1.0_rt + amrex::min(lam(0), 0.0_rt) * dtdx);
+    ref_term = 0.5_rt * (1.0_rt + lambda_min * dtdx);
 
-    q_ref_right[IEIGN_RHO] = q_zone(QRHO) - ref_term * dq_lim[QRHO];
-    q_ref_right[IEIGN_U] = q_zone(QU) - ref_term * dq_lim[QU];
-    q_ref_right[IEIGN_V] = q_zone(QV) - ref_term * dq_lim[QV];
-    q_ref_right[IEIGN_W] = q_zone(QW) - ref_term * dq_lim[QW];
-    q_ref_right[IEIGN_P] = q_zone(QPRES) - ref_term * dq_lim[QPRES];
+    q_ref_right[IEIGN_RHO] = q_zone(QRHO) - ref_term * dq[IEIGN_RHO];
+    q_ref_right[IEIGN_U] = q_zone(QU) - ref_term * dq[IEIGN_U];
+    q_ref_right[IEIGN_V] = q_zone(QV) - ref_term * dq[IEIGN_V];
+    q_ref_right[IEIGN_W] = q_zone(QW) - ref_term * dq[IEIGN_W];
+    q_ref_right[IEIGN_P] = q_zone(QPRES) - ref_term * dq[IEIGN_P];
     if (idir == 0) {
-      q_ref_right[IEIGN_BT] = q_zone(QMAGY) - ref_term * dq_lim[IEIGN_BT];
-      q_ref_right[IEIGN_BTT] = q_zone(QMAGZ) - ref_term * dq_lim[IEIGN_BTT];
+      q_ref_right[IEIGN_BT] = q_zone(QMAGY) - ref_term * dq[IEIGN_BT];
+      q_ref_right[IEIGN_BTT] = q_zone(QMAGZ) - ref_term * dq[IEIGN_BTT];
 
     } else if (idir == 1) {
-      q_ref_right[IEIGN_BT] = q_zone(QMAGX) - ref_term * dq_lim[IEIGN_BT];
-      q_ref_right[IEIGN_BTT] = q_zone(QMAGZ) - ref_term * dq_lim[IEIGN_BTT];
+      q_ref_right[IEIGN_BT] = q_zone(QMAGX) - ref_term * dq[IEIGN_BT];
+      q_ref_right[IEIGN_BTT] = q_zone(QMAGZ) - ref_term * dq[IEIGN_BTT];
 
     } else if (idir == 2) {
-      q_ref_right[IEIGN_BT] = q_zone(QMAGX) - ref_term * dq_lim[IEIGN_BT];
-      q_ref_right[IEIGN_BTT] = q_zone(QMAGY) - ref_term * dq_lim[IEIGN_BTT];
+      q_ref_right[IEIGN_BT] = q_zone(QMAGX) - ref_term * dq[IEIGN_BT];
+      q_ref_right[IEIGN_BTT] = q_zone(QMAGY) - ref_term * dq[IEIGN_BTT];
 
     }
 
@@ -246,15 +251,15 @@ Castro::plm(const Box& bx,
     Real summ_m[NEIGN] = {0.0_rt};
 
     for (int ii = 0; ii < NEIGN; ii++) {
-      Real Ldq = 0.0;
+      Real Ldq = 0.0_rt;
 
       for (int n = 0; n < NEIGN; n++) {
-        Ldq += leig(ii,n) * dq_lim[n];
+        Ldq += leig(ii,n) * dq[n];
       }
 
       for (int n = 0; n < NEIGN; n++) {
-        summ_p[n] += 0.5_rt * dtdx * (lam(NEIGN-1) - lam(ii)) * Ldq * reig(n,ii);
-        summ_m[n] += 0.5_rt * dtdx * (lam(0) - lam(ii)) * Ldq * reig(n,ii);
+        summ_p[n] += 0.5_rt * dtdx * (lambda_max - lam(ii)) * Ldq * reig(n,ii);
+        summ_m[n] += 0.5_rt * dtdx * (lambda_min - lam(ii)) * Ldq * reig(n,ii);
       }
     }
 
@@ -327,37 +332,29 @@ Castro::plm(const Box& bx,
 
     // species
     for (int n = 0; n < NumSpec; n++) {
-      Real dL;
-      Real dR;
-      Real un;
-      Real dW = 0.0;
+      Real un{};
+      Real X[nslp];
+
+      load_stencil(s, idir, i, j, k, QFS+n, X);
 
       if (idir == 0) {
-        dL = s(i,j,k,QFS+n) - s(i-1,j,k,QFS+n);
-        dR = s(i+1,j,k,QFS+n) - s(i,j,k,QFS+n);
         un = s(i,j,k,QU);
-
       } else if (idir == 1) {
-        dL = s(i,j,k,QFS+n) - s(i,j-1,k,QFS+n);
-        dR = s(i,j+1,k,QFS+n) - s(i,j,k,QFS+n);
         un = s(i,j,k,QV);
-
       } else {
-        dL = s(i,j,k,QFS+n) - s(i,j,k-1,QFS+n);
-        dR = s(i,j,k+1,QFS+n) - s(i,j,k,QFS+n);
         un = s(i,j,k,QW);
       }
 
-      slope(dW, dL, dR, flatn(i,j,k));
+      Real dX = uslope(X, flatn(i,j,k), false, false);
 
       if (idir == 0) {
-        qleft(i+1,j,k,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dW;
+        qleft(i+1,j,k,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
       } else if (idir == 1) {
-        qleft(i,j+1,k,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dW;
+        qleft(i,j+1,k,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
       } else {
-        qleft(i,j,k+1,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dW;
+        qleft(i,j,k+1,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
       }
-      qright(i,j,k,QFS+n) = q_zone(QFS+n) - 0.5_rt*(1.0_rt + dtdx*un) * dW;
+      qright(i,j,k,QFS+n) = q_zone(QFS+n) - 0.5_rt*(1.0_rt + dtdx*un) * dX;
     }
 
     // rho e
@@ -370,9 +367,11 @@ Castro::plm(const Box& bx,
       for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = qleft(i+1,j,k,QFS+n);
       }
+#if NAUX_NET > 0
       for (int n = 0; n < NumAux; n++) {
         eos_state.aux[n] = qleft(i+1,j,k,QFX+n);
       }
+#endif
       eos(eos_input_rp, eos_state);
       qleft(i+1,j,k,QREINT) = eos_state.e * eos_state.rho;
 
@@ -383,9 +382,11 @@ Castro::plm(const Box& bx,
       for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = qleft(i,j+1,k,QFS+n);
       }
+#if NAUX_NET > 0
       for (int n = 0; n < NumAux; n++) {
         eos_state.aux[n] = qleft(i,j+1,k,QFX+n);
       }
+#endif
       eos(eos_input_rp, eos_state);
       qleft(i,j+1,k,QREINT) = eos_state.e * eos_state.rho;
 
@@ -396,9 +397,11 @@ Castro::plm(const Box& bx,
       for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = qleft(i,j,k+1,QFS+n);
       }
+#if NAUX_NET > 0
       for (int n = 0; n < NumAux; n++) {
         eos_state.aux[n] = qleft(i,j,k+1,QFX+n);
       }
+#endif
       eos(eos_input_rp, eos_state);
       qleft(i,j,k+1,QREINT) = eos_state. e * eos_state.rho;
     }
@@ -408,9 +411,11 @@ Castro::plm(const Box& bx,
     for (int n = 0; n < NumSpec; n++) {
       eos_state.xn[n] = qright(i,j,k,QFS+n);
     }
+#if NAUX_NET > 0
     for (int n = 0; n < NumAux; n++) {
       eos_state.aux[n] = qright(i,j,k,QFX+n);
     }
+#endif
 
     eos(eos_input_rp, eos_state);
     qright(i,j,k,QREINT) = eos_state.e * eos_state.rho;
@@ -452,4 +457,3 @@ Castro::plm(const Box& bx,
 
   });
 }
-

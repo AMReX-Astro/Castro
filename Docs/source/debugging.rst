@@ -32,6 +32,28 @@ in the ``GNUmakefile``.  To capture the NaNs, use the runtime parameter::
 
    amrex.fpe_trap_invalid=1
 
+If the code crashes, it will produce one or more ``Backtrace.*``
+files.  Looking over these files should pinpoint where the FPE
+occurred allowing you to do further debugging.
+
+You can output more information into the ``Backtrace.*`` files by
+pushing it to the backtrace stack as described here:
+:ref:`debugging_backtrace`.
+
+.. important::
+
+   You need to build with either ``DEBUG=TRUE`` or ``TEST=TRUE`` when
+   trapping floating point exceptions.  Otherwise, compiler optimizations /
+   speculation with ``-fno-trapping-math`` can cause unreachable code to
+   be executed that triggers FPEs.
+
+
+Make sure your runtime options are valid
+----------------------------------------
+
+Castro can validate the runtime options specified in the inputs file
+by running with ``castro.abort_on_invalid_params = 1``.
+
 
 Valgrind
 --------
@@ -52,21 +74,32 @@ pull requests using a `GitHub action
 analyzes the source code, produces warnings for potential bugs and
 offers suggestions for performance improvements.
 
-It can also be run locally. This requires the ``clang-tidy`` and
-``bear`` packages, and the python script ``run-clang-tidy.py`` (which
-can be downloaded from `here
-<https://github.com/AMReX-Astro/cpp-linter-action/blob/main/run-clang-tidy.py>`_). The
-analysis is performed by first compiling a problem using the ``bear``
-package, then running the python script to analyze the source
-files. From within a problem directory, run
+It can also be run locally. Support for this is enabled via the AMReX build system,
+and requires that you have  ``clang-tidy`` installed locally.  You build via:
 
-.. code-block:: bash
+.. prompt:: bash
 
-    bear make COMP=llvm -j 20 USE_OMP=FALSE USE_MPI=FALSE DEBUG=TRUE 
+   make USE_CLANG_TIDY=TRUE
 
-    python3 run-clang-tidy.py -header-filter='Castro' -ignore-files='amrex|Microphysics' -j 20 > clang-tidy-report.txt
+and this will use the clang-tidy options set in
+``Castro/.clang-tidy``.  If you do a parallel build, you should use
+the ``-O`` flag to ensure that output is not mixed between files.
 
-The compiler flags can be modified to suit the problem to be analyzed, but the ``DEBUG`` flag must be set to ``TRUE``. The ``header-filter`` option for the python script tells the script to only analyze header files containing the given regex pattern, and the ``ignore-files`` flag tells it to ignore any source files containing the given regex pattern. The ``-j`` option tells the script to run a given number of processes in parallel. The output is then redirected to a text file. 
+You can also use ask it to fix errors automatically via:
+
+.. prompt:: bash
+
+   make USE_CLANG_TIDY=TRUE CLANG_TIDY="clang-tidy --fix-errors"
+
+and you can treat warnings as errors by adding ``CLANG_TIDY_WARN_ERROR=TRUE``.
+
+.. note::
+
+   Building a Castro problem with ``clang-tidy`` will suppress the
+   checks in AMReX and Microphysics sources and headers.  This is set by
+   the parameter ``CLANG_TIDY_IGNORE_SOURCES`` in ``Make.Castro``, and
+   the ``HeaderFilterRegex`` whitelist in ``.clang-tidy``.
+
 
 Thread sanitizer
 ----------------
@@ -98,21 +131,7 @@ the ``contains_nan()`` method:
 There are other versions of ``contains_nan()`` that can take a Box
 to operate over.
 
-For Fortran code, the module ``nan_check`` has the function
-``check_for_nan()`` that can be called in a Fortran routine to look
-for NaNs:
-
-.. code-block:: fortran
-
-  subroutine check_for_nan(s, s_lo, s_hi, lo, hi, ncomp, comp)
-    integer, intent(in) :: s_lo(3), s_hi(3)
-    integer, intent(in) :: lo(3), hi(3)
-    integer, intent(in) :: ncomp
-    real(rt), intent(in) :: s(s_lo(1):s_hi(1), s_lo(2):s_hi(2), s_lo(3):s_hi(3), ncomp)
-
 
 
 Physics issues
 ==============
-
-

@@ -1,0 +1,58 @@
+name: GPU compilation
+
+on: [pull_request]
+
+concurrency:
+  group: ${{ github.ref }}-${{ github.head_ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  gpu-compilation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get submodules
+        run: |
+          git submodule update --init
+          cd external/Microphysics
+          git fetch; git checkout development
+          cd ../amrex
+          git fetch; git checkout development
+          cd ../..
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -y -qq
+          sudo apt-get -qq -y install curl g++
+
+      - name: Install CUDA
+        run: .github/workflows/dependencies/dependencies_nvcc.sh 12.9
+
+      - name: Install hypre
+        run: |
+          wget -q https://github.com/hypre-space/hypre/archive/refs/tags/v2.33.0.tar.gz
+          tar xfz v2.33.0.tar.gz
+          cd hypre-2.33.0/src
+          CUDA_HOME=/usr/local/cuda HYPRE_CUDA_SM=60 ./configure --with-cxxstandard=20 --with-cuda --enable-unified-memory --without-MPI
+          make -j 4
+          make install
+          cd ../../
+
+      - name: Get cpp linter repo
+        run: |
+          cd external
+          git clone https://github.com/AMReX-Astro/cpp-linter-action.git
+          cd ..
+
+      - name: Check header includes
+        run: |
+          echo 'HEADER_INCLUDES=$(grep -rIE --include="*.cpp" --include="*.H" --exclude-dir=external "#\s?include\s+\"\w+\.\w+\"")' >> $GITHUB_ENV
+          echo $HEADER_INCLUDES
+          if [[ -n "${HEADER_INCLUDES}" ]]; then exit 1; fi
+
+      - name: Compile problems for GPU
+        run: |
+          export PATH=$PATH:/usr/local/cuda/bin
+          export AMREX_HYPRE_HOME=${PWD}/hypre-2.33.0/src/hypre
+          python3 external/cpp-linter-action/run_on_changed_files.py ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }} -header-filter=Castro -ignore-files="amrex|Microphysics" -gpu

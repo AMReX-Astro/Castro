@@ -4,7 +4,7 @@
 #include <AMReX_AmrLevel.H>
 #include <AMReX_MLLinOp.H>
 
-#include "gravity_params.H"
+#include <gravity_params.H>
 
 // This vector can be accessed on the GPU.
 using RealVector = amrex::Gpu::ManagedVector<amrex::Real>;
@@ -46,14 +46,22 @@ public:
 /// @param Parent           Parent ``Amr`` object
 /// @param _finest_level    finest level
 /// @param _phys_bc         ``BCRec`` object, physical boundary conditions
-/// @param _Density         index of density component
+/// @param _density         index of density component
 ///
-  Gravity(amrex::Amr* Parent, int _finest_level, amrex::BCRec* _phys_bc, int _Density);
+  Gravity(amrex::Amr* Parent, int _finest_level, amrex::BCRec* _phys_bc, int _density);
 
 ///
 /// Deconstructor
 ///
   ~Gravity ();
+
+///
+/// Remove copy/move constructors/assignment operators.
+///
+  Gravity (const Gravity&) = delete;
+  Gravity (Gravity&&) = delete;
+  Gravity& operator= (const Gravity&) = delete;
+  Gravity& operator= (Gravity&&) = delete;
 
 ///
 /// Read gravity-related parameters from parameter file
@@ -64,7 +72,7 @@ public:
 ///
 /// @param jobInfoFile      std::ostream object
 ///
-  void output_job_info_params(std::ostream& jobInfoFile);
+  static void output_job_info_params(std::ostream& jobInfoFile);
 
 
 ///
@@ -90,32 +98,27 @@ public:
 ///
 /// Returns ``gravity_type``
 ///
-  std::string get_gravity_type ();
+  static std::string get_gravity_type ();
 
 ///
 /// Returns ``max_solve_level``
 ///
-  int get_max_solve_level();
+  static int get_max_solve_level();
 
 ///
 /// Returns ``no_sync``
 ///
-  int NoSync();
-
-///
-/// Returns ``no_composite``
-///
-  int NoComposite();
+  static int NoSync();
 
 ///
 /// Returns ``do_composite_phi_correction``
 ///
-  int DoCompositeCorrection();
+  static int DoCompositeCorrection();
 
 ///
 /// Returns ``test_solves``
 ///
-  int test_results_of_solves ();
+  static int test_results_of_solves ();
 
 
 ///
@@ -124,7 +127,7 @@ public:
 /// @param time             Current time
 /// @param multi_level      boolean, do we iterate over all levels or mask off fine grids?
 ///
-  void set_mass_offset(amrex::Real time, bool multi_level=true);
+  void set_mass_offset(amrex::Real time, bool multi_level=true) const;
 
 ///
 /// Return ``grad_phi_prev`` at given level
@@ -239,17 +242,17 @@ public:
 ///
 /// Compute the difference between level and composite solves
 ///
-/// @param level        level index
-/// @param comp_phi     MultiFab containing computed phi
-/// @param comp_gphi    Vector of MultiFabs containing computed grad phi
-/// @param cml_phi      MultiFab, computed minus level phi
-/// @param cml_gphi     Vector of MultiFabs, computed minus level grad phi
+/// @param level                       level index
+/// @param comp_phi                    MultiFab containing computed phi
+/// @param comp_gphi                   Vector of MultiFabs containing computed grad phi
+/// @param comp_minus_level_phi        MultiFab, computed minus level phi
+/// @param comp_minus_level_grad_phi   Vector of MultiFabs, computed minus level grad phi
 ///
   void create_comp_minus_level_grad_phi(int level,
                                         amrex::MultiFab& comp_phi,
                                         const amrex::Vector<amrex::MultiFab*>& comp_gphi,
-                                        amrex::MultiFab& cml_phi,
-                                        amrex::Vector<std::unique_ptr<amrex::MultiFab> >& cml_gphi);
+                                        amrex::MultiFab& comp_minus_level_phi,
+                                        amrex::Vector<std::unique_ptr<amrex::MultiFab> >& comp_minus_level_grad_phi);
 
 
 ///
@@ -293,7 +296,7 @@ public:
 /// @param ecz         gradients wrt z
 /// @param coord_type  coordinate system
 
-  void test_residual (const amrex::Box& bx,
+  static void test_residual (const amrex::Box& bx,
                       amrex::Array4<amrex::Real> const& rhs,
                       amrex::Array4<amrex::Real> const& ecx,
 #if AMREX_SPACEDIM >= 2
@@ -302,8 +305,8 @@ public:
 #if AMREX_SPACEDIM == 3
                       amrex::Array4<amrex::Real> const& ecz,
 #endif
-                      amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> dx,
-                      amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> problo,
+                      const amrex::GpuArray<amrex::Real, AMREX_SPACEDIM>& dx,
+                      const amrex::GpuArray<amrex::Real, AMREX_SPACEDIM>& problo,
                       int coord_type);
 
 ///
@@ -345,16 +348,7 @@ public:
 /// @param radial_grav  Radial gravity
 /// @param grav_vector  Gravity vector
 ///
-  void interpolate_monopole_grav(int level, RealVector& radial_grav, amrex::MultiFab& grav_vector);
-
-
-///
-/// @param level    Level index
-/// @param time     Current time
-/// @param grav     Gravitational acceleration
-/// @param phi      Gravitational potential
-///
-  void make_prescribed_grav(int level, amrex::Real time, amrex::MultiFab& grav, amrex::MultiFab& phi);
+  void interpolate_monopole_grav(int level, RealVector& radial_grav, amrex::MultiFab& grav_vector) const;
 
 ///
 /// Integrate radially outward to find radial mass distribution
@@ -363,14 +357,18 @@ public:
 /// @param u            Density (RHS of Poisson's equation)
 /// @param radial_mass  Radially integrated mass
 /// @param radial_vol   Radially integrated volume
+/// @param radial_pres  Radially integrated pressure
 /// @param n1d          Number of radial points in the domain
 /// @param level        Level index
 ///
   void compute_radial_mass(const amrex::Box& bx,
-                           amrex::Array4<amrex::Real const> const u,
+                           amrex::Array4<amrex::Real const> const& u,
                            RealVector& radial_mass,
+#ifdef GR_GRAV
                            RealVector& radial_vol,
-                           int n1d, int level);
+                           RealVector& radial_pres,
+#endif
+                           int n1d, int level) const;
 
 ///
 /// Implement multipole boundary conditions
@@ -385,9 +383,9 @@ public:
 ///
 /// Initialize multipole gravity
 ///
-  void init_multipole_grav();
+  void init_multipole_grav() const;
 
-#if (BL_SPACEDIM == 3)
+#if (AMREX_SPACEDIM == 3)
 
 ///
 /// Compute and fill direct sum boundary conditions
@@ -451,7 +449,6 @@ public:
   amrex::Vector<amrex::MultiFab*> area;
 
   int Density;
-  int finest_level;
   int finest_level_allocated;
 
   amrex::BCRec*       phys_bc;
@@ -466,15 +463,15 @@ public:
   amrex::Vector< RealVector > radial_grav_old;
   amrex::Vector< RealVector > radial_grav_new;
   amrex::Vector< RealVector > radial_mass;
-  amrex::Vector< RealVector > radial_vol;
 #ifdef GR_GRAV
+  amrex::Vector< RealVector > radial_vol;
   amrex::Vector< RealVector > radial_pres;
 #endif
   static int   stencil_type;
 
   static amrex::Real max_radius_all_in_domain;
 
-#if (BL_SPACEDIM < 3)
+#if (AMREX_SPACEDIM < 3)
 
 ///
 /// Modify Rhs and coeffs with the appropriate metric terms.
@@ -483,32 +480,15 @@ public:
 /// @param Rhs      MultiFab
 /// @param coeffs   Vector of MultiFabs
 ///
-  void applyMetricTerms(int level,amrex::MultiFab& Rhs, const amrex::Vector<amrex::MultiFab*>& coeffs);
-
-///
-///
-///
-/// @param level    Index of level
-/// @param cc       Cell-centered data
-///
-  void unweight_cc(int level,amrex::MultiFab& cc);
-
-///
-///
-///
-/// @param level    Index of level
-/// @param edges    Edge-based data
-///
-  void unweight_edges(int level, const amrex::Vector<amrex::MultiFab*>& edges);
+  void applyMetricTerms(int level,amrex::MultiFab& Rhs, const amrex::Vector<amrex::MultiFab*>& coeffs) const;
 #endif
 
 ///
 /// @param level        Index of level
 /// @param phi          Gravitational potential
 /// @param grav_vector  Gravity vector
-/// @param point_mass   Mass of pointmass
 ///
-    void add_pointmass_to_gravity (int level, amrex::MultiFab& phi, amrex::MultiFab& grav_vector, amrex::Real point_mass);
+    void add_pointmass_to_gravity (int level, amrex::MultiFab& phi, amrex::MultiFab& grav_vector) const;
 
 ///
 /// Get the rhs
@@ -550,7 +530,7 @@ public:
                                         const amrex::Vector<std::array<amrex::MultiFab*,AMREX_SPACEDIM> >& grad_phi,
                                         const amrex::Vector<amrex::MultiFab*>& res,
                                         const amrex::MultiFab* const crse_bcdata,
-                                        amrex::Real rel_eps, amrex::Real abs_eps);
+                                        amrex::Real rel_eps, amrex::Real abs_eps) const;
 
 
 ///
@@ -570,15 +550,6 @@ public:
                                      const amrex::Vector<amrex::Vector<amrex::MultiFab*> >& grad_phi,
                                      const amrex::Vector<amrex::MultiFab*>& res,
                                      amrex::Real time);
-
-
-public:
-
-  inline amrex::Real
-  get_const_grav() {
-    return gravity::const_grav;
-  }
-
 
 };
 

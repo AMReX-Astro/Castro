@@ -1,7 +1,7 @@
-#include "Castro.H"
-#include "Castro_F.H"
+#include <Castro.H>
 
-#include "mhd_util.H"
+#include <mhd_util.H>
+#include <limits>
 
 using namespace amrex;
 
@@ -10,7 +10,8 @@ Castro::hlld(const Box& bx,
              Array4<Real const> const& qleft,
              Array4<Real const> const& qright,
              Array4<Real> const& flx,
-             const int dir) {
+             const int dir,
+             Array4<Real> const& qface) {
 
   // Riemann solve:
 
@@ -55,7 +56,7 @@ Castro::hlld(const Box& bx,
     UMAGP1 = UMAGZ;
     UMAGP2 = UMAGX;
 
-  } else if (dir == 2) {
+  } else {  // dir == 2
     QMAGN  = QMAGZ;
     QMAGP1 = QMAGX;
     QMAGP2 = QMAGY;
@@ -71,7 +72,7 @@ Castro::hlld(const Box& bx,
   }
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     // this is a loop over interfaces, so, e.g., for idir = 0 (x), we are seeing
@@ -148,33 +149,37 @@ Castro::hlld(const Box& bx,
     Real caL  = BL2 / qL(QRHO); // Magnetic Speeds
     Real caR  = BR2 / qR(QRHO);
 
-    Real canL = qL(QMAGN) * qL(QMAGN) / qL(QRHO);
-    Real canR = qR(QMAGN) * qR(QMAGN) / qR(QRHO);
+    Real catL = (qL(QMAGP1) * qL(QMAGP1) + qL(QMAGP2) * qL(QMAGP2)) / qL(QRHO);
+    Real catR = (qR(QMAGP1) * qR(QMAGP1) + qR(QMAGP2) * qR(QMAGP2)) / qR(QRHO);
 
     // fast waves
     // cf as in equation (3) of HLLD paper (Miyoshi and Kusano)
 
-    Real cfL2 = std::sqrt(0.5_rt * ((asL + caL) + std::sqrt((asL + caL)*(asL + caL) - 4.0_rt * asL * canL)));
-    Real cfR = std::sqrt(0.5_rt * ((asR + caR) + std::sqrt((asR + caR)*(asR + caR) - 4.0_rt * asR * canR)));
+    Real cfL = std::sqrt(magnetosonic_speeds(asL, caL, catL).fast);
+    Real cfR = std::sqrt(magnetosonic_speeds(asR, caR, catR).fast);
 
     // Riemann Speeds
     // sL and sR, eq.(12) (Miyoshi and Kusano)
 
-    Real sL = amrex::min(qL(QVELN) - cfL2, qR(QVELN) - cfR);
-    Real sR = amrex::max(qL(QVELN) + cfL2, qR(QVELN) + cfR);
-
-    // sM, eq.(38)
-
-    Real sM  = ((sR - qR(QVELN)) * qR(QRHO) * qR(QVELN) - (sL - qL(QVELN)) * qL(QRHO) * qL(QVELN) -
-           (qR(QPRES) + 0.5_rt * BR2) + (qL(QPRES) + 0.5_rt * BL2)) /
-      ((sR - qR(QVELN)) * qR(QRHO) - (sL - qL(QVELN)) * qL(QRHO));
+    Real sL = amrex::min(qL(QVELN) - cfL, qR(QVELN) - cfR);
+    Real sR = amrex::max(qL(QVELN) + cfL, qR(QVELN) + cfR);
 
     // Pressures in the Riemann Fan
 
     Real ptL = qL(QPRES) + 0.5_rt * BL2;
     Real ptR = qR(QPRES) + 0.5_rt * BR2;
 
-    // pst, eq.(41)
+    // sM -- the entropy wave, eq.(38)
+
+    // Use jumps so identical states give sM = u exactly. Roundoff in
+    // sM - u is amplified when the fast and Alfven waves nearly coincide.
+    const Real massL = qL(QRHO) * (sL - qL(QVELN));
+    const Real massR = qR(QRHO) * (sR - qR(QVELN));
+    const Real sM = qL(QVELN) +
+        (massR * (qR(QVELN) - qL(QVELN)) + (ptL - ptR)) / (massR - massL);
+
+
+    // pst, eq.(41) (pstar_total)
 
     Real pst  = (sR - qR(QVELN)) * qR(QRHO) * ptL - (sL - qL(QVELN)) * qL(QRHO) * ptR +
       qL(QRHO) * qR(QRHO) * (sR - qR(QVELN)) * (sL - qL(QVELN)) * (qR(QVELN) - qL(QVELN));
@@ -204,42 +209,50 @@ Castro::hlld(const Box& bx,
 
     // Vel * states
 
-    // Normal dir
+    // Normal dir (Eq. 39)
 
     UsL(UMN) = sM;
     UsR(UMN) = sM;
 
-    // Perpendicular dir
+    // Perpendicular dir (Eq 44)
+    // Second Perpendicular dir (Eq 46)
 
-    if (std::abs(qL(QMAGN) * qL(QMAGP1) * (sM - qL(QVELN))) < 1.e-14_rt) {
+    // The transverse velocity and field share a denominator with pressure
+    // units. Test for cancellation relative to the two terms on each side.
+    const Real aL = massL * (sL - sM);
+    const Real aR = massR * (sR - sM);
+    const Real bn2L = qL(QMAGN) * qL(QMAGN);
+    const Real bn2R = qR(QMAGN) * qR(QMAGN);
+    const Real denom_L = aL - bn2L;
+    const Real denom_R = aR - bn2R;
+    constexpr Real tol = 64.0_rt * std::numeric_limits<Real>::epsilon();
+    const bool degL = std::abs(denom_L) <= tol * (std::abs(aL) + bn2L);
+    const bool degR = std::abs(denom_R) <= tol * (std::abs(aR) + bn2R);
+
+    if (degL) {
       UsL(UMP1) = qL(QVELP1);
+      UsL(UMP2) = qL(QVELP2);
+
     } else {
       UsL(UMP1) = qL(QVELP1) - qL(QMAGN)*qL(QMAGP1) *
-        ((sM - qL(QVELN)) / (qL(QRHO) * (sL - qL(QVELN)) * (sL - sM) - qL(QMAGN) * qL(QMAGN)));
+        ((sM - qL(QVELN)) / denom_L);
+      UsL(UMP2) = qL(QVELP2) - qL(QMAGN) * qL(QMAGP2) *
+        ((sM - qL(QVELN)) / denom_L);
+
     }
 
-    if (std::abs(qR(QMAGN) * qR(QMAGP1) * (sM - qR(QVELN))) < 1.e-14_rt) {
+    if (degR) {
       UsR(UMP1) = qR(QVELP1);
+      UsR(UMP2) = qR(QVELP2);
+
     } else {
       UsR(UMP1) = qR(QVELP1) - qR(QMAGN)*qR(QMAGP1) *
-        ((sM - qR(QVELN)) / (qR(QRHO) * (sR - qR(QVELN)) * (sR - sM) - qR(QMAGN)*qR(QMAGN)));
-    }
-
-    // Second Perpendicular dir
-
-    if (std::abs(qL(QMAGN) * qL(QMAGP2) * (sM - qL(QVELN))) <= 1.e-14) {
-      UsL(UMP2) = qL(QVELP2);
-    } else {
-      UsL(UMP2) = qL(QVELP2) - qL(QMAGN) * qL(QMAGP2) *
-        ((sM - qL(QVELN)) / (qL(QRHO) * (sL - qL(QVELN)) * (sL - sM) - qL(QMAGN) * qL(QMAGN)));
-    }
-
-    if (std::abs(qR(QMAGN) * qR(QMAGP2) * (sM - qR(QVELN))) <= 1.e-14) {
-      UsR(UMP2) = qR(QVELP2);
-    } else {
+        ((sM - qR(QVELN)) / denom_R);
       UsR(UMP2) = qR(QVELP2) - qR(QMAGN) * qR(QMAGP2) *
-        ((sM - qR(QVELN)) / (qR(QRHO) * (sR - qR(QVELN)) * (sR - sM) - qR(QMAGN) * qR(QMAGN)));
+        ((sM - qR(QVELN)) / denom_R);
+
     }
+
 
     UsL(UMX) = UsL(UMX) * UsL(URHO);
     UsL(UMY) = UsL(UMY) * UsL(URHO);
@@ -256,37 +269,33 @@ Castro::hlld(const Box& bx,
     UsL(UMAGN) = qL(QMAGN);
     UsR(UMAGN) = qR(QMAGN);
 
-    // Perpendicular dir
+    // Perpendicular dir (Eq. 45)
+    // Second Perpendicular dir (Eq. 47)
 
-    if (std::abs(qL(QMAGP1) * (qL(QRHO) * (sL - qL(QVELN)) * (sL - qL(QVELN)) - qL(QMAGN) * qL(QMAGN))) < 1.e-14_rt) {
+    // Write the field ratio as 1 + a correction so it is exactly one
+    // when sM = u, even if multiply-add contraction differs between terms.
+    if (degL) {
       UsL(UMAGP1) = qL(QMAGP1);
-    } else {
-      UsL(UMAGP1) = qL(QMAGP1) * (qL(QRHO) * (sL - qL(QVELN)) * (sL - qL(QVELN)) - qL(QMAGN) * qL(QMAGN)) /
-        (qL(QRHO) * (sL - qL(QVELN)) * (sL - sM) - qL(QMAGN) * qL(QMAGN));
-    }
-
-    if (std::abs(qR(QMAGP1) * (qR(QRHO) * (sR - qR(QVELN)) * (sR - qR(QVELN)) - qL(QMAGN) * qL(QMAGN))) < 1.e-14_rt) {
-      UsR(UMAGP1) = qR(QMAGP1);
-    } else {
-      UsR(UMAGP1) = qR(QMAGP1) * (qR(QRHO) * (sR - qR(QVELN)) * (sR - qR(QVELN)) - qR(QMAGN) * qR(QMAGN)) /
-        (qR(QRHO) * (sR - qR(QVELN)) * (sR - sM) - qR(QMAGN) * qR(QMAGN));
-    }
-
-    // Second Perpendicular dir
-
-    if (std::abs(qL(QMAGP2) * (qL(QRHO) * (sL - qL(QVELN)) * (sL - qL(QVELN)) - qL(QMAGN) * qL(QMAGN))) < 1.e-14_rt) {
       UsL(UMAGP2) = qL(QMAGP2);
+
     } else {
-      UsL(UMAGP2) = qL(QMAGP2) * (qL(QRHO) * (sL - qL(QVELN)) * (sL - qL(QVELN)) - qL(QMAGN) * qL(QMAGN)) /
-        (qL(QRHO) * (sL - qL(QVELN)) * (sL - sM) - qL(QMAGN) * qL(QMAGN));
+      const Real factor = 1.0_rt + massL * (sM - qL(QVELN)) / denom_L;
+      UsL(UMAGP1) = qL(QMAGP1) * factor;
+      UsL(UMAGP2) = qL(QMAGP2) * factor;
+
     }
 
-    if (std::abs(qR(QMAGP2) * (qR(QRHO) * (sR - qR(QVELN)) * (sR - qR(QVELN)) - qR(QMAGN) * qR(QMAGN))) < 1.e-14_rt) {
+    if (degR) {
+      UsR(UMAGP1) = qR(QMAGP1);
       UsR(UMAGP2) = qR(QMAGP2);
+
     } else {
-      UsR(UMAGP2) = qR(QMAGP2) * (qR(QRHO) * (sR - qR(QVELN)) * (sR - qR(QVELN)) - qR(QMAGN) * qR(QMAGN)) /
-        (qR(QRHO) * (sR - qR(QVELN)) * (sR - sM) - qR(QMAGN) * qR(QMAGN));
+      const Real factor = 1.0_rt + massR * (sM - qR(QVELN)) / denom_R;
+      UsR(UMAGP1) = qR(QMAGP1) * factor;
+      UsR(UMAGP2) = qR(QMAGP2) * factor;
+
     }
+
 
     // Energy, eq.(48)
 
@@ -308,10 +317,10 @@ Castro::hlld(const Box& bx,
 
     // ** states
 
-    // Dens
-
     Array1D<Real, 0, NUM_STATE+2> UssL;
     Array1D<Real, 0, NUM_STATE+2> UssR;
+
+    // Dens (Eq. 49)
 
     UssL(URHO) = UsL(URHO);
     UssR(URHO) = UsR(URHO);
@@ -327,7 +336,7 @@ Castro::hlld(const Box& bx,
     UssL(UEINT) = UsL(UEINT);
     UssR(UEINT) = UsR(UEINT);
 
-    // Vel in normal direction
+    // Vel in normal direction (Eq. 39)
 
     UssL(UMN) = sM;
     UssR(UMN) = sM;
@@ -361,7 +370,7 @@ Castro::hlld(const Box& bx,
     UssL(UMAGN) = UsL(UMAGN);
     UssR(UMAGN) = UsR(UMAGN);
 
-    // B in perpendicular direction
+    // B in perpendicular direction (Eq 61)
 
     UssL(UMAGP1) = (std::sqrt(UsL(URHO)) * UsR(UMAGP1) + std::sqrt(UsR(URHO)) * UsL(UMAGP1) +
                     std::sqrt(UsL(URHO) * UsR(URHO)) * (UsR(UMP1) / UsR(URHO) -
@@ -370,7 +379,7 @@ Castro::hlld(const Box& bx,
 
     UssR(UMAGP1) = UssL(UMAGP1);
 
-    // B in second perpendicular direction
+    // B in second perpendicular direction (Eq 62)
 
     UssL(UMAGP2) = (std::sqrt(UsL(URHO)) * UsR(UMAGP2) + std::sqrt(UsR(URHO)) * UsL(UMAGP2) +
                     std::sqrt(UsL(URHO) * UsR(URHO)) * (UsR(UMP2) / UsR(URHO) -
@@ -384,7 +393,7 @@ Castro::hlld(const Box& bx,
       ((UsL(UMX) * UsL(UMAGX) + UsL(UMY) * UsL(UMAGY) + UsL(UMZ) * UsL(UMAGZ)) / UsL(URHO) -
        (UssL(UMX) * UssL(UMAGX) + UssL(UMY) * UssL(UMAGY) + UssL(UMZ) * UssL(UMAGZ)) / UssL(URHO)) *
       std::copysign(1.0_rt, qL(QMAGN));
-    UssR(UEDEN) = UsR(UEDEN) + std::sqrt(UsR(QRHO)) * 
+    UssR(UEDEN) = UsR(UEDEN) + std::sqrt(UsR(URHO)) *
       ((UsR(UMX) * UsR(UMAGX) + UsR(UMY) * UsR(UMAGY) + UsR(UMZ) * UsR(UMAGZ)) / UsR(URHO) -
        (UssR(UMX) * UssR(UMAGX) + UssR(UMY) * UssR(UMAGY) + UssR(UMZ) * UssR(UMAGZ)) / UssR(URHO)) *
       std::copysign(1.0_rt, qR(QMAGN));
@@ -394,38 +403,73 @@ Castro::hlld(const Box& bx,
 
     // fluxes (eq 64 and 65)
 
+    // In the fan, p_gas = pst - B^2/2. Use the total pressure jump
+    // across the outer wave so the common normal magnetic pressure
+    // cancels exactly. The transverse field is that of the sampled state.
+    auto star_pressure = [&] (auto const& q, auto const& U, Real speed) {
+      Real dp = q(QRHO) * (speed - q(QVELN)) * (sM - q(QVELN));
+      Real dpmag = 0.5_rt *
+        ((q(QMAGP1) - U(UMAGP1)) * (q(QMAGP1) + U(UMAGP1)) +
+         (q(QMAGP2) - U(UMAGP2)) * (q(QMAGP2) + U(UMAGP2)));
+      return amrex::max(small_pres, q(QPRES) + dp + dpmag);
+    };
+
     // Solve the RP
 
     if (sL > 0.0) {
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = qL(QVELN);
+        qface(i,j,k,MHD_GDPRES) = qL(QPRES);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FL(n);
       }
 
     } else if (sL <= 0.0 && ssL > 0.0) {
       // FsL  = FL + sL*UsL - sL*uL
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = sM;
+        qface(i,j,k,MHD_GDPRES) = star_pressure(qL, UsL, sL);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FL(n) + sL * UsL(n) - sL * uL(n);
       }
 
     } else if (ssL <= 0.0 && sM > 0.0) {
       // FssL = FL + ssL*UssL - (ssL-sL)*UsL - sL*uL
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = sM;
+        qface(i,j,k,MHD_GDPRES) = star_pressure(qL, UssL, sL);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FL(n) + ssL * UssL(n) - (ssL - sL) * UsL(n) - sL * uL(n);
       }
 
     } else if (sM <= 0.0 && ssR > 0.0) {
       // FssR = FR + ssR*UssR - (ssR-sR)*UsR - sR*uR
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = sM;
+        qface(i,j,k,MHD_GDPRES) = star_pressure(qR, UssR, sR);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FR(n) + ssR * UssR(n) - (ssR - sR) * UsR(n) - sR * uR(n);
       }
 
     } else if (ssR <= 0.0 && sR > 0.0) {
       // FsR  = FR + sR*UsR - sR*uR
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = sM;
+        qface(i,j,k,MHD_GDPRES) = star_pressure(qR, UsR, sR);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FR(n) + sR * UsR(n) - sR * uR(n);
       }
 
     } else {
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = qR(QVELN);
+        qface(i,j,k,MHD_GDPRES) = qR(QPRES);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FR(n);
       }
@@ -434,4 +478,3 @@ Castro::hlld(const Box& bx,
     flx(i,j,k,UTEMP) = 0.0;
   });
 }
-

@@ -1,13 +1,14 @@
-#include "Castro.H"
-#include "Castro_F.H"
-#include "Castro_hydro_F.H"
+#ifndef SLOPE_H
+#define SLOPE_H
+
+#include <Castro.H>
 
 #ifdef RADIATION
-#include "Radiation.H"
+#include <Radiation.H>
 #endif
 
 #ifdef GRAVITY
-#include "Gravity.H"
+#include <Gravity.H>
 #endif
 
 #include <cmath>
@@ -15,11 +16,12 @@
 #include <reconstruction.H>
 
 using namespace amrex;
+using namespace reconstruction;
 
 ///
 /// Construct the piecewise linear slopes for an input state q
 ///
-/// @param q               Real[5] giving q_{i-2} through q_{i+2}, used in the reconstruction
+/// @param q               Real[nslp] giving q_{i-2} through q_{i+2}, used in the reconstruction
 /// @param flatn           flattening coefficient
 /// @param bnd_lo_reflect  true if a symmetry boundary is just to the left of this zone
 /// @param bnd_hi_reflect  true if a symmetry boundary is just to the right of this zone
@@ -114,10 +116,10 @@ uslope(const Real* q, const Real flatn,
 /// Compute the pressure slope using a well-balanced procedure where we subtract
 /// HSE off of the pressure before limiting
 ///
-/// @param rho          Real[5] giving the density in zones i-2, i-1, i, i+1, i+2
-/// @param p           Real[5] giving the pressure in zones i-2, i-1, i, i+1, i+2
-/// @param src         Real[5] the source in the velocity equation (e.g. g) in zones
-///                    i-2, i-1, i, i+2, i+2
+/// @param rho          Real[nslp] giving the density in zones i-2, i-1, i, i+1, i+2
+/// @param p           Real[nslp] giving the pressure in zones i-2, i-1, i, i+1, i+2
+/// @param src         Real[nslp] the source in the velocity equation (e.g. g) in zones
+///                    i-2, i-1, i, i+1, i+2
 /// @param flatn       flattening coefficient
 /// @param lo_bc_test  true if a physical boundary is just to the left of this zone
 /// @param hi_bc_test  true if a physical boundary is just to the right of this zone
@@ -130,6 +132,11 @@ pslope(const Real* rho, const Real* p, const Real* src, const Real flatn,
 
   // dp should come in as the current estimate of the pressure slope
   // and we overwrite it if needed
+
+  // Keep the flattened pressure slope in cells flagged by the shock detector.
+  if (!castro::first_order_hydro && flatn == 0.0_rt) {
+    return;
+  }
 
   if (plm_iorder == 1) {
 
@@ -240,3 +247,4 @@ pslope(const Real* rho, const Real* p, const Real* src, const Real flatn,
   }
 
 }
+#endif

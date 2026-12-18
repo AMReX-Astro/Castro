@@ -1,7 +1,7 @@
 #ifndef CASTRO_MHD_EIGEN_H
 #define CASTRO_MHD_EIGEN_H
 
-#include "mhd_util.H"
+#include <mhd_util.H>
 
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 void
@@ -14,34 +14,29 @@ evals(Array1D<Real, 0, NEIGN-1>& lam,
 
   // Alfven
 
-  Real ca  = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-
   int QUN;
   Real cad; // Alfven
-  Real cs;  // slow
-  Real cf;  // fast
+  Real cat; // transverse Alfven speed squared
 
   Real as = as_in * as_in;
 
   if (dir == 0) {
     QUN = QU;
     cad = (Q(QMAGX)*Q(QMAGX)) / Q(QRHO);
-    cs = 0.5_rt * ((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-    cf = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-
+    cat = (Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
   } else if (dir == 1) {
     QUN = QV;
     cad = (Q(QMAGY)*Q(QMAGY)) / Q(QRHO);
-    cs = 0.5_rt * ((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-    cf = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-
+    cat = (Q(QMAGX)*Q(QMAGX) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
   } else {
     QUN = QW;
     cad = (Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-    cs = 0.5_rt * ((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-    cf = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cad));
-
+    cat = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY)) / Q(QRHO);
   }
+
+  const auto speeds = magnetosonic_speeds(as, cad + cat, cat);
+  const Real cf = speeds.fast;
+  const Real cs = speeds.slow(as, cad);
 
   // eigenvalues
   lam(0) = Q(QUN) - std::sqrt(cf);
@@ -52,6 +47,50 @@ evals(Array1D<Real, 0, NEIGN-1>& lam,
   lam(5) = Q(QUN) + std::sqrt(cad);
   lam(6) = Q(QUN) + std::sqrt(cf);
 
+}
+
+
+struct mhd_eigen_coefficients {
+  Real alf, als;
+  Real beta1, beta2;
+  Real cff, css;
+};
+
+AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+mhd_eigen_coefficients
+eigen_coefficients(Real as, Real rho, Real bn, Real bt1, Real bt2) {
+
+  const Real bt_sq = bt1*bt1 + bt2*bt2;
+  const Real can = bn*bn / rho;
+  const Real cat = bt_sq / rho;
+  const Real ca = can + cat;
+  const auto speeds = magnetosonic_speeds(as, ca, cat);
+
+  // Stone et al. (2008), Eq. A17. At exact degeneracy choose the fast
+  // wave to be acoustic. Otherwise use the gap from the discriminant
+  // directly, even when the two squared speeds round to the same value.
+  Real alf = 1.0_rt;
+  Real als = 0.0_rt;
+  if (speeds.gap > 0.0_rt) {
+    // alpha_f^2 - alpha_s^2 = (as - ca) / gap. Compute the smaller
+    // coefficient from their product to avoid cancellation.
+    const Real larger = std::sqrt(0.5_rt * (1.0_rt + std::abs(as - ca) / speeds.gap));
+    const Real smaller = std::sqrt(as * cat) / (speeds.gap * larger);
+    alf = as >= ca ? larger : smaller;
+    als = as >= ca ? smaller : larger;
+  }
+
+  // Only a vanishing transverse field leaves its direction arbitrary.
+  Real beta1 = 1.0_rt / std::sqrt(2.0_rt);
+  Real beta2 = beta1;
+  if (bt_sq > 0.0_rt) {
+    const Real bt = std::sqrt(bt_sq);
+    beta1 = bt1 / bt;
+    beta2 = bt2 / bt;
+  }
+
+  return {alf, als, beta1, beta2,
+          std::sqrt(speeds.fast) * alf, std::sqrt(speeds.slow(as, can)) * als};
 }
 
 
@@ -68,51 +107,12 @@ evecx(Array2D<Real, 0, NEIGN-1, 0, NEIGN-1>& leig,
 
   Real as = as_in * as_in;
 
-  // Alfven
-
-  Real ca = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-  Real cax = (Q(QMAGX)*Q(QMAGX)) / Q(QRHO);
-
-  // Slow
-
-  Real csx = 0.5_rt*((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cax));
-
-  // Fast
-
-  Real cfx = 0.5_rt*((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cax));
-
-  // useful constants
-
-  Real alf = std::sqrt((as - csx)/(cfx - csx));
-  Real als = std::sqrt((cfx - as)/(cfx - csx));
-
-  if (cfx - as < 0.0) {
-    als = 0.0_rt;
-  }
-
-  if (as - csx < 0.0) {
-    alf = 0.0_rt;
-  }
-
-  Real bety;
-  Real betz;
-
-  if (std::abs(Q(QMAGY)) <= 1.e-14_rt && std::abs(Q(QMAGZ)) <= 1.e-14_rt) {
-    bety = 1.0_rt / std::sqrt(2.0_rt);
-    betz = bety;
-
-  } else {
-    bety = Q(QMAGY) / (std::sqrt(Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)));
-    betz = Q(QMAGZ) / (std::sqrt(Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)));
-  }
-
-  Real cff = std::sqrt(cfx) * alf;
-  Real css = std::sqrt(csx) * als;
+  const auto [alf, als, bety, betz, cff, css] =
+      eigen_coefficients(as, Q(QRHO), Q(QMAGX), Q(QMAGY), Q(QMAGZ));
 
   Real S = std::copysign(1.0_rt, Q(QMAGX));
-
-  Real Qf = std::sqrt(cfx) * alf * S;
-  Real Qs = std::sqrt(csx) * als * S;
+  Real Qf = cff * S;
+  Real Qs = css * S;
 
   Real N = 0.5_rt / as;
 
@@ -258,51 +258,12 @@ evecy(Array2D<Real, 0, NEIGN-1, 0, NEIGN-1>& leig,
 
   Real as = as_in * as_in;
 
-  // Alfven
-
-  Real ca = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-  Real cay = (Q(QMAGY)*Q(QMAGY)) / Q(QRHO);
-
-  // Slow
-
-  Real csy = 0.5_rt*((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cay));
-
-  // Fast
-
-  Real cfy = 0.5_rt*((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*cay));
-
-  // useful constants
-
-  Real alf = std::sqrt((as - csy)/(cfy - csy));
-  Real als = std::sqrt((cfy - as)/(cfy - csy));
-
-  if (as - csy < 0.0) {
-    alf = 0.0_rt;
-  }
-
-  if (cfy - as < 0.0) {
-    als = 0.0_rt;
-  }
-
-  Real betx;
-  Real betz;
-
-  if(std::abs(Q(QMAGX)) <= 1.e-14_rt && std::abs(Q(QMAGZ)) <= 1.e-14_rt) {
-    betx = 1.0_rt / std::sqrt(2.0_rt);
-    betz = betx;
-
-  } else {
-    betx = Q(QMAGX) / std::sqrt(Q(QMAGX)*Q(QMAGX) + Q(QMAGZ)*Q(QMAGZ));
-    betz = Q(QMAGZ) / std::sqrt(Q(QMAGX)*Q(QMAGX) + Q(QMAGZ)*Q(QMAGZ));
-  }
-
-  Real cff = std::sqrt(cfy) * alf;
-  Real css = std::sqrt(csy) * als;
+  const auto [alf, als, betx, betz, cff, css] =
+      eigen_coefficients(as, Q(QRHO), Q(QMAGY), Q(QMAGX), Q(QMAGZ));
 
   Real S = std::copysign(1.0_rt, Q(QMAGY));
-
-  Real Qf = std::sqrt(cfy) * alf * S;
-  Real Qs = std::sqrt(csy) * als * S;
+  Real Qf = cff * S;
+  Real Qs = css * S;
 
   Real N = 0.5_rt / as;
 
@@ -447,51 +408,12 @@ evecz(Array2D<Real, 0, NEIGN-1, 0, NEIGN-1>& leig,
 
   Real as = as_in * as_in;
 
-  // Alfven
-
-  Real ca = (Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY) + Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-  Real caz = (Q(QMAGZ)*Q(QMAGZ)) / Q(QRHO);
-
-  // Slow
-
-  Real csz = 0.5_rt*((as + ca) - std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*caz));
-
-  // Fast
-
-  Real cfz = 0.5_rt*((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*caz));
-
-  // useful constants
-
-  Real alf = std::sqrt((as - csz)/(cfz - csz));
-  Real als = std::sqrt((cfz - as)/(cfz - csz));
-
-  if (cfz - as < 0.0) {
-    als = 0.0_rt;
-  }
-
-  if (as - csz < 0.0) {
-    alf = 0.0_rt;
-  }
-
-  Real betx;
-  Real bety;
-
-  if (std::abs(Q(QMAGX)) <= 1.e-14_rt && std::abs(Q(QMAGY)) <= 1.e-14_rt) {
-    betx = 1.0_rt/std::sqrt(2.0_rt);
-    bety = betx;
-
-  } else {
-    betx = Q(QMAGX) / std::sqrt(Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY));
-    bety = Q(QMAGY) / std::sqrt(Q(QMAGX)*Q(QMAGX) + Q(QMAGY)*Q(QMAGY));
-  }
-
-  Real cff = std::sqrt(cfz) * alf;
-  Real css = std::sqrt(csz) * als;
+  const auto [alf, als, betx, bety, cff, css] =
+      eigen_coefficients(as, Q(QRHO), Q(QMAGZ), Q(QMAGX), Q(QMAGY));
 
   Real S = std::copysign(1.0_rt, Q(QMAGZ));
-
-  Real Qf = std::sqrt(cfz) * alf * S;
-  Real Qs = std::sqrt(csz) * als * S;
+  Real Qf = cff * S;
+  Real Qs = css * S;
 
   Real N = 0.5_rt / as;
 
@@ -639,9 +561,14 @@ check_evecs(Array2D<Real, 0, NEIGN-1, 0, NEIGN-1>& leig,
         dot += leig(m, p) * reig(p, n);
       }
 
+#ifndef AMREX_USE_GPU
       std::cout << "l(" << m << ") . r(" << n << ") = " << dot << std::endl;
+#endif
+
     }
+#ifndef AMREX_USE_GPU
     std::cout << std::endl;
+#endif
   }
 }
 #endif

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 
 import os
 import sys
@@ -26,7 +26,7 @@ L_y = ds.domain_right_edge[1] - ds.domain_left_edge[1]
 fig = plt.figure()
 fig.set_size_inches(12.0, 9.0)
 
-grid = ImageGrid(fig, 111, nrows_ncols=(2, 2), axes_pad=0.75, cbar_pad="2%", 
+grid = ImageGrid(fig, 111, nrows_ncols=(2, 2), axes_pad=0.75, cbar_pad="2%",
                  label_mode="L", cbar_mode="each")
 
 
@@ -68,5 +68,5 @@ for i, f in enumerate(fields):
 
 fig.set_size_inches(10.0, 10.0)
 plt.tight_layout()
-plt.savefig("{}_slice.pdf".format(os.path.basename(plotfile)))
+plt.savefig(f"{os.path.basename(plotfile)}_slice.pdf")
 

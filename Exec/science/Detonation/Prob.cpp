@@ -1,140 +1,40 @@
-#include "Castro.H"
+// Implementations of functions in Problem.H go here
 
-#include "AMReX_ParmParse.H"
+#include <AMReX_REAL.H>
 
-#include "Problem_F.H"
-
-#include <fstream>
+#include <Castro.H>
 
 using namespace amrex;
 
-int Castro::use_stopping_criterion = 0;
-Real Castro::ts_te_stopping_criterion = 1.e200;
-Real Castro::T_stopping_criterion = 1.e200;
-
-#ifdef DO_PROBLEM_POST_TIMESTEP
 void
-Castro::problem_post_timestep()
+Castro::det_peak_properties (amrex::Real time,
+                             amrex::Real& rho_enuc_max, amrex::Real& peak_x)
 {
+    BL_PROFILE("Castro::det_peak_properties()");
 
-    if (level != 0) return;
+    const auto dx = geom.CellSizeArray();
+    const auto prob_lo = geom.ProbLoArray();
 
-    int finest_level = parent->finestLevel();
-    Real time = state[State_Type].curTime();
-    Real dt = parent->dtLevel(0);
+    auto mf = derive("rho_enuc", time, 0);
+    BL_ASSERT(mf != nullptr);
 
-    int jobDoneStatus = 0;
+    // find the peak energy generation rate and its index
+    // these functions work on the entire MultiFab and do a reduction so
+    // the information is available on all processors
 
-    // Note that due to the velocity criterion,
-    // this stopping criterion does not make any
-    // sense for the non-collision inputs.
+    const amrex::Real level_rho_enuc_max = mf->max(0);
+    const amrex::IntVect level_max_index = mf->maxIndex(0);
 
-#ifdef REACTIONS
-    if (use_stopping_criterion) {
+    // now get the physical coordinate of the maximum -- we are assuming
+    // the detonation is in the x-direction
 
-        int to_stop = 0;
+    const amrex::Real level_peak_x = prob_lo[0] +
+        (static_cast<amrex::Real>(level_max_index[0]) + 0.5_rt) * dx[0];
 
-        for (int lev = 0; lev <= finest_level; lev++) {
+    // find the max over all previous levels
 
-            std::unique_ptr<MultiFab> v = parent->getLevel(lev).derive("x_velocity", time, 0);
-            std::unique_ptr<MultiFab> T = parent->getLevel(lev).derive("Temp", time, 0);
-            std::unique_ptr<MultiFab> ts_te = parent->getLevel(lev).derive("t_sound_t_enuc", time, 0);
-
-            if (lev < finest_level) {
-                const MultiFab& mask = getLevel(lev+1).build_fine_mask();
-                MultiFab::Multiply(*v, mask, 0, 0, 1, 0);
-                MultiFab::Multiply(*T, mask, 0, 0, 1, 0);
-                MultiFab::Multiply(*ts_te, mask, 0, 0, 1, 0);
-            }
-
-            for (MFIter mfi(*v, true); mfi.isValid(); ++mfi) {
-
-                const Box& bx = mfi.tilebox();
-
-                check_stopping_criteria(AMREX_ARLIM_ANYD(bx.loVect()), AMREX_ARLIM_ANYD(bx.hiVect()),
-                                        BL_TO_FORTRAN_ANYD((*v)[mfi]),
-                                        BL_TO_FORTRAN_ANYD((*T)[mfi]),
-                                        BL_TO_FORTRAN_ANYD((*ts_te)[mfi]),
-                                        T_stopping_criterion, ts_te_stopping_criterion, &to_stop);
-
-            }
-
-            v.reset();
-            T.reset();
-            ts_te.reset();
-
-        }
-
-        // Reduction
-
-        amrex::ParallelDescriptor::ReduceIntMax(to_stop);
-
-        if (to_stop > 0) {
-
-            jobDoneStatus = 1;
-
-            amrex::Print() << std::endl
-                           << "Ending simulation because we are above the set threshold."
-                           << std::endl;
-
-        }
-
+    if (level_rho_enuc_max > rho_enuc_max) {
+        rho_enuc_max = level_rho_enuc_max;
+        peak_x = level_peak_x;
     }
-
-    if (jobDoneStatus == 1) {
-
-        // Write out a checkpoint. Note that this will
-        // only happen if you have amr.message_int = 1.
-
-        if (amrex::ParallelDescriptor::IOProcessor()) {
-            std::ofstream dump_file;
-            dump_file.open("dump_and_stop", std::ofstream::out);
-            dump_file.close();
-
-            // Also write out a file signifying that we're done with the simulation.
-
-            std::ofstream jobDoneFile;
-            jobDoneFile.open("jobIsDone", std::ofstream::out);
-            jobDoneFile.close();
-        }
-
-    }
-#endif
 }
-#endif
-
-
-
-#ifdef DO_PROBLEM_POST_INIT
-
-void Castro::problem_post_init() {
-
-  // Read in inputs.
-
-  ParmParse pp("castro");
-
-  pp.query("use_stopping_criterion", use_stopping_criterion);
-  pp.query("ts_te_stopping_criterion", ts_te_stopping_criterion);
-  pp.query("T_stopping_criterion", T_stopping_criterion);
-
-}
-
-#endif
-
-
-
-#ifdef DO_PROBLEM_POST_RESTART
-
-void Castro::problem_post_restart() {
-
-  // Read in inputs.
-
-  ParmParse pp("castro");
-
-  pp.query("use_stopping_criterion", use_stopping_criterion);
-  pp.query("ts_te_stopping_criterion", ts_te_stopping_criterion);
-  pp.query("T_stopping_criterion", T_stopping_criterion);
-
-}
-
-#endif

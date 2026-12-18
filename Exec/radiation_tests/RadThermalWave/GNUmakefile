@@ -9,18 +9,19 @@ PROFILE    = FALSE
 
 USE_RAD = TRUE
 
-CASTRO_HOME = ../../..
+
+CASTRO_HOME ?= ../../..
 
 EOS_DIR     := gamma_law
 
 NETWORK_DIR := general_null
 NETWORK_INPUTS := gammalaw.net
 
-Opacity_dir := rad_power_law
+OPACITY_DIR := rad_power_law
 
-GPU_COMPATIBLE_PROBLEM = TRUE
+PROBLEM_DIR ?= ./
 
-Bpack   := ./Make.package
-Blocs   := .
+Bpack   := $(PROBLEM_DIR)/Make.package
+Blocs   := $(PROBLEM_DIR)
 
 include $(CASTRO_HOME)/Exec/Make.Castro

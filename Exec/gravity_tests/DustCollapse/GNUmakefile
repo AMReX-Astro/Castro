@@ -15,21 +15,20 @@ USE_GRAV   = TRUE
 
 USE_MHD = FALSE
 
-USE_PROB_PARAMS = TRUE
-
-GPU_COMPATIBLE_PROBLEM = TRUE
 
 # define the location of the CASTRO top directory
-CASTRO_HOME  := ../../..
+CASTRO_HOME  ?= ../../..
 
 # This sets the EOS directory in $(MICROPHYSICS_HOME)/EOS
 EOS_DIR     := gamma_law
 
-# This sets the EOS directory in $(MICROPHYSICS_HOME)/Networks
+# This sets the network directory in $(MICROPHYSICS_HOME)/networks
 NETWORK_DIR := general_null
 NETWORK_INPUTS = ignition.net
 
-Bpack	:= ./Make.package
-Blocs	:= .
+PROBLEM_DIR ?= ./
+
+Bpack	:= $(PROBLEM_DIR)/Make.package
+Blocs	:= $(PROBLEM_DIR)
 
 include $(CASTRO_HOME)/Exec/Make.Castro

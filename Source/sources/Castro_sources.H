@@ -1,3 +1,6 @@
+#ifndef CASTRO_SOURCES_H
+#define CASTRO_SOURCES_H
+
 ///
 /// Returns true if flag corresponding to source type ``src`` is set.
 ///
@@ -15,6 +18,17 @@
 
 
 ///
+/// Add source terms to ``state``
+///
+/// @param state    State
+/// @param source   Source terms
+/// @param dt       timestep
+/// @param ng       number of ghost cells
+///
+    static void apply_source_to_state (amrex::MultiFab& state, const amrex::MultiFab& source, amrex::Real dt, int ng);
+
+
+///
 /// Construct source terms at old time
 ///
 /// @param source   MultiFab to save sources to
@@ -24,11 +38,6 @@
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
 /// @param apply_to_state   whether to apply the source to state_new
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
 ///
     void do_old_sources(
 #ifdef MHD
@@ -38,8 +47,17 @@
 #endif
                         amrex::MultiFab& source,
                         amrex::MultiFab& state_old, amrex::MultiFab& state_new,
-                        amrex::Real time, amrex::Real dt, bool apply_to_state,
-                        int amr_iteration = -1, int amr_ncycle = -1);
+                        amrex::Real time, amrex::Real dt, bool apply_to_state = true);
+
+
+///
+/// Construct source terms at old time (convenience wrapper for CTU advance)
+///
+/// @param time     the current simulation time
+/// @param dt       the timestep to advance (e.g., go from time to
+///                    time + dt)
+///
+    advance_status do_old_sources (amrex::Real time, amrex::Real dt, bool apply_to_state = true);
 
 
 ///
@@ -51,17 +69,10 @@
 /// @param time     the current simulation time
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
 ///
     void construct_old_source(int src, amrex::MultiFab& source,
                               amrex::MultiFab& state,
-                              amrex::Real time, amrex::Real dt,
-                              int amr_iteration = -1, int amr_ncycle = -1);
-
+                              amrex::Real time, amrex::Real dt);
 
 ///
 /// Construct new time sources
@@ -73,11 +84,6 @@
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
 /// @param apply_to_state   whether to apply the source to state_new
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
 ///
     void do_new_sources(
 #ifdef MHD
@@ -87,8 +93,18 @@
 #endif
                         amrex::MultiFab& source,
                         amrex::MultiFab& state_old, amrex::MultiFab& state_new,
-                        amrex::Real time, amrex::Real dt, bool apply_to_state,
-                        int amr_iteration = -1, int amr_ncycle = -1);
+                        amrex::Real time, amrex::Real dt, bool apply_to_state = true);
+
+
+///
+/// Construct new time sources (convenience wrapper for CTU advance)
+///
+/// @param time     the current simulation time
+/// @param dt       the timestep to advance (e.g., go from time to
+///                    time + dt)
+///
+    advance_status do_new_sources (amrex::Real time, amrex::Real dt);
+
 
 ///
 /// Construct the new-time sources.
@@ -100,16 +116,11 @@
 /// @param time         the current simulation time
 /// @param dt       t   he timestep to advance (e.g., go from time to
 ///                    time + dt)
-/// @param amr_iteration    where we are in the current AMR subcycle.  Each
-///                    level will take a number of steps to reach the
-///                    final time of the coarser level below it.  This
-///                    counter starts at 1
-/// @param amr_ncycle   the number of subcycles at this level
 ///
     void construct_new_source(int src, amrex::MultiFab& source,
                               amrex::MultiFab& state_old, amrex::MultiFab& state_new,
-                              amrex::Real time, amrex::Real dt,
-                              int amr_iteration = -1, int amr_ncycle = -1);
+                              amrex::Real time, amrex::Real dt);
+
 
 ///
 /// Evaluate diagnostics quantities describing the effect of an
@@ -120,13 +131,13 @@
 /// and want to amortize the cost of the parallel reductions.
 /// Note that the resultant output is volume-weighted.
 ///
-/// @param update   MultiFab containing source
+/// @param source   MultiFab containing source
 /// @param dt       timestep
 /// @param local    boolean, do we want to do this calculation
 ///                 globally over all processes
 ///                 or locally just on this processor?
 ///
-    amrex::Vector<amrex::Real> evaluate_source_change(const amrex::MultiFab& update, amrex::Real dt,
+    amrex::Vector<amrex::Real> evaluate_source_change(const amrex::MultiFab& source, amrex::Real dt,
                                                       bool local = false);
 
 
@@ -138,7 +149,7 @@
 ///
 /// @param update       Real Vector of changes
 ///
-    void print_source_change(amrex::Vector<amrex::Real> update);
+    static void print_source_change(const amrex::Vector<amrex::Real>& update);
 
 
 ///
@@ -159,21 +170,8 @@
 /// @param source_name  string to associate with this source
 ///
     void evaluate_and_print_source_change(const amrex::MultiFab& source, amrex::Real dt,
-                                          std::string source_name);
+                                          const std::string& source_name);
 
-///
-/// Obtain the sum of all source terms.
-///
-/// this computes advective_source + 1/2 (old source + new source)
-///
-/// @note the advective source is defined as \f$-\nabla\cdot F\f$
-///
-/// the time-centering is accomplished since new source is defined
-/// to be 1/2 (new source - old source) generally.
-///
-/// @param source       MultiFab of source terms to be summed
-///
-    void sum_of_sources(amrex::MultiFab& source);
 
 
 ///
@@ -184,10 +182,10 @@
 /// @param src_new  New source term
 /// @param dt       timestep
 ///
-    void time_center_source_terms (amrex::MultiFab& S_new,
-                                   amrex::MultiFab& src_old,
-                                   amrex::MultiFab& src_new,
-                                   amrex::Real dt = 1.0);
+    static void time_center_source_terms (amrex::MultiFab& S_new,
+                                          amrex::MultiFab& src_old,
+                                          amrex::MultiFab& src_new,
+                                          amrex::Real dt = 1.0);
 
 #ifdef SPONGE
 
@@ -199,7 +197,7 @@
 /// @param time     current time
 /// @param dt       timestep
 ///
-    void construct_old_sponge_source(amrex::MultiFab& source, amrex::MultiFab& state,
+    static void construct_old_sponge_source(amrex::MultiFab& source, amrex::MultiFab& state,
                                      amrex::Real time, amrex::Real dt);
 
 
@@ -212,7 +210,7 @@
 /// @param time         current time
 /// @param dt           timestep
 ///
-    void construct_new_sponge_source(amrex::MultiFab& source, amrex::MultiFab& state_old,
+    void construct_new_sponge_source(amrex::MultiFab& source, const amrex::MultiFab& state_old,
                                      amrex::MultiFab& state_new, amrex::Real time, amrex::Real dt);
 
 
@@ -223,23 +221,11 @@
 /// @param state        input state
 /// @param source       source incremented with the sponge
 /// @param dt           timestep
-/// @param mult_factor  multiplicative factor in front of the source
 ///
     void apply_sponge(const amrex::Box& bx,
-                      amrex::Array4<amrex::Real const> const state,
-                      amrex::Array4<amrex::Real> const source,
-                      amrex::Real dt, amrex::Real mult_factor);
-
-///
-/// Allocate sponge parameters
-///
-    static void sponge_init();
-
-
-///
-/// Deallocate sponge parameters
-///
-    static void sponge_finalize();
+                      amrex::Array4<amrex::Real const> const& state,
+                      amrex::Array4<amrex::Real> const& source,
+                      amrex::Real dt);
 
 #endif
 
@@ -252,7 +238,7 @@
 /// @param time     current time
 /// @param dt       timestep
 ///
-    void construct_old_ext_source(amrex::MultiFab& source, amrex::MultiFab& state,
+    void construct_old_ext_source(amrex::MultiFab& source, const amrex::MultiFab& state,
                                   amrex::Real time, amrex::Real dt);
 
 
@@ -266,24 +252,25 @@
 /// @param dt           timestep
 ///
     void construct_new_ext_source(amrex::MultiFab& source,
-                                  amrex::MultiFab& state_old, amrex::MultiFab& state_new,
+                                  const amrex::MultiFab& state_old, const amrex::MultiFab& state_new,
                                   amrex::Real time, amrex::Real dt);
 
 
 ///
 /// Fill ``ext_src`` with external sources
 ///
-/// @param time     current time
-/// @param dt       timestep
-/// @param S_old    Old state
-/// @param S_new    New state
-/// @param ext_src MultiFab to save sources to
+/// @param time         current time
+/// @param dt           timestep
+/// @param state_old    Old state
+/// @param state_new    New state
+/// @param ext_src      MultiFab to save sources to
 ///
-    void fill_ext_source(amrex::Real time, amrex::Real dt,
-                         amrex::MultiFab& S_old, amrex::MultiFab& S_new,
+    void fill_ext_source(const amrex::Real time, const amrex::Real dt,
+                         const amrex::MultiFab& state_old, const amrex::MultiFab& state_new,
                          amrex::MultiFab& ext_src);
 
 
+#ifdef TRUE_SDC
 ///
 /// Construct thermal sources at old timestep
 ///
@@ -297,7 +284,28 @@
 
 
 ///
-/// Construct thermal sources at new timestep
+/// Fill ``ext_src`` with thermal sources
+///
+/// @param state_in    input state
+/// @param thermo_src  MultiFab to fill with sources
+///
+    void fill_thermo_source(const amrex::MultiFab& state_in, amrex::MultiFab& thermo_src);
+#endif
+
+///
+/// Construct axisymmetric geometry source at old timestep
+///
+/// @param source   MultiFab to save sources to
+/// @param state    Old state
+/// @param time     current time
+/// @param dt       timestep
+///
+    void construct_old_geom_source(amrex::MultiFab& source, const amrex::MultiFab& state,
+                                   amrex::Real time, amrex::Real dt);
+
+
+///
+/// Construct axisymmetric geometry source at new timestep
 ///
 /// @param source       MultiFab to save sources to
 /// @param state_old    Old state
@@ -305,30 +313,73 @@
 /// @param time         current time
 /// @param dt           timestep
 ///
-    void construct_new_thermo_source(amrex::MultiFab& source, amrex::MultiFab& state_old,
-                                     amrex::MultiFab& state_new, amrex::Real time, amrex::Real dt);
+    void construct_new_geom_source(amrex::MultiFab& source, const amrex::MultiFab& state_old,
+                                   const amrex::MultiFab& state_new, amrex::Real time, amrex::Real dt);
 
 
 ///
-/// Fill ``ext_src`` with thermal sources
+/// Fill ``ext_src`` with 2D cylindrical R-Z geometry sources
 ///
 /// @param time     current time
 /// @param dt       timestep
-/// @param S_old    Old state
-/// @param S_new    New state
+/// @param S        state
 /// @param ext_src  MultiFab to fill with sources
 ///
-    void fill_thermo_source(amrex::Real time, amrex::Real dt,
-                            amrex::MultiFab& S_new, amrex::MultiFab& ext_src);
+    void fill_RZ_geom_source(amrex::Real time, amrex::Real dt,
+                             const amrex::MultiFab& cons_state, amrex::MultiFab& geom_src);
 
 
-#ifdef REACTIONS
 ///
-/// Obtain the effective source term due to reactions on the primitive variables
+/// Fill ``ext_src`` with 2D spherical R-Theta geometry sources
 ///
-/// @param source   MultiFab to save source term to
+/// @param time     current time
+/// @param dt       timestep
+/// @param S        state
+/// @param ext_src  MultiFab to fill with sources
+///
+    void fill_RTheta_geom_source(amrex::Real time, amrex::Real dt,
+                                 const amrex::MultiFab& cons_state, amrex::MultiFab& geom_src);
+
+
+///
+/// Perform all operations that occur prior to computing the predictor sources
+/// and the hydro advance.
+///
+/// @param time     current time
 /// @param dt       timestep
 ///
-    void get_react_source_prim(amrex::MultiFab& source, amrex::Real time, amrex::Real dt);
-#endif
 
+    advance_status pre_advance_operators (amrex::Real time, amrex::Real dt);
+
+///
+/// Perform all operations that occur after computing the predictor sources
+/// but before the hydro advance.
+///
+/// @param time     current time
+/// @param dt       timestep
+///
+
+    advance_status pre_hydro_operators (amrex::Real time, amrex::Real dt);
+
+
+///
+/// Perform all operations that occur after the hydro source
+/// but before the corrector sources.
+///
+/// @param time     current time
+/// @param dt       timestep
+///
+
+    advance_status post_hydro_operators (amrex::Real time, amrex::Real dt);
+
+
+///
+/// Perform all operations that occur after the corrector sources.
+///
+/// @param time     current time
+/// @param dt       timestep
+///
+
+    advance_status post_advance_operators (amrex::Real time, amrex::Real dt);
+
+#endif

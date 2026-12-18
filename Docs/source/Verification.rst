@@ -38,17 +38,17 @@ The initial conditions are:
 
 The gamma_law equation of state is used with :math:`\gamma = 1.4`.
 The system is evolved until :math:`t = 0.2` s. Setups for 1-, 2-, and 3-d
-are provided. The following inputs files and probin files setup the
+are provided. The following inputs files setup the
 Sod’s problem:
 
 
-+------------------+------------------+-----------------------------------------+
-| ``inputs-sod-x`` | ``probin-sod-x`` | Sod’s problem along :math:`x`-direction |
-+------------------+------------------+-----------------------------------------+
-| ``inputs-sod-y`` | ``probin-sod-y`` | Sod’s problem along :math:`y`-direction |
-+------------------+------------------+-----------------------------------------+
-| ``inputs-sod-z`` | ``probin-sod-z`` | Sod’s problem along :math:`z`-direction |
-+------------------+------------------+-----------------------------------------+
++------------------+-----------------------------------------+
+| ``inputs-sod-x`` | Sod’s problem along :math:`x`-direction |
++------------------+-----------------------------------------+
+| ``inputs-sod-y`` | Sod’s problem along :math:`y`-direction |
++------------------+-----------------------------------------+
+| ``inputs-sod-z`` | Sod’s problem along :math:`z`-direction |
++------------------+-----------------------------------------+
 
 For multi-dimensional runs, the directions transverse to the jump are
 kept constant. We use a CFL number of 0.9, an initial timestep shrink
@@ -143,23 +143,23 @@ The initial conditions are:
 
 The gamma_law equation of state is used with :math:`\gamma = 1.4`.
 The system is evolved until :math:`t = 0.15` s. Setups for 1-, 2-, and 3-d
-are provided. The following inputs files and probin files setup the
-Sod’s problem:
+are provided. The following inputs files setup the
+double rarefaction problem:
 
 
-+-----------------------+-----------------------+-----------------------+
-| ``inputs-test2-x``    | ``probin-test2-x``    | Double rarefaction    |
-|                       |                       | problem along         |
-|                       |                       | :math:`x`-direction   |
-+-----------------------+-----------------------+-----------------------+
-| ``inputs-test2-y``    | ``probin-test2-y``    | Double rarefaction    |
-|                       |                       | problem along         |
-|                       |                       | :math:`y`-direction   |
-+-----------------------+-----------------------+-----------------------+
-| ``inputs-test2-z``    | ``probin-test2-z``    | Double rarefaction    |
-|                       |                       | problem along         |
-|                       |                       | :math:`z`-direction   |
-+-----------------------+-----------------------+-----------------------+
++-----------------------+-----------------------+
+| ``inputs-test2-x``    | Double rarefaction    |
+|                       | problem along         |
+|                       | :math:`x`-direction   |
++-----------------------+-----------------------+
+| ``inputs-test2-y``    | Double rarefaction    |
+|                       | problem along         |
+|                       | :math:`y`-direction   |
++-----------------------+-----------------------+
+| ``inputs-test2-z``    | Double rarefaction    |
+|                       | problem along         |
+|                       | :math:`z`-direction   |
++-----------------------+-----------------------+
 
 
 We use a CFL number of 0.8, an initial timestep shrink
@@ -212,22 +212,22 @@ The initial conditions are:
 The gamma_law equation of state is used with :math:`\gamma = 1.4`.
 The system is evolved until :math:`t = 0.012` s. Setups for 1-, 2-, and 3-d
 are provided. The following inputs files and probin files setup the
-Sod’s problem:
+strong shock problem:
 
 
-+-----------------------+-----------------------+-----------------------+
-| ``inputs-test3-x``    | ``probin-test3-x``    | Strong shock problem  |
-|                       |                       | along                 |
-|                       |                       | :math:`x`-direction   |
-+-----------------------+-----------------------+-----------------------+
-| ``inputs-test3-y``    | ``probin-test3-y``    | Strong shock problem  |
-|                       |                       | along                 |
-|                       |                       | :math:`y`-direction   |
-+-----------------------+-----------------------+-----------------------+
-| ``inputs-test3-z``    | ``probin-test3-z``    | Strong shock problem  |
-|                       |                       | along                 |
-|                       |                       | :math:`z`-direction   |
-+-----------------------+-----------------------+-----------------------+
++-----------------------+-----------------------+
+| ``inputs-test3-x``    | Strong shock problem  |
+|                       | along                 |
+|                       | :math:`x`-direction   |
++-----------------------+-----------------------+
+| ``inputs-test3-y``    | Strong shock problem  |
+|                       | along                 |
+|                       | :math:`y`-direction   |
++-----------------------+-----------------------+
+| ``inputs-test3-z``    | Strong shock problem  |
+|                       | along                 |
+|                       | :math:`z`-direction   |
++-----------------------+-----------------------+
 
 We use a CFL number of 0.9, an initial
 timestep shrink (``castro.init_shrink``) of 0.1, and the maximum factor by which
@@ -258,43 +258,50 @@ Sedov Problem
 
 The Sedov (or Sedov-Taylor) blast wave is a standard hydrodynamics
 test problem. A large amount of energy is placed into a very small
-volume, driving a spherical (or cylindrical in 2-d Cartesian
-coordinates) blast wave. Analytic solutions were found by Sedov
-:cite:`sedov:1959`.
+volume, driving a spherical or cylindrical blast wave.
+Analytic solutions were found by Sedov :cite:`sedov:1959`.
 
 A cylindrical blast wave (e.g. a point explosion in a 2-d plane) can
-be modeled in 2-d Cartesian coordinates. A spherical blast wave can
-be modeled in 1-d spherical, 2-d axisymmetric (cylindrical :math:`r`-:math:`z`), or 3-d
-Cartesian coordinates. This provides a good test on the geometric
-factors in the hydrodynamics solver.
-We use a publically available code, ``sedov3.f``
+be modeled in 1-d cylindrical coordinate or 2-d Cartesian coordinates.
+A spherical blast wave can be modeled in 1-d spherical, 2-d axisymmetric
+(cylindrical :math:`r`-:math:`z`), 2-d axisymmetric
+(spherical :math:`r`-:math:`\theta`),or 3-d Cartesian coordinates.
+This provides a good test on the geometric factors in the hydrodynamics solver.
+We use a publicly available code, ``sedov3.f``
 :cite:`timmes_sedov_code`, to generate the analytic solutions.
 
 The Castro implementation of the Sedov problem is ``in
-Exec/hydro_tests/Sedov/``.  A number of different inputs/probin files
+Exec/hydro_tests/Sedov/``.  A number of different inputs files
 are provided, corresponding to different Sedov/Castro geometries. The
 main ones are:
 
 
 .. _table:sedov_inputs:
-.. table:: Sedov problem inputs and probin files
+.. table:: Sedov problem inputs files
 
-     +---------------------------------+--------------------------------+---------------------------------------------+
-     | inputs file                     | probin file                    | description                                 |
-     +=================================+================================+=============================================+
-     | ``inputs.1d.sph``               | ``probin.1d.sph``              |  Spherical Sedov explosion modeled          |
-     |                                 |                                |  in 1-d spherical coordinates               |
-     +---------------------------------+--------------------------------+---------------------------------------------+
-     | ``inputs.2d.sph_in_cylcoords``  | ``probin.2d.sph_in_cylcoords`` |  Spherical Sedov explosion modeled          |
-     |                                 |                                |  in 2-d cylindrical (axisymmetric)          |
-     |                                 |                                |  coordinates.                               |
-     +---------------------------------+--------------------------------+---------------------------------------------+
-     | ``inputs.2d.cyl_in_cartcoords`` | ``probin.2d.cyl_in_cartcoords``|  Cylindrical Sedov explosion modeled in     |
-     |                                 |                                |  2-d Cartesian coordinates.                 |
-     +---------------------------------+--------------------------------+---------------------------------------------+
-     | ``inputs.3d.sph``               | ``probin.3d.sph``              |  Spherical Sedov explosion modeled in       |
-     |                                 |                                |  3-d Cartesian coordinates.                 |
-     +---------------------------------+--------------------------------+---------------------------------------------+
+     +---------------------------------+---------------------------------------------+
+     | inputs file                     | description                                 |
+     +=================================+=============================================+
+     | ``inputs.1d.cyl``               |  Spherical Sedov explosion modeled          |
+     |                                 |  in 1-d cylindrical coordinates             |
+     +---------------------------------+---------------------------------------------+
+     | ``inputs.1d.sph``               |  Spherical Sedov explosion modeled          |
+     |                                 |  in 1-d spherical coordinates               |
+     +---------------------------------+---------------------------------------------+
+     | ``inputs.2d.sph_in_cylcoords``  |  Spherical Sedov explosion modeled          |
+     |                                 |  in 2-d cylindrical (axisymmetric)          |
+     |                                 |  coordinates.                               |
+     +---------------------------------+---------------------------------------------+
+     | ``inputs.2d.sph_in_sphcoords``  |  Spherical Sedov explosion modeled          |
+     |                                 |  in 2-d spherical (axisymmetric)            |
+     |                                 |  coordinates.                               |
+     +---------------------------------+---------------------------------------------+
+     | ``inputs.2d.cyl_in_cartcoords`` |  Cylindrical Sedov explosion modeled in     |
+     |                                 |  2-d Cartesian coordinates.                 |
+     +---------------------------------+---------------------------------------------+
+     | ``inputs.3d.sph``               |  Spherical Sedov explosion modeled in       |
+     |                                 |  3-d Cartesian coordinates.                 |
+     +---------------------------------+---------------------------------------------+
 
 In the Sedov problem, the explosion energy, :math:`E_\mathrm{exp}` (in units
 of energy, not energy/mass or energy/volume)
@@ -323,7 +330,7 @@ For these runs, we use :math:`\rho_\mathrm{ambient} = 1`,
 :math:`p_\mathrm{ambient} = 10^{-5}`, :math:`E_\mathrm{exp} = 1`, :math:`r_\mathrm{init} = 0.01`,
 and :math:`N_\mathrm{sub} = 10`. A base grid with 32 zones in each
 coordinate direction plus 3 levels of refinement is used (the finest
-mesh would coorespond to 256 zones in a coordinate direction). The
+mesh would correspond to 256 zones in a coordinate direction). The
 domain runs from 0 to 1 in each coordinate direction.
 
 An analysis routines for the Sedov problem is provided in
@@ -331,35 +338,42 @@ An analysis routines for the Sedov problem is provided in
 can specify the dimensionality with the ``DIM`` variable in the
 build).
 
-
 A spherical Sedov explosion can be modeled in 1-d spherical, 2-d
-cylindrical (axisymmetric), or 3-d Cartesian coordinates, using the
-inputs files described in :numref:`table:sedov_inputs`. A 1-d radial
-profile can be extracted using the analysis routine. For example, to run and process
-the 2-d cylindrical Sedov explosion, one would do:
+cylindrical (axisymmetric), 2-d spherical (axisymmetric), or
+3-d Cartesian coordinates, using the inputs files described in
+:numref:`table:sedov_inputs`. A 1-d radial profile can be extracted
+using the analysis routine. For example, to run and process
+the 2-d spherical Sedov explosion in cylindrical coordinates, one would do:
 
-#. in ``Exec/hydro_tests/Sedov``, build the Castro executable in 2-d
+#. in ``Exec/hydro_tests/Sedov``, build the Castro executable in 2-d::
+
+     make DIM=2
 
 #. run the spherical Sedov problem with Castro in 2-d cylindrical coordinates::
 
-    ./Castro2d.Linux.Intel.Intel.ex inputs.2d.sph_in_cylcoords
+     ./Castro2d.gnu.MPI.ex inputs.2d.sph_in_cylcoords
 
-#. build the ``sedov_2d_ex`` tool in
-   ``Castro/Diagnostics/Sedov``.
+#. build the ``sedov_2d.ex`` tool in ``Castro/Diagnostics/Sedov``::
+
+     make DIM=2
 
 #. run the analysis script  on the Castro output to generate 1-d radial
    profiles::
 
-      ./sedov_2d.ex --sphr --yctr 0.5 -s sedov_2d_sph_in_cyl.out \
-          -p sedov_2d_sph_in_cyl_plt00246
+     ./sedov_2d.ex -s sedov_2d_sph_in_cyl.out \
+          -p ../sedov_2d_sph_in_cyl_plt00130
 
-A similar procedure can be used for the 1-d and 3-d spherical Sedov
-explosions (with the output named ``sedov_1d_sph.out`` and
-``sedov_3d_sph.out`` respectively). Once this is done, the
-``sedov_sph.gp`` gnuplot script can be used to make a plot comparing
-the 3 solutions to the analytic solution, ``spherical_sedov.dat``.
+A similar procedure can be used for the spherical and cylindrical
+Sedov explosions in other geometries and dimensions. Once this is done,
+the ``sedov_sph.gp`` and ``sedov_cyl.gp`` gnuplot script can be used to
+make a plot comparing the numerical solutions to the analytic solution
+for spherical and cylindrical Sedov explosions, which are contained
+in ``spherical_sedov.dat`` and ``cylindrical_sedov.dat``, respectively.
+Note that the file containing the 1-d radial profiles of the numerical
+solution has the same name as the one specified in the gnuplot script.
 
-:numref:`fig:sedov_sph` shows the comparison of the 3 Castro spherical Sedov explosion simulations to the analytic solution.
+:numref:`fig:sedov_sph` shows the comparison of the 3 Castro spherical
+        Sedov explosion simulations to the analytic solution.
 
 .. _fig:sedov_sph:
 .. figure:: sedov_sph.png
@@ -367,9 +381,9 @@ the 3 solutions to the analytic solution, ``spherical_sedov.dat``.
    :align: center
    :width: 5in
 
-   Castro solution for the Sedov blast wave problem run in 1-d
-   spherical, 2-d axisymmetric, and 3-d Cartesian coordinates.  Each
-   of these geometries produces a spherical Sedov explosion.
+   Castro solution for the Sedov blast wave problem run in 1-d spherical,
+   2-d cylindrical, 2-d spherical, and 3-d Cartesian coordinates.
+   Each of these geometries produces a spherical Sedov explosion.
 
 Cylindrical Blast Wave
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -379,8 +393,8 @@ Cylindrical Blast Wave
    :align: center
    :width: 5in
 
-   Castro solution for the Sedov blast wave problem run in 2-d
-   Cartesian coordinates. This corresponds to a cylindrical Sedov
+   Castro solution for the Sedov blast wave problem run in 1-d cylindrical and
+   2-d Cartesian coordinates. This corresponds to a cylindrical Sedov
    explosion.
 
 Rayleigh-Taylor
@@ -445,7 +459,7 @@ Light Front
 
 The light front problem tests the ability of the radiation solver to
 operate in the free-streaming limit. A radiation front is
-estabilished by initializing one end of the computational domain with
+established by initializing one end of the computational domain with
 a finite radiation field, and zero radiation field everywhere else.
 The speed of propagation of the radiation front is keep in check by
 the flux-limiters, to prevent it from exceeding :math:`c`.
@@ -495,7 +509,7 @@ test problem. A hot sphere is centered at the origin in a spherical
 geometry. The spectrum from this sphere follows a Planck
 distribution. The ambient medium is at a much lower temperature. A
 frequency-dependent opacity makes the domain optically thin for high
-frequecies and optically thick for low frequency. At long times, the
+frequencies and optically thick for low frequency. At long times, the
 solution will be a combination of the blackbody radiation from the
 ambient medium plus the radiation that propagated from the hot sphere.
 An analytic solution exists :cite:`graziani:2008` which gives the
@@ -517,6 +531,5 @@ the analytic solution is provided as analytic.f90.
 Regression Testing
 ==================
 
-An automated regression test suite for Castro (or any BoxLib-based
-code) written in Python exists in BoxLib/Tools/RegressionTesting.
-Details of its use are provided in the BoxLib User’s Guide.
+An automated regression test suite for Castro (or any AMReX-based
+code) written in Python exists in the AMReX-Codes github organization.
