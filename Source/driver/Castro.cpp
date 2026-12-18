@@ -1012,6 +1012,25 @@ Castro::setTimeLevel (Real time,
 }
 
 
+namespace {
+    void check_cell_spacing (const Geometry& geometry)
+    {
+        // make sure dx = dy = dz -- that's all we guarantee to support
+        const auto dx = geometry.CellSizeArray();
+        for (int dir = 1; dir < AMREX_SPACEDIM; ++dir) {
+            if (std::abs(dx[dir] - dx[0]) > 1.e-13_rt * dx[0]) {
+#ifdef MHD
+                amrex::Abort("MHD requires equal cell spacing in all directions");
+#elif AMREX_SPACEDIM == 2
+                amrex::Abort("We don't support dx != dy");
+#elif AMREX_SPACEDIM == 3
+                amrex::Abort("We don't support dx != dy != dz");
+#endif
+            }
+        }
+    }
+}
+
 void
 Castro::initData ()
 {
@@ -1020,32 +1039,18 @@ Castro::initData ()
     //
     // Loop over grids, call initialization functions
     //
-#if AMREX_SPACEDIM > 1
-    const Real* dx  = geom.CellSize();
-#endif
     MultiFab& S_new = get_new_data(State_Type);
     Real cur_time   = state[State_Type].curTime();
 
     S_new.setVal(0.);
 
+#ifdef MHD
+    check_cell_spacing(geom);
+#else
     if (! allow_non_unit_aspect_zones) {
-
-        // make sure dx = dy = dz -- that's all we guarantee to support
-#if (AMREX_SPACEDIM == 2)
-        const Real SMALL = 1.e-13;
-        if (std::abs(dx[0] - dx[1]) > SMALL*dx[0])
-          {
-            amrex::Abort("We don't support dx != dy");
-          }
-#elif (AMREX_SPACEDIM == 3)
-        const Real SMALL = 1.e-13;
-        if ( (std::abs(dx[0] - dx[1]) > SMALL*dx[0]) || (std::abs(dx[0] - dx[2]) > SMALL*dx[0]) )
-          {
-            amrex::Abort("We don't support dx != dy != dz");
-          }
-#endif
-
+        check_cell_spacing(geom);
     }
+#endif
 
     if (verbose && ParallelDescriptor::IOProcessor()) {
       std::cout << "Initializing the data at level " << level << std::endl;
@@ -2175,6 +2180,10 @@ void
 Castro::post_restart ()
 {
    BL_PROFILE("Castro::post_restart()");
+
+#ifdef MHD
+   check_cell_spacing(geom);
+#endif
 
 #ifdef AMREX_PARTICLES
    ParticlePostRestart(parent->theRestartFile());

@@ -20,9 +20,13 @@ supported by MHD.
    The MHD solver is still under development and should not be used
    for science simulations.  See the issues in the github repo.
 
-   The MHD solver supports 3-d only.
-
    Currently the MHD solver is single-level only.  AMR support is forthcoming.
+
+.. important::
+
+   The MHD solver supports 3-d only and requires cubic cells even when
+   ``castro.allow_non_unit_aspect_zones = 1``.
+
 
 Equations and Data Structures
 =============================
