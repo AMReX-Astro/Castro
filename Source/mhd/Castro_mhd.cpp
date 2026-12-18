@@ -656,7 +656,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
 
           Real dtdx = dt / dx[0];
 
-          amrex::ParallelFor(nbx,
+          amrex::ParallelFor(mfi.nodaltilebox(0),
           [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
           {
             Bxo_arr(i,j,k) = Bx_arr(i,j,k) + dtdx *
@@ -669,7 +669,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           dtdx = 0.0_rt;
 #endif
 
-          amrex::ParallelFor(nby,
+          amrex::ParallelFor(mfi.nodaltilebox(1),
           [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
           {
             Byo_arr(i,j,k) = By_arr(i,j,k) + dtdx *
@@ -682,7 +682,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           dtdx = 0.0_rt;
 #endif
 
-          amrex::ParallelFor(nbz,
+          amrex::ParallelFor(mfi.nodaltilebox(2),
           [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
           {
             Bzo_arr(i,j,k) = Bz_arr(i,j,k) + dtdx *
