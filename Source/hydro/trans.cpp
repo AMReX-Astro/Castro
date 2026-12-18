@@ -348,7 +348,15 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
         Real rwnewn = rwn - cdtdx * (flux_t(ir,jr,kr,UMZ)   - flux_t(il,jl,kl,UMZ));
         Real renewn = ren - cdtdx * (flux_t(ir,jr,kr,UEDEN) - flux_t(il,jl,kl,UEDEN));
 #ifdef RADIATION
-        runewn = runewn + dmom;
+        if (idir_t == 0) {
+            runewn = runewn + dmom;
+        }
+        else if (idir_t == 1) {
+            rvnewn = rvnewn + dmom;
+        }
+        else {
+            rwnewn = rwnewn + dmom;
+        }
         renewn = renewn + dre;
         Real ernewn[NGROUPS];
         for (int g = 0; g < NGROUPS; ++g) {

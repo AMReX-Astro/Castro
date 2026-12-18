@@ -298,7 +298,12 @@ namespace TwoShock {
 
           } else if (riemann_cg_blend == 1) {
 
-              pstar = ql.p + ( (qr.p - ql.p) - wr * (qr.un - ql.un) ) * wl / (wl + wr);
+              // recompute the Lagrangian sound speeds, since we were using the
+              // inverses in the secant loop
+              const amrex::Real Wl = 1.0 / wl;
+              const amrex::Real Wr = 1.0 / wr;
+
+              pstar = ql.p + ( (qr.p - ql.p) - Wr * (qr.un - ql.un) ) * Wl / (Wl + Wr);
 
           } else if (riemann_cg_blend == 2) {
 

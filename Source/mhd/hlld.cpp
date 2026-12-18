@@ -9,7 +9,8 @@ Castro::hlld(const Box& bx,
              Array4<Real const> const& qleft,
              Array4<Real const> const& qright,
              Array4<Real> const& flx,
-             const int dir) {
+             const int dir,
+             Array4<Real> const& qface) {
 
   // Riemann solve:
 
@@ -147,20 +148,20 @@ Castro::hlld(const Box& bx,
     Real caL  = BL2 / qL(QRHO); // Magnetic Speeds
     Real caR  = BR2 / qR(QRHO);
 
-    Real canL = qL(QMAGN) * qL(QMAGN) / qL(QRHO);
-    Real canR = qR(QMAGN) * qR(QMAGN) / qR(QRHO);
+    Real catL = (qL(QMAGP1) * qL(QMAGP1) + qL(QMAGP2) * qL(QMAGP2)) / qL(QRHO);
+    Real catR = (qR(QMAGP1) * qR(QMAGP1) + qR(QMAGP2) * qR(QMAGP2)) / qR(QRHO);
 
     // fast waves
     // cf as in equation (3) of HLLD paper (Miyoshi and Kusano)
 
-    Real cfL2 = std::sqrt(0.5_rt * ((asL + caL) + std::sqrt((asL + caL)*(asL + caL) - 4.0_rt * asL * canL)));
-    Real cfR = std::sqrt(0.5_rt * ((asR + caR) + std::sqrt((asR + caR)*(asR + caR) - 4.0_rt * asR * canR)));
+    Real cfL = std::sqrt(magnetosonic_speeds(asL, caL, catL).fast);
+    Real cfR = std::sqrt(magnetosonic_speeds(asR, caR, catR).fast);
 
     // Riemann Speeds
     // sL and sR, eq.(12) (Miyoshi and Kusano)
 
-    Real sL = amrex::min(qL(QVELN) - cfL2, qR(QVELN) - cfR);
-    Real sR = amrex::max(qL(QVELN) + cfL2, qR(QVELN) + cfR);
+    Real sL = amrex::min(qL(QVELN) - cfL, qR(QVELN) - cfR);
+    Real sR = amrex::max(qL(QVELN) + cfL, qR(QVELN) + cfR);
 
     // Pressures in the Riemann Fan
 
@@ -392,38 +393,73 @@ Castro::hlld(const Box& bx,
 
     // fluxes (eq 64 and 65)
 
+    // In the fan, p_gas = pst - B^2/2. Use the total pressure jump
+    // across the outer wave so the common normal magnetic pressure
+    // cancels exactly. The transverse field is that of the sampled state.
+    auto star_pressure = [&] (auto const& q, auto const& U, Real speed) {
+      Real dp = q(QRHO) * (speed - q(QVELN)) * (sM - q(QVELN));
+      Real dpmag = 0.5_rt *
+        ((q(QMAGP1) - U(UMAGP1)) * (q(QMAGP1) + U(UMAGP1)) +
+         (q(QMAGP2) - U(UMAGP2)) * (q(QMAGP2) + U(UMAGP2)));
+      return amrex::max(small_pres, q(QPRES) + dp + dpmag);
+    };
+
     // Solve the RP
 
     if (sL > 0.0) {
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = qL(QVELN);
+        qface(i,j,k,MHD_GDPRES) = qL(QPRES);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FL(n);
       }
 
     } else if (sL <= 0.0 && ssL > 0.0) {
       // FsL  = FL + sL*UsL - sL*uL
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = sM;
+        qface(i,j,k,MHD_GDPRES) = star_pressure(qL, UsL, sL);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FL(n) + sL * UsL(n) - sL * uL(n);
       }
 
     } else if (ssL <= 0.0 && sM > 0.0) {
       // FssL = FL + ssL*UssL - (ssL-sL)*UsL - sL*uL
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = sM;
+        qface(i,j,k,MHD_GDPRES) = star_pressure(qL, UssL, sL);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FL(n) + ssL * UssL(n) - (ssL - sL) * UsL(n) - sL * uL(n);
       }
 
     } else if (sM <= 0.0 && ssR > 0.0) {
       // FssR = FR + ssR*UssR - (ssR-sR)*UsR - sR*uR
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = sM;
+        qface(i,j,k,MHD_GDPRES) = star_pressure(qR, UssR, sR);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FR(n) + ssR * UssR(n) - (ssR - sR) * UsR(n) - sR * uR(n);
       }
 
     } else if (ssR <= 0.0 && sR > 0.0) {
       // FsR  = FR + sR*UsR - sR*uR
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = sM;
+        qface(i,j,k,MHD_GDPRES) = star_pressure(qR, UsR, sR);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FR(n) + sR * UsR(n) - sR * uR(n);
       }
 
     } else {
+      if (qface) {
+        qface(i,j,k,MHD_GDUN) = qR(QVELN);
+        qface(i,j,k,MHD_GDPRES) = qR(QPRES);
+      }
       for (int n = 0; n < NUM_STATE+3; n++) {
         flx(i,j,k,n) = FR(n);
       }
