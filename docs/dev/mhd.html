@@ -156,8 +156,12 @@ supported by MHD.</p>
 <p class="admonition-title">Note</p>
 <p>The MHD solver is still under development and should not be used
 for science simulations.  See the issues in the github repo.</p>
-<p>The MHD solver supports 3-d only.</p>
 <p>Currently the MHD solver is single-level only.  AMR support is forthcoming.</p>
+</div>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>The MHD solver supports 3-d only and requires cubic cells even when
+<code class="docutils literal notranslate"><span class="pre">castro.allow_non_unit_aspect_zones</span> <span class="pre">=</span> <span class="pre">1</span></code>.</p>
 </div>
 </section>
 <section id="equations-and-data-structures">
