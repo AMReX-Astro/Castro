@@ -1,7 +1,7 @@
 # `LoopAdvection`
 
 This is the magnetic loop advection test from Gardiner & Stone (2005).
-a magnentic flux frozen into a uniform medium (constant denstiy and
+a magnentic flux frozen into a uniform medium (constant density and
 pressure) is advected for one period.  The vector potential is
 initialized in the z-direction, making the field have x and y
 components.
