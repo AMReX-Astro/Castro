@@ -270,6 +270,7 @@
                          amrex::MultiFab& ext_src);
 
 
+#ifdef TRUE_SDC
 ///
 /// Construct thermal sources at old timestep
 ///
@@ -283,26 +284,13 @@
 
 
 ///
-/// Construct thermal sources at new timestep
-///
-/// @param source       MultiFab to save sources to
-/// @param state_old    Old state
-/// @param state_new    New state
-/// @param time         current time
-/// @param dt           timestep
-///
-    void construct_new_thermo_source(amrex::MultiFab& source, const amrex::MultiFab& state_old,
-                                     amrex::MultiFab& state_new, amrex::Real time, amrex::Real dt);
-
-
-///
 /// Fill ``ext_src`` with thermal sources
 ///
 /// @param state_in    input state
 /// @param thermo_src  MultiFab to fill with sources
 ///
     void fill_thermo_source(const amrex::MultiFab& state_in, amrex::MultiFab& thermo_src);
-
+#endif
 
 ///
 /// Construct axisymmetric geometry source at old timestep

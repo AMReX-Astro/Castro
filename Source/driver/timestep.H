@@ -222,14 +222,9 @@ namespace timestep {
                 Real cz;
 
                 if (e > 0_rt) {
-                  Real cad = bcx*bcx * rhoInv;
-                  eos_soundspeed_mhd(cx, as, ca, cad);
-
-                  cad = bcy*bcy * rhoInv;
-                  eos_soundspeed_mhd(cy, as, ca, cad);
-
-                  cad = bcz*bcz * rhoInv;
-                  eos_soundspeed_mhd(cz, as, ca, cad);
+                  cx = std::sqrt(magnetosonic_speeds(as, ca, (bcy*bcy + bcz*bcz) * rhoInv).fast);
+                  cy = std::sqrt(magnetosonic_speeds(as, ca, (bcx*bcx + bcz*bcz) * rhoInv).fast);
+                  cz = std::sqrt(magnetosonic_speeds(as, ca, (bcx*bcx + bcy*bcy) * rhoInv).fast);
 
                 } else {
                   cx = 0.0_rt;
