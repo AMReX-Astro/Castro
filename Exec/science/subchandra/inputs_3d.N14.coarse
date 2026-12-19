@@ -11,15 +11,11 @@ geometry.prob_hi   =  8.192e9   8.192e9   8.192e9
 
 amr.n_cell         = 512 512 512
 
-amr.max_level      = 2       # maximum level number allowed
-
 # with jumps of 4 can get species interpolation issues in rare
 # instances in the low density regions, so we'll do piecewise-constant
 # interpolation, since we don't really care about the coarse state.
 
 castro.state_interp_order = 0
-
-amr.subcycling_mode = None
 
 castro.hydro_memory_footprint_ratio = 3
 
