@@ -1147,14 +1147,14 @@ in the momentum equation.</p>
 <p>The default is to use the solver based on an unpublished Colella,
 Glaz, &amp; Ferguson manuscript (it also appears in <span class="bibtex-citation" id="id12">[<a class="reference internal" href="zreferences.html#id15" title="Richard B. Pember, Jeffrey A. Greenough, and Phillip Colella. An adaptive, higher-order godunov method for gas dynamics in three-dimensional orthogonal curvilinear coordinates. In unknown. 1996.">9</a>]</span>),
 as described in the original Castro paper <span class="bibtex-citation" id="id13">[<a class="reference internal" href="zreferences.html#id4" title="A. S. Almgren, V. E. Beckner, J. B. Bell, M. S. Day, L. H. Howell, C. C. Joggerst, M. J. Lijewski, A. Nonaka, M. Singer, and M. Zingale. CASTRO: A New Compressible Astrophysical Solver. I. Hydrodynamics and Self-gravity. ApJ, 715:1221-1238, June 2010. doi:10.1088/0004-637X/715/2/1221.">20</a>]</span>.</p>
-<p>The Colella &amp; Glaz solver is iterative, and two runtime parameters are used
+<p>The Colella &amp; Glaz solver is iterative, and three runtime parameters are used
 to control its behavior:</p>
 <ul>
-<li><p><code class="docutils literal notranslate"><span class="pre">castro.cg_maxiter</span></code> : number of iterations for CG algorithm
+<li><p><code class="docutils literal notranslate"><span class="pre">castro.riemann_shock_maxiter</span></code> : number of iterations for CG algorithm
 (Integer; default: 12)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">castro.cg_tol</span></code> : tolerance for CG solver when solving
+<li><p><code class="docutils literal notranslate"><span class="pre">castro.riemann_pstar_tol</span></code> : tolerance for CG solver when solving
 for the “star” state (Real; default: 1.0e-5)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">castro.cg_blend</span></code> : this controls what happens if the root
+<li><p><code class="docutils literal notranslate"><span class="pre">castro.riemann_cg_blend</span></code> : this controls what happens if the root
 finding in the CG solver fails. There is a nonlinear equation to find
 the pressure in the <em>star</em> region from the jump conditions for a
 shock (this is the two-shock approximation—the left and right states
@@ -1167,9 +1167,11 @@ printed and the code aborts with a failure</p></li>
 <li><p>1 : revert to the original guess for p-star and carry
 through on the remainder of the Riemann solve. This is almost like
 dropping down to the CGF solver. The p-star used is very approximate.</p></li>
-<li><p>2 : switch to bisection and do an additional cg_maxiter
-iterations to find the root. Sometimes this can work where the
-secant method fails.</p></li>
+<li><p>2 : on CPU builds, use the pressure range of the last six secant
+iterates (all five when <code class="docutils literal notranslate"><span class="pre">castro.riemann_shock_maxiter</span> <span class="pre">=</span> <span class="pre">5</span></code>).
+If an endpoint is the root, use it directly. Otherwise the residuals
+must have opposite signs or the solver reports an error. Bisection
+takes at most <code class="docutils literal notranslate"><span class="pre">5</span> <span class="pre">*</span> <span class="pre">castro.riemann_shock_maxiter</span></code> iterations.</p></li>
 </ul>
 </li>
 </ul>

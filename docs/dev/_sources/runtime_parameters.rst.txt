@@ -108,8 +108,8 @@ namespace: ``castro``
 | ``riemann_cg_blend``                       | for the Colella \& Glaz Riemann solver, what to do if we do | 2                           |
 |                                            | not converge to a solution for the star state. 0 = do       |                             |
 |                                            | nothing; print iterations and exit 1 = revert to the        |                             |
-|                                            | original guess for p-star 2 = do a bisection search for     |                             |
-|                                            | another 2 * riemann_shock_maxiter iterations.               |                             |
+|                                            | original guess for p-star 2 = do a bisection search for up  |                             |
+|                                            | to 5 * riemann_shock_maxiter iterations.                    |                             |
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``use_flattening``                         | flatten the reconstructed profiles around shocks to prevent | 1                           |
 |                                            | them from becoming too thin                                 |                             |

@@ -167,10 +167,7 @@
 <li class="toctree-l2"><a class="reference internal" href="problem__tagging_8H.html">File problem_tagging.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rad__util_8H.html">File rad_util.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="reconstruction_8H.html">File reconstruction.H</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">File riemann_2shock_solvers.H</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#_CPPv48TwoShock"><code class="docutils literal notranslate"><span class="pre">TwoShock</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">File riemann_2shock_solvers.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="riemann__constants_8H.html">File riemann_constants.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="riemann__solvers_8H.html">File riemann_solvers.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="riemann__type_8H.html">File riemann_type.H</a></li>
@@ -220,60 +217,6 @@
              
   <section id="file-riemann-2shock-solvers-h">
 <h1>File riemann_2shock_solvers.H<a class="headerlink" href="#file-riemann-2shock-solvers-h" title="Link to this heading"></a></h1>
-<dl class="cpp type">
-<dt class="sig sig-object cpp" id="_CPPv48TwoShock">
-<span id="_CPPv38TwoShock"></span><span id="_CPPv28TwoShock"></span><span id="TwoShock"></span><span class="target" id="namespaceTwoShock"></span><span class="k"><span class="pre">namespace</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TwoShock</span></span></span><a class="headerlink" href="#_CPPv48TwoShock" title="Link to this definition"></a><br /></dt>
-<dd><div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-functions">Functions</p>
-<dl class="cpp function">
-<dt class="sig sig-object cpp">
-<span class="target" id="namespaceTwoShock_1adfe1a5f24976eea9ac7c4b25b93f734a"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_FORCE_INLINE</span> <span class="pre">void</span> <span class="pre">wsqge</span> <span class="pre">(const</span> <span class="pre">amrex::Real</span> <span class="pre">p,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">v,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gam,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gdot,</span> <span class="pre">amrex::Real</span> <span class="pre">&amp;gstar,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gmin,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gmax,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">csq,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">pstar,</span> <span class="pre">amrex::Real</span> <span class="pre">&amp;wsq)</span></span></dt>
-<dd></dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp">
-<span class="target" id="namespaceTwoShock_1a5fbcffdc229f78f684b0851712f9aad9"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_FORCE_INLINE</span> <span class="pre">void</span> <span class="pre">pstar_bisection</span> <span class="pre">(amrex::Real</span> <span class="pre">&amp;pstar_lo,</span> <span class="pre">amrex::Real</span> <span class="pre">&amp;pstar_hi,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">ul,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">pl,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">taul,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gamel,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">clsql,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">ur,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">pr,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">taur,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gamer,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">clsqr,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gdot,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gmin,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">gmax,</span> <span class="pre">const</span> <span class="pre">int</span> <span class="pre">lriemann_shock_maxiter,</span> <span class="pre">const</span> <span class="pre">amrex::Real</span> <span class="pre">lriemann_pstar_tol,</span> <span class="pre">amrex::Real</span> <span class="pre">&amp;pstar,</span> <span class="pre">amrex::Real</span> <span class="pre">&amp;gamstar,</span> <span class="pre">bool</span> <span class="pre">&amp;converged,</span> <span class="pre">amrex::GpuArray&lt;</span> <span class="pre">amrex::Real,</span> <span class="pre">riemann_constants::PSTAR_BISECT_FACTOR</span> <span class="pre">*riemann_constants::HISTORY_SIZE</span> <span class="pre">&gt;</span> <span class="pre">&amp;pstar_hist_extra)</span></span></dt>
-<dd></dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp">
-<span class="target" id="namespaceTwoShock_1ae88bc86c9144dbe6aec2d0b10e95b50d"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_INLINE</span> <span class="pre">void</span> <span class="pre">riemanncg</span> <span class="pre">(const</span> <span class="pre">RiemannState</span> <span class="pre">&amp;ql,</span> <span class="pre">const</span> <span class="pre">RiemannState</span> <span class="pre">&amp;qr,</span> <span class="pre">const</span> <span class="pre">RiemannAux</span> <span class="pre">&amp;raux,</span> <span class="pre">RiemannState</span> <span class="pre">&amp;qint)</span></span></dt>
-<dd><p>The Colella-Glaz Riemann solver for pure hydrodynamics. This is a two shock approximate state Riemann solver.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>bx</strong> – the box to operate over </p></li>
-<li><p><strong>ql</strong> – the left interface state </p></li>
-<li><p><strong>qr</strong> – the right interface state </p></li>
-<li><p><strong>qaux_arr</strong> – the auxiliary state </p></li>
-<li><p><strong>qint</strong> – the full Godunov state on the interface </p></li>
-<li><p><strong>idir</strong> – coordinate direction for the solve (0 = x, 1 = y, 2 = z) </p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp">
-<span class="target" id="namespaceTwoShock_1aef0caae930c163bcba7ea3ff1e67aac1"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_INLINE</span> <span class="pre">void</span> <span class="pre">riemannus</span> <span class="pre">(const</span> <span class="pre">RiemannState</span> <span class="pre">&amp;ql,</span> <span class="pre">const</span> <span class="pre">RiemannState</span> <span class="pre">&amp;qr,</span> <span class="pre">const</span> <span class="pre">RiemannAux</span> <span class="pre">&amp;raux,</span> <span class="pre">RiemannState</span> <span class="pre">&amp;qint)</span></span></dt>
-<dd><p>The Colella-Glaz-Ferguson Riemann solver for hydrodynamics and radiation hydrodynamics. This is a two shock approximate state Riemann solver.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>bx</strong> – the box to operate over </p></li>
-<li><p><strong>ql</strong> – the left interface state </p></li>
-<li><p><strong>qr</strong> – the right interface state </p></li>
-<li><p><strong>qaux_arr</strong> – the auxiliary state </p></li>
-<li><p><strong>qint</strong> – the full Godunov state on the interface </p></li>
-<li><p><strong>lambda_int</strong> – the radiation flux limiter on the interface </p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-</div>
-</dd></dl>
-
 </section>
 
 
