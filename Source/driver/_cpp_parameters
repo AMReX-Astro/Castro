@@ -27,6 +27,11 @@ do_reflux                    bool          1
 # drivers
 update_sources_after_reflux  bool          1
 
+# Recompute old source ghosts from filled state for Cartesian CTU with
+# source_term_predictor=0 and only gravity, rotation, and/or sponge sources.
+# Avoids interpolating full old sources with new-time source correctors.
+recompute_source_ghosts      bool          1
+
 # Castro was originally written assuming dx = dy = dz.  This assumption is
 # enforced at runtime.  Setting allow_non_unit_aspect_zones = 1 opts out.
 allow_non_unit_aspect_zones  bool          0

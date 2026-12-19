@@ -63,6 +63,7 @@
 ///
 /// Construct the old-time source
 ///
+/// @param ng       number of ghost cells for local gravity/rotation sources
 /// @param src      integer corresponding to source type to construct
 /// @param source   MultiFab to save sources to
 /// @param state    State data
@@ -72,7 +73,7 @@
 ///
     void construct_old_source(int src, amrex::MultiFab& source,
                               amrex::MultiFab& state,
-                              amrex::Real time, amrex::Real dt);
+                              amrex::Real time, amrex::Real dt, int ng = 0);
 
 ///
 /// Construct new time sources

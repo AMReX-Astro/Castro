@@ -191,6 +191,26 @@ never regrid for any level. Note that this is not compatible with
 ``amr.regrid_on_restart = 1``.
 
 
+Source ghost cells
+------------------
+
+``castro.recompute_source_ghosts`` (boolean, default: ``1``) evaluates
+old-time source terms in fine-level ghost cells from the filled state.
+This avoids temporal interpolation between full old-time forces and
+new-time update correctors during AMR subcycling. It applies to Cartesian
+CTU runs with ``castro.source_term_predictor = 0`` whose active sources
+are gravity, rotation, and/or the sponge. The old sponge source is zero;
+its implicit update remains a new-time operation.
+
+Other source combinations and integration methods retain the existing
+source interpolation. In particular, runs with active thermal diffusion
+are not repaired by this option: evaluating its source in ghost cells
+also requires extending the temperature and conductivity stencils.
+Set ``castro.recompute_source_ghosts = 0`` to
+restore that interpolation in all configurations. Reflux and AMR time
+subcycling can remain enabled with this option.
+
+
 Other parameters
 ----------------
 

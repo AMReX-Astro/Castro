@@ -112,6 +112,40 @@ Castro::do_old_sources(
 
     const Real strt_time = ParallelDescriptor::second();
 
+    // Source_Type holds full old sources but new-time update correctors.
+    // These cannot be interpolated in time to fill fine-level ghosts.
+    // For local sources, evaluate the old source on the already filled state.
+    // The old sponge source is zero, so no ghost construction is needed for it.
+    bool rebuild_ghosts = recompute_source_ghosts && level > 0 &&
+        geom.IsCartesian() && time_integration_method == CornerTransportUpwind &&
+        source_term_predictor == 0;
+    bool have_local_source = false;
+    for (int n = 0; n < num_src; ++n) {
+        if (!source_flag(n)) {
+            continue;
+        }
+        // A local source can be evaluated in each ghost cell from the
+        // filled state and physical fields, without a spatial stencil or
+        // time interpolation of Source_Type. Gravity and rotation qualify;
+        // the old sponge source also qualifies because it is identically zero.
+        // Every active source must qualify before we can skip the source fill.
+        bool local_source = false;
+#ifdef GRAVITY
+        local_source = local_source || n == grav_src;
+#endif
+#ifdef ROTATION
+        local_source = local_source || n == rot_src;
+#endif
+#ifdef SPONGE
+        local_source = local_source || n == sponge_src;
+#endif
+        have_local_source = have_local_source || local_source;
+        rebuild_ghosts = rebuild_ghosts && local_source;
+    }
+    rebuild_ghosts = rebuild_ghosts && have_local_source;
+    const int source_ng = rebuild_ghosts ? source.nGrow() : 0;
+    AMREX_ALWAYS_ASSERT(state_old.nGrow() >= source_ng);
+
     // Construct the old-time sources.
 
     source.setVal(0.0, source.nGrow());
@@ -121,7 +155,7 @@ Castro::do_old_sources(
     }
 
     for (int n = 0; n < num_src; ++n) {
-        construct_old_source(n, source, state_old, time, dt);
+        construct_old_source(n, source, state_old, time, dt, source_ng);
     }
 
     if (apply_to_state) {
@@ -138,7 +172,9 @@ Castro::do_old_sources(
 
     if (castro::time_integration_method == CornerTransportUpwind ||
         castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
-        AmrLevel::FillPatch(*this, source, source.nGrow(), time, Source_Type, 0, NSRC);
+        if (!rebuild_ghosts) {
+            AmrLevel::FillPatch(*this, source, source.nGrow(), time, Source_Type, 0, NSRC);
+        }
     }
 
     // Optionally print out diagnostic information about how much
@@ -279,11 +315,12 @@ Castro::do_new_sources (Real time, Real dt)
 }
 
 void
-Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real time, Real dt)
+Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real time, Real dt, int ng)
 {
     BL_PROFILE("Castro::construct_old_source()");
 
     BL_ASSERT(src >= 0 && src < num_src);
+    amrex::ignore_unused(ng);
 
     switch(src) {
 
@@ -324,13 +361,13 @@ Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real
 
 #ifdef GRAVITY
     case grav_src:
-        construct_old_gravity_source(source, state_in, time, dt);
+        construct_old_gravity_source(source, state_in, time, dt, ng);
         break;
 #endif
 
 #ifdef ROTATION
     case rot_src:
-        construct_old_rotation_source(source, state_in, time, dt);
+        construct_old_rotation_source(source, state_in, time, dt, ng);
         break;
 #endif
 

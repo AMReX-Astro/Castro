@@ -23,8 +23,9 @@
 /// @param state    Old state
 /// @param time     current time
 /// @param dt       timestep
+/// @param ng       number of source ghost cells to construct
 ///
-    void construct_old_gravity_source(amrex::MultiFab& source, amrex::MultiFab& state, amrex::Real time, amrex::Real dt);
+    void construct_old_gravity_source(amrex::MultiFab& source, amrex::MultiFab& state, amrex::Real time, amrex::Real dt, int ng = 0);
 
 
 ///

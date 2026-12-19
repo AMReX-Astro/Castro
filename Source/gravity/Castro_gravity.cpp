@@ -297,7 +297,7 @@ Castro::construct_new_gravity (Real time)
     }
 }
 
-void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, Real time, Real dt)
+void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, Real time, Real dt, int ng)
 {
 
     amrex::ignore_unused(time);
@@ -312,6 +312,9 @@ void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, 
         return;
     }
 
+    AMREX_ALWAYS_ASSERT(source.nGrow() >= ng && state_in.nGrow() >= ng);
+    AMREX_ALWAYS_ASSERT(grav_old.nGrow() >= ng);
+
     // Gravitational source term for the time-level n data.
 
 #ifdef HYBRID_MOMENTUM
@@ -325,7 +328,7 @@ void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, 
 #endif
     for (MFIter mfi(state_in, TilingIfNotGPU()); mfi.isValid(); ++mfi)
     {
-        const Box& bx = mfi.tilebox();
+        const Box& bx = mfi.growntilebox(ng);
 
         Array4<Real const> const uold = state_in.array(mfi);
         Array4<Real const> const grav = grav_old.array(mfi);

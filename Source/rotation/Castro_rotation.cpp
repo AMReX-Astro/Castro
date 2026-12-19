@@ -4,7 +4,7 @@
 using namespace amrex;
 
 void
-Castro::construct_old_rotation_source(MultiFab& source, MultiFab& state_in, Real time, Real dt)
+Castro::construct_old_rotation_source(MultiFab& source, MultiFab& state_in, Real time, Real dt, int ng)
 {
 
     amrex::ignore_unused(time);
@@ -20,12 +20,14 @@ Castro::construct_old_rotation_source(MultiFab& source, MultiFab& state_in, Real
 
     }
 
+    AMREX_ALWAYS_ASSERT(source.nGrow() >= ng && state_in.nGrow() >= ng);
+
 #ifdef _OPENMP
 #pragma omp parallel
 #endif
     for (MFIter mfi(state_in, TilingIfNotGPU()); mfi.isValid(); ++mfi)
     {
-        const Box& bx = mfi.tilebox();
+        const Box& bx = mfi.growntilebox(ng);
 
         rsrc(bx, state_in.array(mfi), source.array(mfi), dt);
 
