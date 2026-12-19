@@ -1,5 +1,7 @@
 #include <iomanip>
 
+#include <numbers>
+
 #include <Castro.H>
 #include <Castro_util.H>
 
@@ -329,6 +331,8 @@ Castro::gwstrain (Real time,
         return;
     }
 
+    constexpr amrex::Real c_light_4 = amrex::Math::powi<4>(C::c_light);
+
     GeometryData geomdata = geom.data();
 
     MultiFab& S_new = get_new_data(State_Type);
@@ -400,7 +404,8 @@ Castro::gwstrain (Real time,
 
             GpuArray<Real, 3> pos{r};
 #ifdef ROTATION
-            pos = inertial_rotation(r, time);
+            auto omega = get_omega_vec(geomdata, j);
+            pos = inertial_rotation(r, omega, time);
 #endif
 
             // For constructing the velocity in the inertial frame, we need to
@@ -431,7 +436,7 @@ Castro::gwstrain (Real time,
 
             GpuArray<Real, 3> inertial_g{g};
 #ifdef ROTATION
-            inertial_g = inertial_rotation(g, time);
+            inertial_g = inertial_rotation(g, omega, time);
 #endif
 
             // Absorb the factor of 2 outside the integral into the zone mass, for efficiency.
@@ -464,11 +469,11 @@ Castro::gwstrain (Real time,
                 // We also need to then divide by the volume by 2*pi since
                 // it has already been integrated out.
 
-                dM /= (2.0_rt * M_PI);
+                dM /= (2.0_rt * std::numbers::pi);
 
-                dQtt(0,0) += dM * (2.0_rt * M_PI) * (inertial_vel[1] * inertial_vel[1] + pos[1] * inertial_g[1]);
-                dQtt(1,1) += dM * M_PI * (inertial_vel[0] * inertial_vel[0] + pos[0] * g[0]);
-                dQtt(2,2) += dM * M_PI * (inertial_vel[0] * inertial_vel[0] + pos[0] * g[0]);
+                dQtt(0,0) += dM * (2.0_rt * std::numbers::pi) * (inertial_vel[1] * inertial_vel[1] + pos[1] * inertial_g[1]);
+                dQtt(1,1) += dM * std::numbers::pi * (inertial_vel[0] * inertial_vel[0] + pos[0] * g[0]);
+                dQtt(2,2) += dM * std::numbers::pi * (inertial_vel[0] * inertial_vel[0] + pos[0] * g[0]);
 
             }
 
@@ -535,7 +540,7 @@ Castro::gwstrain (Real time,
 
         Real r = std::sqrt(dist[0] * dist[0] + dist[1] * dist[1] + dist[2] * dist[2]);
 
-        Real n[3] = {dist[0] / r, dist[1] / r, dist[2] / r};
+        const Real n[3] = {dist[0] / r, dist[1] / r, dist[2] / r};
 
         // Projection operator onto the unit vector n.
 
@@ -571,7 +576,7 @@ Castro::gwstrain (Real time,
 
         for (int j = 0; j < 3; ++j) {   // NOLINT(modernize-loop-convert)
             for (int i = 0; i < 3; ++i) {
-                h[j][i] *= 2.0_rt * C::Gconst / (std::pow(C::c_light, 4) * r);
+                h[j][i] *= 2.0_rt * C::Gconst / (c_light_4 * r);
             }
         }
 

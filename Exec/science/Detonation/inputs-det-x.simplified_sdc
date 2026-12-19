@@ -26,6 +26,7 @@ castro.time_integration_method = 3
 castro.ppm_type = 1
 castro.ppm_temp_fix = 0
 
+castro.disable_shock_burning = 1
 castro.transverse_reset_density = 1
 
 castro.use_flattening = 1
@@ -94,7 +95,5 @@ amr.refine.tempgrad.field_name = Temp
 
 integrator.rtol_spec = 1.e-8
 integrator.rtol_enuc = 1.e-8
-
-network.use_tables = 1
 
 integrator.jacobian = 1

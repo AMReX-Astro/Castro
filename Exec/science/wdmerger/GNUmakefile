@@ -17,13 +17,16 @@ USE_ROTATION ?= TRUE
 USE_MODEL_PARSER = TRUE
 NUM_MODELS = 2
 
+# Disable burning in shocks
+USE_SHOCK_VAR = TRUE
+
 # define the location of the CASTRO top directory
 CASTRO_HOME  ?= ../../..
 
-# Turn on hybrid momentum, but note that it only is used in 3D at present.
+# Turn on hybrid momentum? but note that it only is used in 3D at present.
 
 ifeq ($(DIM), 3)
-  USE_HYBRID_MOMENTUM ?= TRUE
+  USE_HYBRID_MOMENTUM ?= FALSE
 endif
 
 # Set the default integrator for the burner.
@@ -34,7 +37,7 @@ INTEGRATOR_DIR ?= VODE
 
 COMP ?= gnu
 
-# This sets the EOS directory in $(MICROPHYSICS_HOME)/eos
+# This sets the EOS directory in $(MICROPHYSICS_HOME)/EOS
 
 EOS_DIR ?= helmholtz
 

@@ -7,7 +7,7 @@
 using namespace amrex;
 
 void
-Castro::apply_source_to_state(MultiFab& target_state, MultiFab& source, Real dt, int ng)
+Castro::apply_source_to_state(MultiFab& target_state, const MultiFab& source, Real dt, int ng)
 {
     BL_PROFILE("Castro::apply_source_to_state()");
 
@@ -48,23 +48,16 @@ Castro::source_flag(int src)
         } else {
             return false;
         }
-#ifndef MHD
-    case thermo_src:
-        if (time_integration_method == SpectralDeferredCorrections) {
-            return true;
-        } else {
-          return false;
-        }
-#else
+#ifdef TRUE_SDC
     case thermo_src:
         return true;
 #endif
 
     case geom_src:
-        if (geom.Coord() == 1) {
-          return true;
-        } else {
+        if (geom.Coord() == 0 || use_geom_source == 0) {
           return false;
+        } else {
+          return true;
         }
 
 #ifdef DIFFUSION
@@ -159,14 +152,16 @@ Castro::do_old_sources(
     if (verbose > 0)
     {
         const int IOProc   = ParallelDescriptor::IOProcessorNumber();
-        Real      run_time = ParallelDescriptor::second() - strt_time;
+        amrex::Real run_time = ParallelDescriptor::second() - strt_time;
+        amrex::Real llevel = level;
 
 #ifdef BL_LAZY
         Lazy::QueueReduction( [=] () mutable {
 #endif
         ParallelDescriptor::ReduceRealMax(run_time,IOProc);
 
-        amrex::Print() << "Castro::do_old_sources() time = " << run_time << " on level " << level << "\n" << "\n";
+        amrex::Print() << "Castro::do_old_sources() time = " << run_time
+                       << " on level " << llevel << "\n" << "\n";
 #ifdef BL_LAZY
         });
 #endif
@@ -242,15 +237,16 @@ Castro::do_new_sources(
 
     if (verbose > 0)
     {
-        const int IOProc   = ParallelDescriptor::IOProcessorNumber();
-        Real      run_time = ParallelDescriptor::second() - strt_time;
+        const int IOProc = ParallelDescriptor::IOProcessorNumber();
+        amrex::Real run_time = ParallelDescriptor::second() - strt_time;
+        amrex::Real llevel = level;
 
 #ifdef BL_LAZY
         Lazy::QueueReduction( [=] () mutable {
 #endif
         ParallelDescriptor::ReduceRealMax(run_time,IOProc);
 
-        amrex::Print() << "Castro::do_new_sources() time = " << run_time << " on level " << level << "\n" << "\n";
+        amrex::Print() << "Castro::do_new_sources() time = " << run_time << " on level " << llevel << "\n" << "\n";
 #ifdef BL_LAZY
         });
 #endif
@@ -301,9 +297,11 @@ Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real
         construct_old_ext_source(source, state_in, time, dt);
         break;
 
+#ifdef TRUE_SDC
     case thermo_src:
         construct_old_thermo_source(source, state_in, time, dt);
         break;
+#endif
 
     case geom_src:
         construct_old_geom_source(source, state_in, time, dt);
@@ -360,12 +358,6 @@ Castro::construct_new_source(int src, MultiFab& source, MultiFab& state_old, Mul
     case ext_src:
         construct_new_ext_source(source, state_old, state_new, time, dt);
         break;
-
-#ifdef MHD
-    case thermo_src:
-        construct_new_thermo_source(source, state_old, state_new, time, dt);
-        break;
-#endif
 
     case geom_src:
         construct_new_geom_source(source, state_old, state_new, time, dt);
@@ -512,7 +504,7 @@ Castro::evaluate_and_print_source_change (const MultiFab& source, Real dt, const
 void
 Castro::print_all_source_changes(Real dt, bool is_new)
 {
-    MultiFab& source = is_new ? get_new_data(Source_Type) : get_old_data(Source_Type);
+    const MultiFab& source = is_new ? get_new_data(Source_Type) : get_old_data(Source_Type);
 
     std::string source_name = is_new? "new-time sources" : "old-time sources";
 
@@ -554,23 +546,23 @@ Castro::pre_advance_operators (Real time, Real dt)  // NOLINT(readability-conver
     MultiFab& old_source = get_old_data(Source_Type);
 
     FArrayBox shk(The_Async_Arena());
-    FArrayBox q(The_Async_Arena()), qaux(The_Async_Arena());
+    FArrayBox q_tmp(The_Async_Arena()), qaux_tmp(The_Async_Arena());
 
     for (MFIter mfi(Sborder, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
         const Box& bx = mfi.tilebox();
-        const Box& obx = mfi.growntilebox(1);
+        const Box& obx = amrex::grow(bx, 1);
 
         shk.resize(bx, 1);
 #ifdef RADIATION
-        q.resize(obx, NQ);
+        q_tmp.resize(obx, NQ);
 #else
-        q.resize(obx, NQTHERM);
+        q_tmp.resize(obx, NQTHERM);
 #endif
-        qaux.resize(obx, NQAUX);
+        qaux_tmp.resize(obx, NQAUX);
 
         Array4<Real> const shk_arr = shk.array();
-        Array4<Real> const q_arr = q.array();
-        Array4<Real> const qaux_arr = qaux.array();
+        Array4<Real> const q_arr = q_tmp.array();
+        Array4<Real> const qaux_arr = qaux_tmp.array();
 
         Array4<Real const> const Sborder_old_arr = Sborder.array(mfi);
         Array4<Real> const S_old_arr = S_old.array(mfi);
@@ -637,15 +629,15 @@ Castro::pre_hydro_operators (Real time, Real dt)  // NOLINT(readability-convert-
 
     advance_status status {};
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
     // The SDC reactive source ghost cells on coarse levels might not
     // be in sync due to any average down done, so fill them here.
 
-    MultiFab& react_src = get_new_data(Simplified_SDC_React_Type);
+    if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+        MultiFab& react_src = get_new_data(Simplified_SDC_React_Type);
 
-    AmrLevel::FillPatch(*this, react_src, react_src.nGrow(), time + dt, Simplified_SDC_React_Type, 0, react_src.nComp());
-#endif
+        AmrLevel::FillPatch(*this, react_src, react_src.nGrow(), time + dt, Simplified_SDC_React_Type, 0, react_src.nComp());
+    }
 #endif
 
     return status;

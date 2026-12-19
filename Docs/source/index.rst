@@ -29,6 +29,7 @@ https://github.com/amrex-astro/Castro
    regridding
    visualization
    faq
+   performance
 
 .. toctree::
    :maxdepth: 1
@@ -64,8 +65,11 @@ https://github.com/amrex-astro/Castro
 .. namespacelist
 
 .. toctree::
+   :maxdepth: 1
    :caption: References
 
+   citing
+   changes
    zreferences
 
 Indices and tables
@@ -76,4 +80,3 @@ Indices and tables
 .. * :ref:`modindex`
 
 * :ref:`search`
-

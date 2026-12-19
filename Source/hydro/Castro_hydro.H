@@ -9,16 +9,6 @@
 #endif
 
 ///
-/// Calculate primitive variables from given conserved variables
-///
-/// @param u        MultiFab of conserved variables
-/// @param q        MultiFab to save primitive variables to
-/// @param qaux     MultiFab of auxiliary variables
-/// @param time     Current time
-///
-    void cons_to_prim(amrex::MultiFab& u, amrex::MultiFab& q, amrex::MultiFab& qaux, const amrex::Real time);
-
-///
 /// convert the conservative state cell averages to primitive cell
 /// averages with 4th order accuracy
 ///
@@ -76,8 +66,12 @@
 /// for the primitive variable equations, S(q).
 ///
 /// @param bx      the box to operate over
+/// @param dt      timestep
 /// @param q_arr   primitive variable state array
-/// @param src     conserved source array
+/// @param old_src conserved source array
+#ifndef TRUE_SDC
+/// @param src_corr source correction array
+#endif
 /// @param srcQ    primitive variable source array
 ///
     void src_to_prim(const amrex::Box& bx, const Real dt,
@@ -95,9 +89,9 @@
 /// @param bx        the box to operate over
 /// @param time      current time
 /// @param uin       input conserved state
-/// @param Bx        x-component of magentic field (if USE_MHD=TRUE)
-/// @param By        y-component of magentic field (if USE_MHD=TRUE)
-/// @param Bz        z-component of magentic field (if USE_MHD=TRUE)
+/// @param Bx        x-component of magnetic field (if USE_MHD=TRUE)
+/// @param By        y-component of magnetic field (if USE_MHD=TRUE)
+/// @param Bz        z-component of magnetic field (if USE_MHD=TRUE)
 /// @param Erin      radiation energy (if USE_RAD=TRUE)
 /// @param lam       radiation flux limiter (if USE_RAD=TRUE)
 /// @param q_arr     output primitive state
@@ -209,6 +203,8 @@
 ///
 /// @param bx       the box to operate over
 /// @param vbx      the valid region box (excludes ghost cells)
+/// @param U_arr    the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr    the primitive variable state
 /// @param qaux_arr the auxiliary state
 /// @param srcQ     the source terms for the primitive variable equations
@@ -218,7 +214,8 @@
 /// @param qyp      right interface state in y, q_{i,j-1/2,k,R}
 /// @param qzm      left interface state in z, q_{i,j,k-1/2,L}
 /// @param qzp      right interface state in z, q_{i,j,k-1/2,R}
-/// @param dloga    the geometric factor d(log area)
+/// @param dlogaX   the geometric factor d(log area) in x (r) dir
+/// @param dlogaY   the geometric factor d(log area) in y (theta) dir
 /// @param dt       timestep
 ///
     void ctu_ppm_states(const amrex::Box& bx, const amrex::Box& vbx,
@@ -238,7 +235,10 @@
                         amrex::Array4<amrex::Real> const& qzp,
 #endif
 #if AMREX_SPACEDIM < 3
-                        amrex::Array4<amrex::Real const> const& dloga,
+                        amrex::Array4<amrex::Real const> const& dlogaX,
+#endif
+#if AMREX_SPACEDIM == 2
+                        amrex::Array4<amrex::Real const> const& dlogaY,
 #endif
                         const amrex::Real dt);
 
@@ -250,6 +250,8 @@
 ///
 /// @param bx       the box to operate over
 /// @param vbx      the valid region box (excludes ghost cells)
+/// @param U_arr    the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr    the primitive variable state
 /// @param qaux_arr the auxiliary state
 /// @param srcQ     the source terms for the primitive variable equations
@@ -259,7 +261,8 @@
 /// @param qyp      right interface state in y, q_{i,j-1/2,k,R}
 /// @param qzm      left interface state in z, q_{i,j,k-1/2,L}
 /// @param qzp      right interface state in z, q_{i,j,k-1/2,R}
-/// @param dloga    the geometric factor d(log area)
+/// @param dlogaX   the geometric factor d(log area) in x (r) dir
+/// @param dlogaY   the geometric factor d(log area) in y (theta) dir
 /// @param dt       timestep
 ///
     void ctu_plm_states(const amrex::Box& bx, const amrex::Box& vbx,
@@ -279,7 +282,10 @@
                         amrex::Array4<amrex::Real> const& qzp,
 #endif
 #if AMREX_SPACEDIM < 3
-                        amrex::Array4<amrex::Real const> const& dloga,
+                        amrex::Array4<amrex::Real const> const& dlogaX,
+#endif
+#if AMREX_SPACEDIM == 2
+                        amrex::Array4<amrex::Real const> const& dlogaY,
 #endif
                         const amrex::Real dt);
 
@@ -292,6 +298,8 @@
 ///
 /// @param bx       the box to operate over
 /// @param vbx      the valid region box (excludes ghost cells)
+/// @param U_arr    the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr    the primitive variable state
 /// @param qaux_arr the auxiliary state
 /// @param srcQ     the source terms for the primitive variable equations
@@ -301,7 +309,8 @@
 /// @param qyp      right interface state in y, q_{i,j-1/2,k,R}
 /// @param qzm      left interface state in z, q_{i,j,k-1/2,L}
 /// @param qzp      right interface state in z, q_{i,j,k-1/2,R}
-/// @param dloga    the geometric factor d(log area)
+/// @param dlogaX   the geometric factor d(log area) in x (r) dir
+/// @param dlogaY   the geometric factor d(log area) in y (theta) dir
 /// @param dt       timestep
 ///
     void ctu_ppm_rad_states(const amrex::Box& bx, const amrex::Box& vbx,
@@ -321,7 +330,10 @@
                             amrex::Array4<amrex::Real> const& qzp,
 #endif
 #if AMREX_SPACEDIM < 3
-                            amrex::Array4<amrex::Real const> const& dloga,
+                            amrex::Array4<amrex::Real const> const& dlogaX,
+#endif
+#if AMREX_SPACEDIM == 2
+                            amrex::Array4<amrex::Real const> const& dlogaY,
 #endif
                             const amrex::Real dt);
 #endif
@@ -337,6 +349,7 @@
 /// @param idir        coordinate direction (0 = x, 1 = y, 2 = z)
 /// @param q_arr       the primitive variable state
 /// @param flatn_arr   flattening coefficient
+/// @param src_q_arr   source terms for the primitive variable equations
 /// @param dq          slope of the primitive variables
 /// @param qm          left interface state, e.g., q_{i-1/2,j,k,L}
 /// @param qp          right interface state, e.g., q_{i-1/2,j,k,R}
@@ -386,7 +399,8 @@
 /// @param area0   area of x faces
 /// @param area1   area of y faces
 /// @param area2   area of z faces
-/// @param q0      Godunuv state on x faces
+/// @param q0      Godunov state on x faces
+/// @param q1      Godunov state on y faces
 /// @param vol     cell volume
 ///
     void mol_consup(const amrex::Box& bx,
@@ -412,6 +426,9 @@
 #endif
 #if AMREX_SPACEDIM <= 2
                     amrex::Array4<amrex::Real const> const& q0,
+#if AMREX_SPACEDIM == 2
+                    amrex::Array4<amrex::Real const> const& q1,
+#endif
 #endif
                     amrex::Array4<amrex::Real const> const& vol);
 
@@ -450,7 +467,7 @@
 /// @param area_t    face area in the idir_t direction
 /// @param vol       cell volume
 /// @param hdt       1/2 * timestep
-/// @param cdt       weight * timestep, where the weight comes from the CTU algorithm
+/// @param cdtdx     weighted timestep over cell width from the CTU algorithm
 ///
      void trans_single(const amrex::Box& bx,
                        int idir_t, int idir_n,
@@ -488,7 +505,7 @@
 /// @param area_t    face area in the idir_t direction
 /// @param vol       cell volume
 /// @param hdt       1/2 * timestep
-/// @param cdt       weight * timestep, where the weight comes from the CTU algorithm
+/// @param cdtdx     weighted timestep over cell width from the CTU algorithm
 ///
      void actual_trans_single(const amrex::Box& bx,
                               int idir_t, int idir_n, int d,
@@ -526,7 +543,6 @@
 /// @param rflux_t2  radiation flux in the idir_t2 direction
 /// @param q_t1      Godunov state in the idir_t1 direction
 /// @param q_t2      Godunov state in the idir_t2 direction
-/// @param hdt       1/2 * timestep
 /// @param cdtdx_t1  weight * timestep in idir_t1 direction
 /// @param cdtdx_t2  weight * timestep in idir_t2 direction
 ///
@@ -567,8 +583,6 @@
 /// @param rflux_t2  radiation flux in the idir_t2 direction
 /// @param q_t1      Godunov state in the idir_t1 direction
 /// @param q_t2      Godunov state in the idir_t2 direction
-/// @param hdt       1/2 * timestep
-/// @param cdtdx_n   weight * timestep in idir_n direction
 /// @param cdtdx_t1  weight * timestep in idir_t1 direction
 /// @param cdtdx_t2  weight * timestep in idir_t2 direction
 ///
@@ -596,6 +610,8 @@
 ///
 /// @param bx        the box to operate over
 /// @param idir      coordinate direction of the interface (0 = x, 1 = y, 2 = z)
+/// @param U_arr     the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr     primitive variable state
 /// @param qaux_arr  the auxiliary state
 /// @param srcQ      primitive variable equation source terms
@@ -621,18 +637,20 @@
                    const amrex::Real dt);
 
 ///
-/// Reconstruct the primitive state as pieceeise linear, integrate under them,
+/// Reconstruct the primitive state as piecewise linear, integrate under them,
 /// and perform the characteristic tracing to get the interface states.
 /// This is for the CTU hydrodynamics scheme.
 ///
 /// @param bx           the box to operate over
 /// @param idir         coordinate direction of the interface (0 = x, 1 = y, 2 = z)
+/// @param U_arr        the conserved variable state
+/// @param rho_inv_arr  the inverse density array
 /// @param q_arr        primitive variable state
 /// @param qaux_arr     the auxiliary state
+/// @param SrcQ         primitive variable equation source terms
 /// @param qm           left interface state (e.g., q_{i-1/2,j,k,L})
 /// @param qp           right interface state (e.g., q_{i-1/2,j,k,R})
 /// @param dloga        geometric factor dlog(area)
-/// @param srcQ         primitive variable equation source terms
 /// @param vbx          the valid region box (excluding ghost cells)
 /// @param dt           timestep
 ///
@@ -658,6 +676,8 @@
 ///
 /// @param bx        the box to operate over
 /// @param idir      coordinate direction of the interface (0 = x, 1 = y, 2 = z)
+/// @param U_arr     the conserved variable state
+/// @param rho_inv_arr the inverse density array
 /// @param q_arr     primitive variable state
 /// @param qaux_arr  the auxiliary state
 /// @param srcQ      primitive variable equation source terms
@@ -687,7 +707,6 @@
 /// in update so it can be applied later to advance the state
 ///
 /// @param bx      the box to operate over
-/// @param shk     the shock flag
 /// @param U_new   the new hydrodynamics conserved state
 /// @param flux0   flux in the x direction
 /// @param qx      Godunov state in the x direction
@@ -782,9 +801,6 @@
 
 
     void scale_flux(const amrex::Box& bx,
-#if AMREX_SPACEDIM == 1
-                    amrex::Array4<amrex::Real const> const& qint,
-#endif
                     amrex::Array4<amrex::Real> const& flux,
                     amrex::Array4<amrex::Real const> const& area,
                     const amrex::Real dt);
@@ -839,7 +855,7 @@
 ///
 /// @param state        Current state
 /// @param source       MultiFab to save source to
-/// @param mult_factor
+/// @param mult_factor scaling factor applied to the source terms
 ///
     void fill_hybrid_hydro_source(amrex::MultiFab& source, const amrex::MultiFab& state, const amrex::Real mult_factor);
 
@@ -895,31 +911,37 @@
                               amrex::Array4<amrex::Real> const& F,
                               const int idir, const bool is_avg);
 
+    static
     void make_cell_center(const Box& bx,
                           Array4<Real const> const& U,
                           Array4<Real> const& U_cc,
                           GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void make_cell_center_in_place(const Box& bx,
                                    Array4<Real> const& U,
                                    Array4<Real> const& tmp,
                                    GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void compute_lap_term(const Box& bx,
                           Array4<Real const> const& U,
                           Array4<Real> const& lap, const int ncomp,
                           GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void make_fourth_average(const Box& bx,
                              Array4<Real> const& q,
                              Array4<Real const> const& q_bar,
                              GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void make_fourth_in_place(const Box& bx,
                               Array4<Real> const& q,
                               Array4<Real> const& tmp,
                               GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi);
 
+    static
     void make_fourth_in_place_n(const Box& bx,
                                 Array4<Real> const& q, const int ncomp,
                                 Array4<Real> const& tmp,

@@ -10,6 +10,8 @@ nfrac                real          0.0_rt         y
 
 ofrac                real          0.0_rt         y
 
+nefrac               real          0.0_rt         y
+
 w_T                  real          5.e-4_rt       y
 
 center_T             real          0.3_rt         y
@@ -30,6 +32,8 @@ in14                 integer       -1
 
 io16                 integer       -1
 
+ine20                integer       -1
+
 xn                   real          0.0_rt         n     nspec
 
 ambient_dens         real         0.0_rt
@@ -43,3 +47,7 @@ ambient_e_r          real         0.0_rt
 mu_p                 real         -6.0_rt         y
 
 mu_n                 real         -11.0_rt        y
+
+# abort when the detonation reaches this fraction of the domain
+det_domain_abort   real         0.95            y
+

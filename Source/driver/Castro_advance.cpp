@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <climits>
+#include <format>
 
 #include <problem_initialize_state_data.H>
 
@@ -48,7 +49,7 @@ Castro::advance (Real time,
 
     wall_time_start = ParallelDescriptor::second();
 
-    MultiFab::RegionTag amrlevel_tag("AmrLevel_Level_" + std::to_string(level));
+    MultiFab::RegionTag amrlevel_tag(std::format("AmrLevel_Level_{}", level));
 
     Real dt_new = dt;
 
@@ -206,7 +207,7 @@ Castro::initialize_do_advance (Real time, Real dt)
 
     // Check for NaN's.
 
-    MultiFab& S_old = get_old_data(State_Type);
+    const MultiFab& S_old = get_old_data(State_Type);
 
     check_for_nan(S_old);
 
@@ -229,10 +230,21 @@ Castro::initialize_do_advance (Real time, Real dt)
 
     if (castro::check_dt_before_advance && !is_first_step_on_this_level) {
         int is_new = 0;
-        Real old_dt = estTimeStep(is_new);
+
+        // We only display the estTimeStep output if the validity check fails
+        std::string estTimeStep_output;
+
+        Real old_dt;
+
+        {
+            CoutRedirection redirection;
+            old_dt = estTimeStep(is_new);
+            estTimeStep_output = redirection.getCapturedOutput();
+        }
 
         if (castro::change_max * old_dt < dt) {
             status.success = false;
+            std::cout << estTimeStep_output;
             status.reason = "pre-advance timestep validity check failed";
         }
     }
@@ -253,7 +265,7 @@ Castro::finalize_do_advance (Real time, Real dt)
 
     // Check if this timestep violated our stability criteria. Our idea is,
     // if the timestep created a velocity v and sound speed at the new time
-    // such that (v+c) * dt / dx < CFL / change_max, where CFL is the user's
+    // such that (v+c) * dt / dx > CFL * change_max, where CFL is the user's
     // chosen timestep constraint and change_max is the factor that determines
     // how much the timestep can change during an advance, consider the advance
     // to have failed. This prevents the timestep from shrinking too much,
@@ -276,10 +288,21 @@ Castro::finalize_do_advance (Real time, Real dt)
 
             if (do_validity_check) {
                 int is_new = 1;
-                Real new_dt = estTimeStep(is_new);
+
+                // We only display the estTimeStep output if the validity check fails
+                std::string estTimeStep_output;
+
+                Real new_dt;
+
+                {
+                    CoutRedirection redirection;
+                    new_dt = estTimeStep(is_new);
+                    estTimeStep_output = redirection.getCapturedOutput();
+                }
 
                 if (castro::change_max * new_dt < dt) {
                     status.success = false;
+                    std::cout << estTimeStep_output;
                     status.reason = "post-advance timestep validity check failed";
                     return status;
                 }
@@ -626,7 +649,12 @@ Castro::finalize_advance()
     }
 #endif
 
-    // Record how many zones we have advanced.
+    // Each level is finalized separately, even when advanced together.
+    // Count only this level's zones in the cumulative performance statistic.
+
+    num_zones_advanced += static_cast<Real>(grids.numPts()) / static_cast<Real>(getLevel(0).grids.numPts());
+
+    // For the per-advance timing report, count all levels advanced together.
 
     int max_level_to_advance = level;
 
@@ -639,8 +667,6 @@ Castro::finalize_advance()
     for (int lev = level; lev <= max_level_to_advance; ++lev) {
         num_pts_advanced += getLevel(lev).grids.numPts();
     }
-
-    num_zones_advanced += static_cast<Real>(num_pts_advanced) / static_cast<Real>(getLevel(0).grids.numPts());
 
     Real wall_time = ParallelDescriptor::second() - wall_time_start;
 
