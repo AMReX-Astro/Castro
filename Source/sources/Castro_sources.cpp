@@ -114,12 +114,12 @@ Castro::do_old_sources(
 
     // Source_Type holds full old sources but new-time update correctors.
     // These cannot be interpolated in time to fill fine-level ghosts.
-    // For local sources, evaluate the old source on the already filled state.
+    // For supported sources, evaluate the old source on the already filled state.
     // The old sponge source is zero, so no ghost construction is needed for it.
     bool rebuild_ghosts = recompute_source_ghosts && level > 0 &&
         geom.IsCartesian() && time_integration_method == CornerTransportUpwind &&
         source_term_predictor == 0;
-    bool have_local_source = false;
+    bool have_supported_source = false;
     for (int n = 0; n < num_src; ++n) {
         if (!source_flag(n)) {
             continue;
@@ -128,7 +128,9 @@ Castro::do_old_sources(
         // filled state and physical fields, without a spatial stencil or
         // time interpolation of Source_Type. Gravity and rotation qualify;
         // the old sponge source also qualifies because it is identically zero.
-        // Every active source must qualify before we can skip the source fill.
+        // Diffusion also qualifies when the filled state includes the extra
+        // cell needed by its stencil. Every active source must support ghost
+        // construction before we can skip the source fill.
         bool local_source = false;
 #ifdef GRAVITY
         local_source = local_source || n == grav_src;
@@ -139,10 +141,14 @@ Castro::do_old_sources(
 #ifdef SPONGE
         local_source = local_source || n == sponge_src;
 #endif
-        have_local_source = have_local_source || local_source;
-        rebuild_ghosts = rebuild_ghosts && local_source;
+        bool stencil_source = false;
+#ifdef DIFFUSION
+        stencil_source = n == diff_src && state_old.nGrow() > source.nGrow();
+#endif
+        have_supported_source = have_supported_source || local_source || stencil_source;
+        rebuild_ghosts = rebuild_ghosts && (local_source || stencil_source);
     }
-    rebuild_ghosts = rebuild_ghosts && have_local_source;
+    rebuild_ghosts = rebuild_ghosts && have_supported_source;
     const int source_ng = rebuild_ghosts ? source.nGrow() : 0;
     AMREX_ALWAYS_ASSERT(state_old.nGrow() >= source_ng);
 
@@ -348,7 +354,7 @@ Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real
     case diff_src:
         if (!(time_integration_method == SpectralDeferredCorrections)) {
           // for MOL or SDC, we'll compute a diffusive flux in the MOL routine
-          construct_old_diff_source(source, state_in, time, dt);
+          construct_old_diff_source(source, state_in, time, dt, ng);
         }
         break;
 #endif

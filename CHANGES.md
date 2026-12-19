@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+  * Extend ``castro.recompute_source_ghosts`` to CTU thermal diffusion,
+    including mixed gravity/rotation/sponge sources and both diffusion
+    operators. (PR number pending.)
+
   * Recompute CTU gravity, rotation, and sponge source ghosts from the
     filled state to avoid interpolating full forces with correctors at
     coarse-fine interfaces; add ``castro.recompute_source_ghosts``.

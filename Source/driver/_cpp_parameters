@@ -28,7 +28,8 @@ do_reflux                    bool          1
 update_sources_after_reflux  bool          1
 
 # Recompute old source ghosts from filled state for Cartesian CTU with
-# source_term_predictor=0 and only gravity, rotation, and/or sponge sources.
+# source_term_predictor=0 and gravity, rotation, sponge, and/or diffusion
+# sources, with enough filled state cells for the source stencils.
 # Avoids interpolating full old sources with new-time source correctors.
 recompute_source_ghosts      bool          1
 

@@ -199,13 +199,17 @@ old-time source terms in fine-level ghost cells from the filled state.
 This avoids temporal interpolation between full old-time forces and
 new-time update correctors during AMR subcycling. It applies to Cartesian
 CTU runs with ``castro.source_term_predictor = 0`` whose active sources
-are gravity, rotation, and/or the sponge. The old sponge source is zero;
-its implicit update remains a new-time operation.
+are gravity, rotation, the sponge, and/or thermal diffusion. The old
+sponge source is zero; its implicit update remains a new-time operation.
+Diffusion source ghosts use the centered divergence of conductive fluxes
+on the filled state, with one extra state layer for temperature and
+conductivity. This supports both direct and MLMG diffusion: the selected
+operator and boundary treatment are unchanged on valid cells.
 
 Other source combinations and integration methods retain the existing
-source interpolation. In particular, runs with active thermal diffusion
-are not repaired by this option: evaluating its source in ghost cells
-also requires extending the temperature and conductivity stencils.
+source interpolation. Diffusion also requires at least one more filled
+state ghost cell than source ghost cells; configurations without that
+extra layer retain source interpolation.
 Set ``castro.recompute_source_ghosts = 0`` to
 restore that interpolation in all configurations. Reflux and AMR time
 subcycling can remain enabled with this option.

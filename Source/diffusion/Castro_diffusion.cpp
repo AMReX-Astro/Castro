@@ -2,13 +2,14 @@
 #include <Castro.H>
 
 #include <diffusion_util.H>
+#include <AMReX_BoxList.H>
 
 using std::string;
 
 #include <Diffusion.H>
 
 void
-Castro::construct_old_diff_source(MultiFab& source, MultiFab& state_in, Real time, Real dt)
+Castro::construct_old_diff_source(MultiFab& source, MultiFab& state_in, Real time, Real dt, int ng)
 {
     BL_PROFILE("Castro::construct_old_diff_source()");
 
@@ -16,9 +17,86 @@ Castro::construct_old_diff_source(MultiFab& source, MultiFab& state_in, Real tim
 
     const Real strt_time = ParallelDescriptor::second();
 
+    // Compute valid-cell sources with the selected direct or MLMG operator.
+    // The extra ghost construction below leaves these values unchanged.
     MultiFab TempDiffTerm(grids, dmap, 1, 0);
 
     add_temp_diffusion_to_source(source, state_in, TempDiffTerm, time);
+
+    if (diffuse_temp && ng > 0) {
+        // do_old_sources() requests ng source ghosts when recomputation is
+        // enabled. Evaluate the full old-time diffusion source here: temporal
+        // interpolation of Source_Type would mix a full old source with a
+        // new-time corrector, which represents a different quantity.
+        //
+        // state_in is Sborder, already filled and cleaned at this fine-level
+        // time. Each source cell needs temperature and conductivity one cell
+        // farther out to form its face fluxes. Thus ng source ghosts require
+        // at least ng + 1 state ghosts (normally three and four in CTU).
+        AMREX_ALWAYS_ASSERT(source.nGrow() >= ng);
+        AMREX_ALWAYS_ASSERT(state_in.nGrow() >= ng + 1);
+
+#ifdef AMREX_USE_OMP
+#pragma omp parallel
+#endif
+        for (MFIter mfi(source, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const Box bx = mfi.growntilebox(ng);
+            // Subtract the whole valid grid box, including other tiles, so
+            // only ghost cells receive the additional diffusion source.
+            const BoxList ghost_boxes = amrex::boxDiff(bx, mfi.validbox());
+            if (ghost_boxes.isEmpty()) {
+                continue;
+            }
+            const Box state_box = amrex::grow(bx, 1);
+
+            FArrayBox temperature(state_box, 1, The_Async_Arena());
+            FArrayBox conductivity_cc(state_box, 1, The_Async_Arena());
+            FArrayBox diff_term(bx, 1, The_Async_Arena());
+            // The shared divergence routine accumulates into this buffer.
+            diff_term.setVal<RunOn::Device>(0.0_rt);
+
+            // Use the same filled state for temperature and cell-centered
+            // conductivity, including its density, energy, and composition.
+            auto const u = state_in.const_array(mfi);
+            auto const temp = temperature.array();
+            amrex::ParallelFor(state_box,
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept {
+                temp(i,j,k) = u(i,j,k,UTEMP);
+            });
+            fill_temp_cond(state_box, u, conductivity_cc.array());
+
+            // Average conductivity to the two faces of each source cell,
+            // using the same averaging as the valid-cell diffusion operator.
+            Array<FArrayBox, AMREX_SPACEDIM> conductivity_face;
+            GpuArray<Array4<Real const>, AMREX_SPACEDIM> face_arrays;
+            for (int idir = 0; idir < AMREX_SPACEDIM; ++idir) {
+                const Box faces = amrex::surroundingNodes(bx, idir);
+                conductivity_face[idir] = FArrayBox(faces, 1, The_Async_Arena());
+                fill_temp_cond_face(faces, idir, conductivity_cc.const_array(),
+                                    conductivity_face[idir].array());
+                face_arrays[idir] = conductivity_face[idir].const_array();
+            }
+
+            auto const diff = diff_term.array();
+            auto const src = source.array(mfi);
+            for (const Box& ghost_box : ghost_boxes) {
+                // Extend div(k grad T) onto the filled state ghosts. This
+                // centered stencil supplies source ghosts even when MLMG is
+                // selected: MLMG still handles valid cells and their boundary
+                // treatment, and is not applied outside the valid grid box.
+                apply_temp_diffusion_operator(ghost_box, geom, temperature.const_array(),
+                                               face_arrays, diff);
+                // Heat conduction supplies the same volumetric energy rate
+                // to internal and total energy. Add it to any gravity/rotation
+                // contributions already present in these source ghosts.
+                amrex::ParallelFor(ghost_box,
+                [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept {
+                    src(i,j,k,UEDEN) += diff(i,j,k);
+                    src(i,j,k,UEINT) += diff(i,j,k);
+                });
+            }
+        }
+    }
 
     if (verbose > 1)
     {
@@ -51,7 +129,9 @@ Castro::construct_new_diff_source(MultiFab& source, MultiFab& state_old, MultiFa
 
     add_temp_diffusion_to_source(source, state_new, TempDiffTerm, time, mult_factor);
 
-    // Time center the source term.
+    // Store the corrector, (D_new - D_old)/2, since the full old source
+    // was already applied. This is not the instantaneous new-time source
+    // and must not be used as that endpoint in a source ghost interpolation.
 
     mult_factor = -0.5;
     Real old_time = time - dt;
@@ -102,6 +182,10 @@ Castro::getTempDiffusionTerm (Real time, MultiFab& state_in, MultiFab& TempDiffT
 {
     BL_PROFILE("Castro::getTempDiffusionTerm()");
 
+   // This path computes valid-cell diffusion, with the selected operator's
+   // existing coarse-fine and physical boundary treatment. Old-time source
+   // ghosts are constructed separately in construct_old_diff_source().
+
    // Fill coefficients at this level.
    Vector<std::unique_ptr<MultiFab> > coeffs(AMREX_SPACEDIM);
    for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
@@ -145,17 +229,7 @@ Castro::getTempDiffusionTerm (Real time, MultiFab& state_in, MultiFab& TempDiffT
 
                    Array4<Real> const edge_coeff_arr = (*coeffs[idir]).array(mfi);
 
-                   amrex::ParallelFor(nbx,
-                   [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
-                   {
-                       if (idir == 0) {
-                           edge_coeff_arr(i,j,k) = 0.5_rt * (coeff_arr(i,j,k) + coeff_arr(i-1,j,k));
-                       } else if (idir == 1) {
-                           edge_coeff_arr(i,j,k) = 0.5_rt * (coeff_arr(i,j,k) + coeff_arr(i,j-1,k));
-                       } else {
-                           edge_coeff_arr(i,j,k) = 0.5_rt * (coeff_arr(i,j,k) + coeff_arr(i,j,k-1));
-                       }
-                   });
+                   fill_temp_cond_face(nbx, idir, coeff_arr, edge_coeff_arr);
                }
            }
        }
@@ -184,105 +258,12 @@ Castro::getTempDiffusionTerm (Real time, MultiFab& state_in, MultiFab& TempDiffT
 #endif
        for (MFIter mfi(Temperature, TilingIfNotGPU()); mfi.isValid(); ++mfi)
        {
-           const auto dx = geom.CellSizeArray();
-           const auto dxinv = geom.InvCellSizeArray();
-           const auto problo = geom.ProbLoArray();
-           const int coord = geom.Coord();
-
-           const Box& bx = mfi.tilebox();
-           Array4<Real const> const& Temp_array = Temperature.array(mfi);
-           Array4<Real> const & TempDiff_array = TempDiffTerm.array(mfi);
-
-           // edged based k_th in different averaging direction.
-           Array4<const Real> const edge_coeff_x = (*coeffs[0]).array(mfi);
-#if AMREX_SPACEDIM >= 2
-           Array4<const Real> const edge_coeff_y = (*coeffs[1]).array(mfi);
-#endif
-#if AMREX_SPACEDIM == 3
-           Array4<const Real> const edge_coeff_z = (*coeffs[2]).array(mfi);
-#endif
-
-           ParallelFor(bx,
-           [=] AMREX_GPU_DEVICE (int i, int j, int k)
-           {
-               for (int idir = 0; idir < AMREX_SPACEDIM; ++idir) {
-                   int il = i;
-                   int jl = j;  // NOLINT(misc-confusable-identifiers)
-                   int kl = k;
-
-                   int ir = i;
-                   int jr = j;
-                   int kr = k;
-
-                   Real dxinv2 = dxinv[idir]*dxinv[idir];
-                   Real kth_r;
-                   Real kth_l;
-
-                   if (idir == 0) {
-                       il = i - 1;
-                       ir = i + 1;
-                       kth_r = edge_coeff_x(ir,jr,kr);
-                       kth_l = edge_coeff_x(i ,j ,k);
-                   }
-#if AMREX_SPACEDIM >= 2
-                   else if (idir == 1) {
-                       jl = j - 1;
-                       jr = j + 1;
-                       kth_r = edge_coeff_y(ir,jr,kr);
-                       kth_l = edge_coeff_y(i ,j ,k);
-                   }
-#endif
-#if AMREX_SPACEDIM == 3
-                   else {
-                       kl = k - 1;
-                       kr = k + 1;
-                       kth_r = edge_coeff_z(ir,jr,kr);
-                       kth_l = edge_coeff_z(i ,j ,k);
-                   }
-#endif
-
-#if AMREX_SPACEDIM < 3
-                   // Apply geometric terms for curvilinear coordinates
-
-                   if ((coord != 0) && (idir == 0)) {
-                       // In curilinear radial direction
-
-                       Real rr = problo[idir] + static_cast<Real>(ir) * dx[idir];
-                       Real rl = problo[idir] + static_cast<Real>(i) * dx[idir];
-                       Real rc = problo[idir] + (static_cast<Real>(i) + 0.5_rt) * dx[idir];
-
-                       if (coord == 1) {
-                           // Cylindrical radial equation looks like: 1/r d(r kth dT/dr)/dr
-
-                           kth_r *= rr;
-                           kth_l *= rl;
-                           dxinv2 *= 1.0_rt / rc;
-                       } else {
-                           // Spherical radial equation looks like: 1/r^2 d(r^2 kth dT/dr)/dr
-
-                           kth_r *= rr * rr;
-                           kth_l *= rl * rl;
-                           dxinv2 *= 1.0_rt / (rc * rc) ;
-                       }
-                   } else if ((coord == 2) && (idir == 1)) {
-                       // In spherical theta direction
-                       // Spherical theta equation looks like: 1/r^2 sin(θ) d(sin(θ) kth dT/dθ)/dθ
-
-                       Real rc = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0];
-                       Real thetar = problo[idir] + static_cast<Real>(jr) * dx[idir];
-                       Real thetal = problo[idir] + static_cast<Real>(j) * dx[idir];
-                       Real thetac = problo[idir] + (static_cast<Real>(j) + 0.5_rt) * dx[idir];
-
-                       kth_r *= std::sin(thetar);
-                       kth_l *= std::sin(thetal);
-                       dxinv2 *= 1.0_rt / (rc * rc * std::sin(thetac));
-                   }
-#endif
-                   TempDiff_array(i,j,k) += dxinv2 *
-                       (kth_r * (Temp_array(ir,jr,kr) - Temp_array(i ,j ,k )) -
-                        kth_l * (Temp_array(i ,j ,k ) - Temp_array(il,jl,kl)));
-               }
-           });
+           GpuArray<Array4<Real const>, AMREX_SPACEDIM> face_arrays;
+           for (int idir = 0; idir < AMREX_SPACEDIM; ++idir) {
+               face_arrays[idir] = coeffs[idir]->const_array(mfi);
+           }
+           apply_temp_diffusion_operator(mfi.tilebox(), geom, Temperature.const_array(mfi),
+                                          face_arrays, TempDiffTerm.array(mfi));
        }
    }
 }

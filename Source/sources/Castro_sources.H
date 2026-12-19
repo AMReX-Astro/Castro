@@ -63,7 +63,7 @@
 ///
 /// Construct the old-time source
 ///
-/// @param ng       number of ghost cells for local gravity/rotation sources
+/// @param ng       number of ghost cells for supported source constructors
 /// @param src      integer corresponding to source type to construct
 /// @param source   MultiFab to save sources to
 /// @param state    State data
