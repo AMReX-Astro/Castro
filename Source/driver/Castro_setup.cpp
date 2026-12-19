@@ -1,5 +1,8 @@
 #include <cstdio>
 
+#include <array>
+#include <format>
+
 #include <AMReX_LevelBld.H>
 #include <AMReX_ParmParse.H>
 #include <Castro.H>
@@ -31,8 +34,7 @@ namespace {
     // Components are:
     //  Interior, Inflow, Outflow,  Symmetry,     SlipWall,     NoSlipWall
     //
-    int scalar_bc[] =
-    {
+    constexpr std::array<int, 6> scalar_bc{
         amrex::BCType::int_dir,
         amrex::BCType::ext_dir,
         amrex::BCType::foextrap,
@@ -41,8 +43,7 @@ namespace {
         amrex::BCType::reflect_even
     };
 
-    int norm_vel_bc[] =
-    {
+    constexpr std::array<int, 6> norm_vel_bc{
         amrex::BCType::int_dir,
         amrex::BCType::ext_dir,
         amrex::BCType::foextrap,
@@ -51,8 +52,7 @@ namespace {
         amrex::BCType::reflect_odd
     };
 
-    int tang_vel_bc[] =
-    {
+    constexpr std::array<int, 6> tang_vel_bc{
         amrex::BCType::int_dir,
         amrex::BCType::ext_dir,
         amrex::BCType::foextrap,
@@ -62,8 +62,7 @@ namespace {
     };
 
 #ifdef MHD
-    int mag_field_bc[] =
-    {
+    constexpr std::array<int, 6> mag_field_bc{
         amrex::BCType::int_dir,
         amrex::BCType::ext_dir,
         amrex::BCType::foextrap,
@@ -292,7 +291,7 @@ Castro::variableSetUp ()
   // for TRUE_SDC, we don't support retry
   if (use_retry) {
     amrex::Warning("use_retry = 1 is not supported with true SDC.  Disabling");
-    use_retry = 0;
+    use_retry = false;
   }
 #endif
 #endif
@@ -387,17 +386,20 @@ Castro::variableSetUp ()
 
   store_in_checkpoint = true;
   int source_ng = 0;
-  if (time_integration_method == CornerTransportUpwind || time_integration_method == SimplifiedSpectralDeferredCorrections) {
+  if (time_integration_method == CornerTransportUpwind ||
+      time_integration_method == SimplifiedSpectralDeferredCorrections) {  // NOLINT(bugprone-branch-clone)
       source_ng = NUM_GROW_SRC;
-  }
-  else if (time_integration_method == SpectralDeferredCorrections) {
-    if (sdc_order == 2 && use_pslope) {
+  } else if (time_integration_method == SpectralDeferredCorrections) {
+#ifdef SHOCK_VAR
       source_ng = NUM_GROW_SRC;
-    } else {
-      source_ng = 1;
-    }
-  }
-  else {
+#else
+      if (sdc_order == 2 && use_pslope) {
+          source_ng = NUM_GROW_SRC;
+      } else {
+          source_ng = 1;
+      }
+#endif
+  } else {
       amrex::Error("Unknown time_integration_method");
   }
   desc_lst.addDescriptor(Source_Type, IndexType::TheCellType(),
@@ -425,7 +427,6 @@ Castro::variableSetUp ()
                          interp, state_data_extrap, store_in_checkpoint);
 #endif
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
   // For simplified SDC, we want to store the reactions source.
   // these are not traced, so we only need a single ghost cell
@@ -441,7 +442,6 @@ Castro::variableSetUp ()
                              interp, state_data_extrap, store_in_checkpoint);
 
   }
-#endif
 #endif
 
   Vector<BCRec>       bcs(NUM_STATE);
@@ -492,11 +492,9 @@ Castro::variableSetUp ()
 
   for (int i=0; i<NumAdv; ++i)
     {
-      char buf[64];
-      sprintf(buf, "adv_%d", i);
       set_scalar_bc(bc, phys_bc);
       bcs[UFA+i] = bc;
-      name[UFA+i] = string(buf);
+      name[UFA+i] = std::format("adv_{}", i);
     }
 
 
@@ -639,31 +637,29 @@ Castro::variableSetUp ()
 
   if (store_burn_weights) {
 
-#ifdef STRANG
-      burn_weight_names.emplace_back("burn_weights_firsthalf");
-      burn_weight_names.emplace_back("burn_weights_secondhalf");
-#endif
-#ifdef SIMPLIFIED_SDC
-      for (int n = 0; n < sdc_iters+1; n++) {
-          burn_weight_names.emplace_back("burn_weights_iter_" + std::to_string(n+1));
+      if (castro::time_integration_method == CornerTransportUpwind) {
+          burn_weight_names.emplace_back("burn_weights_firsthalf");
+          burn_weight_names.emplace_back("burn_weights_secondhalf");
       }
-#endif
+      else if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+          for (int n = 0; n < sdc_iters+1; n++) {
+              burn_weight_names.emplace_back(std::format("burn_weights_iter_{}", n + 1));
+          }
+      }
   }
 #endif
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
   if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
       for (int i = 0; i < NQ; ++i) {
-          char buf[64];
-          sprintf(buf, "sdc_react_source_%d", i);
           set_scalar_bc(bc,phys_bc);
           replace_inflow_bc(bc);
 
-          desc_lst.setComponent(Simplified_SDC_React_Type,i,std::string(buf),bc,genericBndryFunc);
+          desc_lst.setComponent(Simplified_SDC_React_Type, i,
+                                std::format("sdc_react_source_{}", i),
+                                bc, genericBndryFunc);
       }
   }
-#endif
 #endif
 
 #ifdef RADIATION
@@ -687,7 +683,7 @@ Castro::variableSetUp ()
   }
   else {
       for (int i = 0; i < Radiation::nGroups; i++) {
-        rad_name = "rad" + std::to_string(i);
+        rad_name = std::format("rad{}", i);
         desc_lst
           .setComponent(Rad_Type, i, rad_name, bc,
                         genericBndryFunc);
@@ -984,11 +980,8 @@ Castro::variableSetUp ()
   derive_lst.add("B_z", IndexType::TheCellType(), 1, ca_dermagcenz, the_same_box);
   derive_lst.addComponent("B_z", desc_lst, Mag_Type_z, 0, 1);
 
-//Divergence of B
-  derive_lst.add("Div_B", IndexType::TheCellType(), 1, ca_derdivb, the_same_box);
-  derive_lst.addComponent("Div_B", desc_lst, Mag_Type_x, 0, 1);
-  derive_lst.addComponent("Div_B", desc_lst, Mag_Type_y, 0, 1);
-  derive_lst.addComponent("Div_B", desc_lst, Mag_Type_z, 0, 1);
+  // Castro::derive computes Div_B from the three staggered face fields.
+  derive_lst.add("Div_B", IndexType::TheCellType(), 1);
 
 #endif
 

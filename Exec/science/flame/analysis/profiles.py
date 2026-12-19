@@ -1,15 +1,14 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 
-from __future__ import print_function
 
 import argparse
 import glob
 import sys
 
 import matplotlib
-from matplotlib import ticker
 import numpy as np
 from cycler import cycler
+from matplotlib import ticker
 
 matplotlib.use('agg')
 import matplotlib.pyplot as plt
@@ -28,7 +27,7 @@ def find_files(plist, times):
                 continue
             if ds.current_time >= t:
                 files_to_plot.append(pfile)
-                print(f"plotting {pfile} at t = {t}")
+                print(f"plotting {pfile} at t = {float(ds.current_time):7.3g}")
                 mask[k] = 1.0
                 break
 
@@ -39,7 +38,7 @@ def rgba_to_hex(rgba):
     r = int(rgba[0]*255.0)
     g = int(rgba[1]*255.0)
     b = int(rgba[2]*255.0)
-    return '#{:02X}{:02X}{:02X}'.format(r, g, b)
+    return f'#{r:02X}{g:02X}{b:02X}'
 
 def get_Tev_profile(plotfile):
 
@@ -91,7 +90,7 @@ def doit(pfiles, limitlabels, xmin, xmax):
         time, x, T, enuc, velx = get_Tev_profile(pf)
 
         if index % skiplabels == 0:
-            ax_T.plot(x, T, label="t = {:6.4g} s".format(time))
+            ax_T.plot(x, T, label=f"t = {time:6.4g} s")
         else:
             ax_T.plot(x, T)
 
@@ -109,7 +108,8 @@ def doit(pfiles, limitlabels, xmin, xmax):
         ax_T.set_xlim(xmin, xmax)
 
     max_enuc = np.abs(enuc).max()
-    ax_e.set_yscale("symlog", linthresh=1.e-6 * max_enuc)
+    if max_enuc > 0:
+        ax_e.set_yscale("symlog", linthresh=1.e-6 * max_enuc)
     ax_e.set_ylabel(r"$S_\mathrm{nuc}$ (erg/g/s)")
 
     if xmax > 0:

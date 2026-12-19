@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 
 # run as: ./test1-helm.py castro_exec_dir plotfle
 
@@ -30,7 +30,7 @@ def process(castro_exec_dir, plotfile):
                 analysis_routine = full_dir+"/"+f
                 break
 
-    print("analysis_routine = {}".format(analysis_routine))
+    print(f"analysis_routine = {analysis_routine}")
 
     shutil.copy(analysis_routine, run_dir)
 

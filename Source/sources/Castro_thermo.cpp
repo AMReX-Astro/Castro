@@ -10,12 +10,6 @@ Castro::construct_old_thermo_source(MultiFab& source, MultiFab& state_in,
     amrex::ignore_unused(time);
     amrex::ignore_unused(dt);
 
-#ifndef MHD
-  if (!(time_integration_method == SpectralDeferredCorrections)) {
-      return;
-  }
-#endif
-
   const Real strt_time = ParallelDescriptor::second();
 
   MultiFab thermo_src(grids, dmap, source.nComp(), 0);
@@ -48,76 +42,8 @@ Castro::construct_old_thermo_source(MultiFab& source, MultiFab& state_in,
 
 
 
-void  // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
-Castro::construct_new_thermo_source(MultiFab& source, MultiFab& state_old, MultiFab& state_new,
-                                    Real time, Real dt)
-{
-
-    amrex::ignore_unused(source);
-    amrex::ignore_unused(state_old);
-    amrex::ignore_unused(state_new);
-    amrex::ignore_unused(time);
-    amrex::ignore_unused(dt);
-
-#ifndef MHD
-  if (!(time_integration_method == SpectralDeferredCorrections)) {
-      return;
-  }
-
-  amrex::Abort("you should not get here!");
-#else
-
-  const Real strt_time = ParallelDescriptor::second();
-
-  MultiFab thermo_src(grids, dmap, source.nComp(), 0);
-
-  thermo_src.setVal(0.0);
-
-  fill_thermo_source(state_old, thermo_src);
-
-  Real mult_factor = -0.5;
-
-  MultiFab::Saxpy(source, mult_factor, thermo_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
-
-  //Time center with the new data
-
-  thermo_src.setVal(0.0);
-
-  mult_factor = 0.5;
-
-  //state_new needs ghost cell
-  FillPatchIterator fpi(*this, state_new, 1, time, State_Type, 0, NUM_STATE);
-  MultiFab& grown_state = fpi.get_mf();
-
-  fill_thermo_source(grown_state, thermo_src);
-
-  MultiFab::Saxpy(source, mult_factor, thermo_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
-
-  if (verbose > 1)
-  {
-      const int IOProc   = ParallelDescriptor::IOProcessorNumber();
-      Real      run_time = ParallelDescriptor::second() - strt_time;
-
-#ifdef BL_LAZY
-      Lazy::QueueReduction( [=] () mutable {
-#endif
-      ParallelDescriptor::ReduceRealMax(run_time,IOProc);
-
-      if (ParallelDescriptor::IOProcessor())
-          std::cout << "Castro::construct_new_thermo_source() time = " << run_time << "\n" << "\n";
-#ifdef BL_LAZY
-      });
-#endif
-    }
-
-
-#endif //MHD
-}
-
-
-
 void
-Castro::fill_thermo_source (MultiFab& state_in, MultiFab& thermo_src)
+Castro::fill_thermo_source (const MultiFab& state_in, MultiFab& thermo_src)
 {
 
   // Compute thermodynamic sources for the internal energy equation.

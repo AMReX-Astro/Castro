@@ -77,11 +77,10 @@ Castro::trace_ppm(const Box& bx,
   // working on, since the PPM reconstruction and integration done
   // here is only local to this tile.
 
-  GpuArray<int, NQSRC> do_source_trace;
+  GpuArray<int, NQSRC> do_source_trace{};
 
 
   for (int n = 0; n < NQSRC; n++) {
-    do_source_trace[n] = 0;
 
     // geometric source terms in r-direction for nonCartesian coordinate
     // or theta-direction in spherical coordinate need tracing
@@ -186,9 +185,18 @@ Castro::trace_ppm(const Box& bx,
         flat *= hydro::flatten(i, j, k, q_arr, QPTOT);
 
         if (radiation::flatten_pp_threshold > 0.0) {
-            if ( q_arr(i-1,j,k,QU) + q_arr(i,j-1,k,QV) + q_arr(i,j,k-1,QW) >
-                 q_arr(i+1,j,k,QU) + q_arr(i,j+1,k,QV) + q_arr(i,j,k+1,QW) ) {
+            Real vel_sum_m = q_arr(i-1,j,k,QU);
+            Real vel_sum_p = q_arr(i+1,j,k,QU);
+#if AMREX_SPACEDIM >= 2
+            vel_sum_m += q_arr(i,j-1,k,QV);
+            vel_sum_p += q_arr(i,j+1,k,QV);
+#endif
+#if AMREX_SPACEDIM == 3
+            vel_sum_m += q_arr(i,j,k-1,QW);
+            vel_sum_p += q_arr(i,j,k+1,QW);
+#endif
 
+            if (vel_sum_m > vel_sum_p) {
                 if (q_arr(i,j,k,QPRES) < radiation::flatten_pp_threshold * q_arr(i,j,k,QPTOT)) {
                     flat = 0.0;
                 }
@@ -237,7 +245,13 @@ Castro::trace_ppm(const Box& bx,
     amrex::Real p_m_hse{};
     amrex::Real p_p_hse{};
 
-    if (castro::use_pslope || castro::ppm_well_balanced) {
+    // In fully shock-flattened cells, flatten the full pressure toward the
+    // cell-centered value along with density and internal energy.
+    const bool fully_shock_flattened =
+        castro::ppm_do_limiting &&
+        !castro::first_order_hydro && flat == 0.0_rt;
+
+    if ((castro::use_pslope || castro::ppm_well_balanced) && !fully_shock_flattened) {
         Real trho[nslp];
         Real src[nslp];
 

@@ -36,7 +36,10 @@
                amrex::Array4<amrex::Real> const& U_new,
                amrex::Array4<amrex::Real const> const& flux0,
                amrex::Array4<amrex::Real const> const& flux1,
-               amrex::Array4<amrex::Real const> const& flux2);
+               amrex::Array4<amrex::Real const> const& flux2,
+               amrex::Array4<amrex::Real const> const& qx,
+               amrex::Array4<amrex::Real const> const& qy,
+               amrex::Array4<amrex::Real const> const& qz);
 
     static void
     PrimToCons(const amrex::Box& bx,
@@ -104,7 +107,8 @@
          amrex::Array4<amrex::Real const> const& qleft,
          amrex::Array4<amrex::Real const> const& qright,
          amrex::Array4<amrex::Real> const& flx,
-         const int dir);
+         const int dir,
+         amrex::Array4<amrex::Real> const& qface = {});
 
 
 #endif

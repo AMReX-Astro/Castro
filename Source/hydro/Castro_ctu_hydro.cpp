@@ -52,10 +52,10 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
   MultiFab& S_new = get_new_data(State_Type);
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-  MultiFab& SDC_react_source = get_new_data(Simplified_SDC_React_Type);
-#endif
+  MultiFab tmp_SDC_mf;
+  MultiFab& SDC_react_source = castro::time_integration_method == SimplifiedSpectralDeferredCorrections ?
+                               get_new_data(Simplified_SDC_React_Type) : tmp_SDC_mf;
 #endif
 
   // we will treat the hydro source as any other source term
@@ -456,19 +456,18 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       fab_size += pradial.nBytes();
 #endif
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-      Array4<Real> const sdc_src_arr = SDC_react_source.array(mfi);
-#endif
+      auto sdc_src_arr = castro::time_integration_method == SimplifiedSpectralDeferredCorrections ?
+                         SDC_react_source.array(mfi) : Array4<Real const>{};
 #endif
 
 #if AMREX_SPACEDIM == 1
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-      add_sdc_source_to_states(xbx, 0, dt,
-                               qxm_arr, qxp_arr, sdc_src_arr);
-#endif
+      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+          add_sdc_source_to_states(xbx, 0, dt,
+                                   qxm_arr, qxp_arr, sdc_src_arr);
+      }
 #endif
 
       // compute the fluxes through the x-interface
@@ -584,19 +583,17 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                    areay_arr,
                    vol_arr,
                    hdt, hdtdy);
-
       reset_edge_state_thermo(xbx, ql_arr);
 
       reset_edge_state_thermo(xbx, qr_arr);
 
       // solve the final Riemann problem axross the x-interfaces
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-      add_sdc_source_to_states(xbx, 0, dt,
-                               ql_arr, qr_arr, sdc_src_arr);
-#endif
-
+      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+          add_sdc_source_to_states(xbx, 0, dt,
+                                   ql_arr, qr_arr, sdc_src_arr);
+      }
 #endif
 
       cmpflx_plus_godunov(xbx,
@@ -628,7 +625,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                    areax_arr,
                    vol_arr,
                    hdt, hdtdx);
-
       reset_edge_state_thermo(ybx, ql_arr);
 
       reset_edge_state_thermo(ybx, qr_arr);
@@ -636,11 +632,11 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
       // solve the final Riemann problem axross the y-interfaces
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-      add_sdc_source_to_states(ybx, 1, dt,
-                               ql_arr, qr_arr, sdc_src_arr);
-#endif
+      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+          add_sdc_source_to_states(ybx, 1, dt,
+                                   ql_arr, qr_arr, sdc_src_arr);
+      }
 #endif
 
       cmpflx_plus_godunov(ybx,
@@ -710,7 +706,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdx);
-
       reset_edge_state_thermo(tyxbx, qmyx.array());
 
       reset_edge_state_thermo(tyxbx, qpyx.array());
@@ -736,7 +731,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdx);
-
       reset_edge_state_thermo(tzxbx, qmzx.array());
 
       reset_edge_state_thermo(tzxbx, qpzx.array());
@@ -757,7 +751,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                           qgdnvtmp1_arr,
                           qaux_arr, shk_arr,
                           1, false);
-
       // [lo(1), lo(2), lo(3)-1], [hi(1)+1, hi(2), lo(3)+1]
       const Box& txybx = amrex::grow(xbx, IntVect(AMREX_D_DECL(0,0,1)));
 
@@ -782,7 +775,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdy);
-
       reset_edge_state_thermo(txybx, qmxy.array());
 
       reset_edge_state_thermo(txybx, qpxy.array());
@@ -811,7 +803,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdy);
-
       reset_edge_state_thermo(tzybx, qmzy.array());
 
       reset_edge_state_thermo(tzybx, qpzy.array());
@@ -832,7 +823,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                           qgdnvtmp1_arr,
                           qaux_arr, shk_arr,
                           2, false);
-
       // [lo(1)-1, lo(2)-1, lo(3)], [hi(1)+1, hi(2)+1, lo(3)]
       const Box& txzbx = amrex::grow(xbx, IntVect(AMREX_D_DECL(0,1,0)));
 
@@ -857,7 +847,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdz);
-
       reset_edge_state_thermo(txzbx, qmxz.array());
 
       reset_edge_state_thermo(txzbx, qpxz.array());
@@ -886,7 +875,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdz);
-
       reset_edge_state_thermo(tyzbx, qmyz.array());
 
       reset_edge_state_thermo(tyzbx, qpyz.array());
@@ -954,11 +942,11 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
       reset_edge_state_thermo(xbx, qr_arr);
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-      add_sdc_source_to_states(xbx, 0, dt,
-                               ql_arr, qr_arr, sdc_src_arr);
-#endif
+      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+          add_sdc_source_to_states(xbx, 0, dt,
+                                   ql_arr, qr_arr, sdc_src_arr);
+      }
 #endif
 
 
@@ -1033,11 +1021,11 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
       reset_edge_state_thermo(ybx, qr_arr);
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-      add_sdc_source_to_states(ybx, 1, dt,
-                               ql_arr, qr_arr, sdc_src_arr);
-#endif
+      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+          add_sdc_source_to_states(ybx, 1, dt,
+                                   ql_arr, qr_arr, sdc_src_arr);
+      }
 #endif
 
 
@@ -1114,11 +1102,11 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
       reset_edge_state_thermo(zbx, qr_arr);
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
-      add_sdc_source_to_states(zbx, 2, dt,
-                               ql_arr, qr_arr, sdc_src_arr);
-#endif
+      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+          add_sdc_source_to_states(zbx, 2, dt,
+                                   ql_arr, qr_arr, sdc_src_arr);
+      }
 #endif
 
       // compute the final z fluxes F^z
