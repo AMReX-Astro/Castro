@@ -3,9 +3,6 @@
 
 using namespace amrex;
 
-// Note: pretty much all of these routines below assume that dx(1) = dx(2) = dx(3)
-
-
 void
 Castro::make_cell_center(const Box& bx,
                          Array4<Real const> const& U,
@@ -18,8 +15,8 @@ Castro::make_cell_center(const Box& bx,
   [[maybe_unused]] const auto U_lo = lbound(U);
   [[maybe_unused]] const auto U_hi = ubound(U);
 
-  const auto *lo = bx.loVect();
-  const auto *hi = bx.hiVect();
+  [[maybe_unused]] const auto *lo = bx.loVect();
+  [[maybe_unused]] const auto *hi = bx.hiVect();
 
   AMREX_ASSERT(U_lo.x <= lo[0]-1 && U_hi.x >= hi[0]+1);
 #if AMREX_SPACEDIM >= 2

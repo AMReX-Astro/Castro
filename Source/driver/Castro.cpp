@@ -12,6 +12,7 @@
 #include <ctime>
 #include <memory>
 #include <numbers>
+#include <format>
 
 #include <AMReX_Utility.H>
 #include <AMReX_CONSTANTS.H>
@@ -97,18 +98,18 @@ Vector<Real> Castro::node_weights;
 
 #ifdef GRAVITY
 // the gravity object
-Gravity*     Castro::gravity  = nullptr;
+std::unique_ptr<Gravity> Castro::gravity;
 #endif
 
 #ifdef DIFFUSION
 // the diffusion object
-Diffusion*    Castro::diffusion  = nullptr;
+std::unique_ptr<Diffusion> Castro::diffusion;
 #endif
 
 #ifdef RADIATION
 
 // the radiation object
-Radiation*   Castro::radiation = nullptr;
+std::unique_ptr<Radiation> Castro::radiation;
 #endif
 
 
@@ -160,8 +161,7 @@ Castro::variableCleanUp ()
     if (verbose > 1 && ParallelDescriptor::IOProcessor()) {
       std::cout << "Deleting gravity in variableCleanUp..." << '\n';
     }
-    delete gravity;
-    gravity = nullptr;
+    gravity.reset();
   }
 #endif
 
@@ -170,8 +170,7 @@ Castro::variableCleanUp ()
     if (verbose > 1 && ParallelDescriptor::IOProcessor()) {
       std::cout << "Deleting diffusion in variableCleanUp..." << '\n';
     }
-    delete diffusion;
-    diffusion = nullptr;
+    diffusion.reset();
   }
 #endif
 
@@ -181,8 +180,7 @@ Castro::variableCleanUp ()
       if (report && ParallelDescriptor::IOProcessor()) {
           std::cout << "Deleting radiation in variableCleanUp..." << '\n';
       }
-      delete radiation;
-      radiation = nullptr;
+      radiation.reset();
       if (report && ParallelDescriptor::IOProcessor()) {
           std::cout << "                                        done" << std::endl;
       }
@@ -190,8 +188,7 @@ Castro::variableCleanUp ()
 #endif
 
 #ifdef AMREX_PARTICLES
-  delete TracerPC;
-  TracerPC = 0;
+  TracerPC.reset();
 #endif
 
     desc_lst.clear();
@@ -626,7 +623,7 @@ Castro::read_params ()
         if (ppr.countval("max_level") > 0) {
             int max_level;
             ppr.get("max_level", max_level);
-            BL_ASSERT(max_level <= MAX_LEV);
+            BL_ASSERT(max_level < MAX_LEV);
             info.SetMaxLevel(max_level);
         } else {
             // the default max_level of AMRErrorTagInfo is 1000, but make sure
@@ -697,7 +694,7 @@ Castro::Castro (Amr&            papa,
 {
     BL_PROFILE("Castro::Castro()");
 
-    MultiFab::RegionTag amrlevel_tag("AmrLevel_Level_" + std::to_string(lev));
+    MultiFab::RegionTag amrlevel_tag(std::format("AmrLevel_Level_{}", lev));
 
     buildMetrics();
 
@@ -724,7 +721,7 @@ Castro::Castro (Amr&            papa,
     if (do_grav == 1) {
       // gravity is a static object, only alloc if not already there
       if (gravity == nullptr) {
-        gravity = new Gravity(parent,parent->finestLevel(),&phys_bc, URHO);
+        gravity = std::make_unique<Gravity>(parent, parent->finestLevel(), &phys_bc, URHO);
       }
 
       // Passing numpts_1d at level 0
@@ -755,7 +752,7 @@ Castro::Castro (Amr&            papa,
 #ifdef DIFFUSION
       // diffusion is a static object, only alloc if not already there
       if (diffusion == nullptr) {
-        diffusion = new Diffusion(parent,&phys_bc);
+        diffusion = std::make_unique<Diffusion>(parent, &phys_bc);
       }
 
       diffusion->install_level(level,this,volume,area.data());
@@ -765,8 +762,8 @@ Castro::Castro (Amr&            papa,
     if (do_radiation) {
       if (radiation == nullptr) {
         // radiation is a static object, only alloc if not already there
-        radiation = new Radiation(parent, this);
-        global::the_radiation_ptr = radiation;
+        radiation = std::make_unique<Radiation>(parent, this);
+        global::the_radiation_ptr = radiation.get();
       }
       radiation->regrid(level, grids, dmap);
 
@@ -1015,6 +1012,25 @@ Castro::setTimeLevel (Real time,
 }
 
 
+namespace {
+    void check_cell_spacing (const Geometry& geometry)
+    {
+        // make sure dx = dy = dz -- that's all we guarantee to support
+        const auto dx = geometry.CellSizeArray();
+        for (int dir = 1; dir < AMREX_SPACEDIM; ++dir) {
+            if (std::abs(dx[dir] - dx[0]) > 1.e-13_rt * dx[0]) {
+#ifdef MHD
+                amrex::Abort("MHD requires equal cell spacing in all directions");
+#elif AMREX_SPACEDIM == 2
+                amrex::Abort("We don't support dx != dy");
+#elif AMREX_SPACEDIM == 3
+                amrex::Abort("We don't support dx != dy != dz");
+#endif
+            }
+        }
+    }
+}
+
 void
 Castro::initData ()
 {
@@ -1023,32 +1039,18 @@ Castro::initData ()
     //
     // Loop over grids, call initialization functions
     //
-#if AMREX_SPACEDIM > 1
-    const Real* dx  = geom.CellSize();
-#endif
     MultiFab& S_new = get_new_data(State_Type);
     Real cur_time   = state[State_Type].curTime();
 
     S_new.setVal(0.);
 
+#ifdef MHD
+    check_cell_spacing(geom);
+#else
     if (! allow_non_unit_aspect_zones) {
-
-        // make sure dx = dy = dz -- that's all we guarantee to support
-#if (AMREX_SPACEDIM == 2)
-        const Real SMALL = 1.e-13;
-        if (std::abs(dx[0] - dx[1]) > SMALL*dx[0])
-          {
-            amrex::Abort("We don't support dx != dy");
-          }
-#elif (AMREX_SPACEDIM == 3)
-        const Real SMALL = 1.e-13;
-        if ( (std::abs(dx[0] - dx[1]) > SMALL*dx[0]) || (std::abs(dx[0] - dx[2]) > SMALL*dx[0]) )
-          {
-            amrex::Abort("We don't support dx != dy != dz");
-          }
-#endif
-
+        check_cell_spacing(geom);
     }
+#endif
 
     if (verbose && ParallelDescriptor::IOProcessor()) {
       std::cout << "Initializing the data at level " << level << std::endl;
@@ -2179,6 +2181,10 @@ Castro::post_restart ()
 {
    BL_PROFILE("Castro::post_restart()");
 
+#ifdef MHD
+   check_cell_spacing(geom);
+#endif
+
 #ifdef AMREX_PARTICLES
    ParticlePostRestart(parent->theRestartFile());
 #endif
@@ -2237,7 +2243,7 @@ Castro::post_restart ()
 #ifdef DIFFUSION
       // diffusion is a static object, only alloc if not already there
       if (diffusion == nullptr) {
-          diffusion = new Diffusion(parent,&phys_bc);
+          diffusion = std::make_unique<Diffusion>(parent, &phys_bc);
       }
 
       if (level == 0) {
@@ -3479,8 +3485,8 @@ Castro::allocOldData ()
 {
     BL_PROFILE("Castro::allocOldData");
 
-    MultiFab::RegionTag amrlevel_tag("AmrLevel_Level_" + std::to_string(level));
-    MultiFab::RegionTag statedata_tag("StateData_Level_" + std::to_string(level));
+    MultiFab::RegionTag amrlevel_tag(std::format("AmrLevel_Level_{}", level));
+    MultiFab::RegionTag statedata_tag(std::format("StateData_Level_{}", level));
     for (int k = 0; k < num_state_type; k++) {
         state[k].allocOldData();
     }
@@ -3709,6 +3715,14 @@ Castro::derive (const std::string& name,
 
     BL_PROFILE("Castro::derive()");
 
+#ifdef MHD
+    if (name == "eint_E" || name == "Div_B") {
+        auto mf = std::make_unique<MultiFab>(grids, dmap, 1, ngrow);
+        derive(name, time, *mf, 0);
+        return mf;
+    }
+#endif
+
 #ifdef AMREX_PARTICLES
   return ParticleDerive(name,time,ngrow);
 #else
@@ -3725,7 +3739,67 @@ Castro::derive (const std::string& name,
 
     BL_PROFILE("Castro::derive()");
 
+#ifdef MHD
+    if (name == "Div_B") {
+        // Keep each magnetic component on its own face-centered grid.
+        const int ngrow = mf.nGrowVect().max();
+        const auto Bx = AmrLevel::derive("b_x", time, ngrow);
+        const auto By = AmrLevel::derive("b_y", time, ngrow);
+        const auto Bz = AmrLevel::derive("b_z", time, ngrow);
+        const auto dx = geom.CellSizeArray();
+
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (Gpu::notInLaunchRegion())
+#endif
+        for (MFIter mfi(mf, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const auto divb = mf.array(mfi);
+            const auto bx = Bx->const_array(mfi);
+            const auto by = By->const_array(mfi);
+            const auto bz = Bz->const_array(mfi);
+            amrex::ParallelFor(mfi.growntilebox(),
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            {
+                divb(i,j,k,dcomp) = (bx(i+1,j,k) - bx(i,j,k)) / dx[0] +
+                                    (by(i,j+1,k) - by(i,j,k)) / dx[1] +
+                                    (bz(i,j,k+1) - bz(i,j,k)) / dx[2];
+            });
+        }
+        return;
+    }
+#endif
+
     AmrLevel::derive(name,time,mf,dcomp);
+
+#ifdef MHD
+    if (name == "eint_E") {
+        // AMReX packs the inputs of a derive into a single MultiFab.
+        // The three face fields have different centerings, so use their
+        // cell-centered derives to remove magnetic energy after ca_dereint1.
+        const int ngrow = mf.nGrowVect().max();
+        const auto rho = AmrLevel::derive("density", time, ngrow);
+        const auto Bx = AmrLevel::derive("B_x", time, ngrow);
+        const auto By = AmrLevel::derive("B_y", time, ngrow);
+        const auto Bz = AmrLevel::derive("B_z", time, ngrow);
+
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (Gpu::notInLaunchRegion())
+#endif
+        for (MFIter mfi(mf, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const auto e = mf.array(mfi);
+            const auto dens = rho->const_array(mfi);
+            const auto bx = Bx->const_array(mfi);
+            const auto by = By->const_array(mfi);
+            const auto bz = Bz->const_array(mfi);
+            amrex::ParallelFor(mfi.growntilebox(),
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            {
+                e(i,j,k,dcomp) -= 0.5_rt * (bx(i,j,k)*bx(i,j,k) +
+                                           by(i,j,k)*by(i,j,k) +
+                                           bz(i,j,k)*bz(i,j,k)) / dens(i,j,k);
+            });
+        }
+    }
+#endif
 }
 
 void
@@ -4094,27 +4168,22 @@ Castro::computeTemp(
           }
 #endif
 
-          eos(eos_input_re, eos_state);
+          if (castro::clamp_ambient_temp &&
+              eos_state.rho <= castro::ambient_safety_factor * ambient::ambient_state[URHO]) {
+              // Evaluate the ambient temperature at the local density and composition.
+              eos_state.T = ambient::ambient_state[UTEMP];
+              eos(eos_input_rt, eos_state);
+
+              u(i,j,k,UEINT) = u(i,j,k,URHO) * eos_state.e;
+              u(i,j,k,UEDEN) = u(i,j,k,UEINT) + 0.5_rt * rhoInv * (u(i,j,k,UMX) * u(i,j,k,UMX) +
+                                                                   u(i,j,k,UMY) * u(i,j,k,UMY) +
+                                                                   u(i,j,k,UMZ) * u(i,j,k,UMZ));
+          } else {
+              eos(eos_input_re, eos_state);
+          }
 
           u(i,j,k,UTEMP) = eos_state.T;
-
       });
-
-      if (clamp_ambient_temp == 1) {
-          amrex::ParallelFor(bx,
-          [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
-          {
-              Real rhoInv = 1.0_rt / u(i,j,k,URHO);
-
-              if (u(i,j,k,URHO) <= castro::ambient_safety_factor * ambient::ambient_state[URHO]) {
-                  u(i,j,k,UTEMP) = ambient::ambient_state[UTEMP];
-                  u(i,j,k,UEINT) = ambient::ambient_state[UEINT] * (u(i,j,k,URHO) * rhoInv);
-                  u(i,j,k,UEDEN) = u(i,j,k,UEINT) + 0.5_rt * rhoInv * (u(i,j,k,UMX) * u(i,j,k,UMX) +
-                                                                       u(i,j,k,UMY) * u(i,j,k,UMY) +
-                                                                       u(i,j,k,UMZ) * u(i,j,k,UMZ));
-              }
-          });
-      }
   }
 
 #ifdef TRUE_SDC
@@ -4244,8 +4313,8 @@ Castro::swap_state_time_levels(const Real dt)
 
     BL_PROFILE("Castro::swap_state_time_levels()");
 
-    MultiFab::RegionTag statedata_tag("StateData_Level_" + std::to_string(level));
-    MultiFab::RegionTag amrlevel_tag("AmrLevel_Level_" + std::to_string(level));
+    MultiFab::RegionTag statedata_tag(std::format("StateData_Level_{}", level));
+    MultiFab::RegionTag amrlevel_tag(std::format("AmrLevel_Level_{}", level));
 
     for (int k = 0; k < num_state_type; k++) {
 
@@ -4336,7 +4405,12 @@ Castro::define_new_center(const MultiFab& S, Real time)
     }
 #endif
 
-    // Find the position of the "center" by interpolating from data at cell centers
+    // Find the position of the "center" by interpolating from data at
+    // cell centers We only define a single 3x3 (or 3x3x3) box around
+    // max_index above, so this MultiFab should have a single local
+    // FAB.
+    AMREX_ALWAYS_ASSERT(mf.local_size() == 1);
+
     for (MFIter mfi(mf); mfi.isValid(); ++mfi)
     {
 

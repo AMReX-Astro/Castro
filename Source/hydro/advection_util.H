@@ -135,6 +135,11 @@ void conservative_to_primitive(int i, int j, int k,
     q(QMAGX) = 0.5_rt * (Bx(i+1,j,k) + Bx(i,j,k));
     q(QMAGY) = 0.5_rt * (By(i,j+1,k) + By(i,j,k));
     q(QMAGZ) = 0.5_rt * (Bz(i,j,k+1) + Bz(i,j,k));
+    const Real B_ener = 0.5_rt * (q(QMAGX) * q(QMAGX) +
+                                  q(QMAGY) * q(QMAGY) +
+                                  q(QMAGZ) * q(QMAGZ));
+#else
+    const Real B_ener = 0.0_rt;
 #endif
 
     // Get the internal energy, which we'll use for
@@ -144,11 +149,14 @@ void conservative_to_primitive(int i, int j, int k,
     // in the internal energy.  Therefore we'll use the result
     // of the separately updated internal energy equation.
     // Otherwise, we'll set e = E - K.
+    // In MHD, E also includes magnetic energy. Subtract it from E - K
+    // before applying the threshold and passing the gas energy to the EOS.
 
-    Real kineng = 0.5_rt * q(QRHO) * (q(QU) * q(QU) + q(QV) * q(QV) + q(QW) * q(QW));
+    const Real kineng = 0.5_rt * q(QRHO) * (q(QU) * q(QU) + q(QV) * q(QV) + q(QW) * q(QW));
+    const Real rho_eint = uin(i,j,k,UEDEN) - kineng - B_ener;
 
-    if ((uin(i,j,k,UEDEN) - kineng) > castro::dual_energy_eta1*uin(i,j,k,UEDEN)) {
-        q(QREINT) = (uin(i,j,k,UEDEN) - kineng) * rhoinv;
+    if (rho_eint > castro::dual_energy_eta1 * uin(i,j,k,UEDEN)) {
+        q(QREINT) = rho_eint * rhoinv;
     } else {
         q(QREINT) = uin(i,j,k,UEINT) * rhoinv;
     }
@@ -193,10 +201,7 @@ void conservative_to_primitive(int i, int j, int k,
 #endif
 
 #ifdef MHD
-    q(QPTOT) = q(QPRES) +
-               0.5_rt * (q(QMAGX) * q(QMAGX) +
-                         q(QMAGY) * q(QMAGY) +
-                         q(QMAGZ) * q(QMAGZ));
+    q(QPTOT) = q(QPRES) + B_ener;
 #endif
 
 #ifdef RADIATION

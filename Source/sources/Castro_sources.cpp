@@ -48,14 +48,7 @@ Castro::source_flag(int src)
         } else {
             return false;
         }
-#ifndef MHD
-    case thermo_src:
-        if (time_integration_method == SpectralDeferredCorrections) {
-            return true;
-        } else {
-          return false;
-        }
-#else
+#ifdef TRUE_SDC
     case thermo_src:
         return true;
 #endif
@@ -304,9 +297,11 @@ Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real
         construct_old_ext_source(source, state_in, time, dt);
         break;
 
+#ifdef TRUE_SDC
     case thermo_src:
         construct_old_thermo_source(source, state_in, time, dt);
         break;
+#endif
 
     case geom_src:
         construct_old_geom_source(source, state_in, time, dt);
@@ -363,12 +358,6 @@ Castro::construct_new_source(int src, MultiFab& source, MultiFab& state_old, Mul
     case ext_src:
         construct_new_ext_source(source, state_old, state_new, time, dt);
         break;
-
-#ifdef MHD
-    case thermo_src:
-        construct_new_thermo_source(source, state_old, state_new, time, dt);
-        break;
-#endif
 
     case geom_src:
         construct_new_geom_source(source, state_old, state_new, time, dt);

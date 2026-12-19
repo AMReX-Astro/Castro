@@ -222,14 +222,9 @@ namespace timestep {
                 Real cz;
 
                 if (e > 0_rt) {
-                  Real cad = bcx*bcx * rhoInv;
-                  eos_soundspeed_mhd(cx, as, ca, cad);
-
-                  cad = bcy*bcy * rhoInv;
-                  eos_soundspeed_mhd(cy, as, ca, cad);
-
-                  cad = bcz*bcz * rhoInv;
-                  eos_soundspeed_mhd(cz, as, ca, cad);
+                  cx = std::sqrt(magnetosonic_speeds(as, ca, (bcy*bcy + bcz*bcz) * rhoInv).fast);
+                  cy = std::sqrt(magnetosonic_speeds(as, ca, (bcx*bcx + bcz*bcz) * rhoInv).fast);
+                  cz = std::sqrt(magnetosonic_speeds(as, ca, (bcx*bcx + bcy*bcy) * rhoInv).fast);
 
                 } else {
                   cx = 0.0_rt;
@@ -441,6 +436,14 @@ namespace timestep {
                     burn_state.rho < castro::react_rho_min || burn_state.rho > castro::react_rho_max) {
                     return {ValLocPair<Real, IntVect>{dt_tmp, idx}};
                 }
+
+                // Don't consider zones with shocks if we disabled
+                // burning in shocks
+#ifdef SHOCK_VAR
+                if (S(i,j,k,USHK) > 0.0_rt && castro::disable_shock_burning == 1) {
+                    return {ValLocPair<Real, IntVect>{dt_tmp, idx}};
+                }
+#endif
 
                 Real e = burn_state.e;
                 Real X[NumSpec];
