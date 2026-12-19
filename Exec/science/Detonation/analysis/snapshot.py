@@ -76,7 +76,7 @@ def get_nuc_profile(plotfile):
 
 def doit(pf, xmin, xmax, nuc_thresh, axis_label_size, tick_size, legend_size):
 
-    f = plt.figure()
+    f = plt.figure(layout="constrained")
 
     # Get set of colors to use and apply to plot
 
@@ -118,11 +118,21 @@ def doit(pf, xmin, xmax, nuc_thresh, axis_label_size, tick_size, legend_size):
 
     ax_T.xaxis.offsetText.set_fontsize(axis_label_size)
     ax_T.yaxis.offsetText.set_fontsize(axis_label_size)
+
     ax_e.xaxis.offsetText.set_fontsize(axis_label_size)
     ax_e.yaxis.offsetText.set_fontsize(axis_label_size)
+
     ax_X.xaxis.offsetText.set_fontsize(axis_label_size)
     ax_X.yaxis.offsetText.set_fontsize(axis_label_size)
-    
+
+    ax_T.grid(ls=":")
+    ax_e.grid(ls=":")
+    ax_X.grid(ls=":")
+
+    ax_T.margins(x=0.0)
+    ax_e.margins(x=0.0)
+    ax_X.margins(x=0.0)
+
     if xmax > 0:
         ax_T.set_xlim(xmin, xmax)
         ax_e.set_xlim(xmin, xmax)
@@ -139,14 +149,15 @@ def doit(pf, xmin, xmax, nuc_thresh, axis_label_size, tick_size, legend_size):
     ax_X.set_ylim(0.1 * nuc_thresh, 1.1)
 
     ncol = 1
-    if nplot >= 5:
+    if nplot >= 10:
+        ncol = 3
+    elif nplot >= 5:
         ncol = 2
 
-    ax_X.legend(ncol=ncol, fontsize=legend_size) #, loc="upper left")
+    ax_X.legend(ncol=ncol, fontsize=legend_size, loc="best")
     ax_X.xaxis.set_major_formatter(mticker.ScalarFormatter(useMathText=True))
 
     f.text(0.02, 0.02, f"t = {float(time):8.3f} s", transform=f.transFigure, fontsize=axis_label_size)
-    f.tight_layout()
 
     prefix = os.getcwd().split("/")[-1]
     time_str = f"{time:05.3f}s"
@@ -166,11 +177,11 @@ if __name__ == "__main__":
                    help="minimum value of X for a nuclei to be plotted")
     p.add_argument("plotfile", type=str, nargs=1,
                    help="plotfiles to plot")
-    p.add_argument("--axis_label_size", type=float, default=12.0,
+    p.add_argument("--axis_label_size", type=float, default=10,
                    help="size of the x-axis text in points")
-    p.add_argument("--tick_size", type=float, default=12.0,
+    p.add_argument("--tick_size", type=float, default=10,
                      help="size of the tick labels in points")
-    p.add_argument("--legend_size", type=float, default=12.0,\
+    p.add_argument("--legend_size", type=float, default=8,
                     help="size of the legend text in points")
 
     args = p.parse_args()
