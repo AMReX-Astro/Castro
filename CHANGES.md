@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+  * List particle timestamp column names in a separate HEADER file.
+
   * Fix double-counting of pressure work in the MHD predictor by using
     HLLD face states for the internal energy update (issue #3450).
 

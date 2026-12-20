@@ -1,3 +1,4 @@
+#include <fstream>
 #include <iomanip>
 #include <vector>
 #include <algorithm>
@@ -6,7 +7,6 @@
 
 #include <particles_params.H>
 
-#include <particles_declares.H>
 
 using namespace amrex;
 
@@ -24,11 +24,34 @@ void
 Castro::read_particle_params ()
 {
 
-  ParmParse pp("particles");
+    if (particles::timestamp_dir.empty()) {
+        return;
+    }
 
-    if (ParallelDescriptor::IOProcessor())
-        if (!amrex::UtilCreateDirectory(particles::timestamp_dir, 0755))
+    if (ParallelDescriptor::IOProcessor()) {
+        if (!amrex::UtilCreateDirectory(particles::timestamp_dir, 0755)) {
             amrex::CreateDirectoryFailed(particles::timestamp_dir);
+        }
+
+        const auto filename = particles::timestamp_dir + "/HEADER";
+        if (!amrex::FileExists(filename)) {
+            std::ofstream header(filename);
+            header << "part-ID\norigin-CPU\n"
+                   AMREX_D_TERM(<< "x\n", << "y\n", << "z\n")
+                   << "time\n"
+                   AMREX_D_TERM(<< "vx\n", << "vy\n", << "vz\n");
+            if (particles::timestamp_density) {
+                header << "density\n";
+            }
+            if (particles::timestamp_temperature) {
+                header << "temperature\n";
+            }
+            header.close();
+            if (!header) {
+                amrex::FileOpenFailed(filename);
+            }
+        }
+    }
     //
     // Force other processors to wait till directory is built.
     //
