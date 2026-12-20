@@ -56,11 +56,12 @@ using namespace amrex;
 // 10: Reactions_Type was removed from checkpoints
 // 11: PhiRot_Type was removed from Castro
 // 12: State_Type's additional ghost zone, used when radiation is enabled, has been removed
+// 13: Source_Type stores full endpoint sources, with old sources saved for prediction
 
 namespace
 {
     int input_version = -1;
-    int current_version = 12;
+    int current_version = 13;
 }
 
 // I/O routines for Castro
@@ -429,7 +430,27 @@ Castro::checkPoint(const std::string& dir,
 
   const Real io_start_time = ParallelDescriptor::second();
 
-  AmrLevel::checkPoint(dir, os, how, dump_old);
+  // Match AmrLevel checkpoint layout, retaining Source_Type's old data for
+  // source prediction without forcing old copies of every other state.
+  std::string level_dir, full_path;
+  LevelDirectoryNames(dir, level_dir, full_path);
+  if (!levelDirectoryCreated) {
+      CreateLevelDirectory(dir);
+      ParallelDescriptor::Barrier("Castro::checkPoint::dir");
+  }
+  const int ndesc = desc_lst.size();
+  if (ParallelDescriptor::IOProcessor()) {
+      os << level << '\n' << geom << '\n';
+      grids.writeOn(os);
+      os << ndesc << '\n';
+  }
+  for (int n = 0; n < ndesc; ++n) {
+      const std::string relative = amrex::Concatenate(level_dir + "/SD_", n, 1);
+      const std::string absolute = amrex::Concatenate(full_path + "/SD_", n, 1);
+      const bool source_history = n == Source_Type && source_term_predictor;
+      state[n].checkPoint(relative, absolute, os, how, dump_old || source_history);
+  }
+  SetLevelDirectoryCreated(false);
 
   const Real io_time = ParallelDescriptor::second() - io_start_time;
 

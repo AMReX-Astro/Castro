@@ -29,7 +29,7 @@
 
 
 ///
-/// Construct source terms at old time
+/// Evaluate full source terms at the requested time
 ///
 /// @param source   MultiFab to save sources to
 /// @param state_old   Old state
@@ -39,7 +39,7 @@
 ///                    time + dt)
 /// @param apply_to_state   whether to apply the source to state_new
 ///
-    void do_old_sources(
+    void do_sources(
 #ifdef MHD
                         amrex::MultiFab& Bx,
                         amrex::MultiFab& By,
@@ -51,17 +51,17 @@
 
 
 ///
-/// Construct source terms at old time (convenience wrapper for CTU advance)
+/// Evaluate full source terms at the requested time (convenience wrapper for CTU advance)
 ///
 /// @param time     the current simulation time
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
 ///
-    advance_status do_old_sources (amrex::Real time, amrex::Real dt, bool apply_to_state = true);
+    advance_status do_sources (amrex::Real time, amrex::Real dt, bool old_time = true, bool apply_to_state = true);
 
 
 ///
-/// Construct the old-time source
+/// Evaluate a full source at the requested time
 ///
 /// @param src      integer corresponding to source type to construct
 /// @param source   MultiFab to save sources to
@@ -70,12 +70,12 @@
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
 ///
-    void construct_old_source(int src, amrex::MultiFab& source,
+    void construct_source(int src, amrex::MultiFab& source,
                               amrex::MultiFab& state,
                               amrex::Real time, amrex::Real dt);
 
 ///
-/// Construct new time sources
+/// Construct the final source update correction
 ///
 /// @param source   MultiFab to save sources to
 /// @param state_old    Old state
@@ -85,7 +85,8 @@
 ///                    time + dt)
 /// @param apply_to_state   whether to apply the source to state_new
 ///
-    void do_new_sources(
+    // source_old and source_new contain full sources; source receives only the correction.
+    void do_source_corrector(
 #ifdef MHD
                         amrex::MultiFab& Bx,
                         amrex::MultiFab& By,
@@ -93,21 +94,22 @@
 #endif
                         amrex::MultiFab& source,
                         amrex::MultiFab& state_old, amrex::MultiFab& state_new,
+                        const amrex::MultiFab& source_old, const amrex::MultiFab& source_new,
                         amrex::Real time, amrex::Real dt, bool apply_to_state = true);
 
 
 ///
-/// Construct new time sources (convenience wrapper for CTU advance)
+/// Construct the final source update correction (convenience wrapper for CTU advance)
 ///
 /// @param time     the current simulation time
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
 ///
-    advance_status do_new_sources (amrex::Real time, amrex::Real dt);
+    advance_status do_source_corrector (amrex::Real time, amrex::Real dt);
 
 
 ///
-/// Construct the new-time sources.
+/// Construct a specialized gravity/rotation/sponge/external update.
 ///
 /// @param src          Integer corresponding to type of source to construct
 /// @param source       MultiFab to save source to
@@ -117,7 +119,7 @@
 /// @param dt       t   he timestep to advance (e.g., go from time to
 ///                    time + dt)
 ///
-    void construct_new_source(int src, amrex::MultiFab& source,
+    void construct_source_update(int src, amrex::MultiFab& source,
                               amrex::MultiFab& state_old, amrex::MultiFab& state_new,
                               amrex::Real time, amrex::Real dt);
 

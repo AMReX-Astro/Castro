@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+  * Store full sources at both time levels for consistent AMR interpolation;
+    separate source update corrections and lagged prediction, preserving
+    source history in predictor checkpoints (format version 13).
+    (PR number pending.)
+
   * Fix double-counting of pressure work in the MHD predictor by using
     HLLD face states for the internal energy update (issue #3450).
 
