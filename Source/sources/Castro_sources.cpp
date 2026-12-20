@@ -175,8 +175,8 @@ Castro::do_sources (Real time, Real dt, bool old_time, bool apply_to_state)
 
     MultiFab& S_new = get_new_data(State_Type);
 
-    MultiFab& full_source = old_time ? get_old_data(Source_Type) : get_new_data(Source_Type);
-    MultiFab& source_state = old_time ? Sborder : S_new;
+    MultiFab& source = old_time ? get_old_data(Source_Type) : get_new_data(Source_Type);
+    MultiFab& state_in = old_time ? Sborder : S_new;
 
 #ifdef MHD
     MultiFab& Bx_old = old_time ? get_old_data(Mag_Type_x) : get_new_data(Mag_Type_x);
@@ -188,7 +188,7 @@ Castro::do_sources (Real time, Real dt, bool old_time, bool apply_to_state)
 #ifdef MHD
                    Bx_old, By_old, Bz_old,
 #endif
-                   full_source, source_state, S_new, time, dt,
+                   source, state_in, S_new, time, dt,
                    apply_to_state);
 
     return status;

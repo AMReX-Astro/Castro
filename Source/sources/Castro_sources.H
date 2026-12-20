@@ -77,7 +77,7 @@
 ///
 /// Construct the final source update correction
 ///
-/// @param source   MultiFab to save sources to
+/// @param corrector   MultiFab to save the update correction to
 /// @param state_old    Old state
 /// @param state_new    New state
 /// @param time     the current simulation time
@@ -85,14 +85,14 @@
 ///                    time + dt)
 /// @param apply_to_state   whether to apply the source to state_new
 ///
-    // source_old and source_new contain full sources; source receives only the correction.
+    // source_old and source_new contain full sources; corrector receives only the correction.
     void do_source_corrector(
 #ifdef MHD
                         amrex::MultiFab& Bx,
                         amrex::MultiFab& By,
                         amrex::MultiFab& Bz,
 #endif
-                        amrex::MultiFab& source,
+                        amrex::MultiFab& corrector,
                         amrex::MultiFab& state_old, amrex::MultiFab& state_new,
                         const amrex::MultiFab& source_old, const amrex::MultiFab& source_new,
                         amrex::Real time, amrex::Real dt, bool apply_to_state = true);
