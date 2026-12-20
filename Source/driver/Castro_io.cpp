@@ -430,27 +430,7 @@ Castro::checkPoint(const std::string& dir,
 
   const Real io_start_time = ParallelDescriptor::second();
 
-  // Match AmrLevel checkpoint layout, retaining Source_Type's old data for
-  // source prediction without forcing old copies of every other state.
-  std::string level_dir, full_path;
-  LevelDirectoryNames(dir, level_dir, full_path);
-  if (!levelDirectoryCreated) {
-      CreateLevelDirectory(dir);
-      ParallelDescriptor::Barrier("Castro::checkPoint::dir");
-  }
-  const int ndesc = desc_lst.size();
-  if (ParallelDescriptor::IOProcessor()) {
-      os << level << '\n' << geom << '\n';
-      grids.writeOn(os);
-      os << ndesc << '\n';
-  }
-  for (int n = 0; n < ndesc; ++n) {
-      const std::string relative = amrex::Concatenate(level_dir + "/SD_", n, 1);
-      const std::string absolute = amrex::Concatenate(full_path + "/SD_", n, 1);
-      const bool source_history = n == Source_Type && source_term_predictor;
-      state[n].checkPoint(relative, absolute, os, how, dump_old || source_history);
-  }
-  SetLevelDirectoryCreated(false);
+  AmrLevel::checkPoint(dir, os, how, dump_old);
 
   const Real io_time = ParallelDescriptor::second() - io_start_time;
 

@@ -218,6 +218,10 @@ Castro::read_params ()
 
     using namespace castro;
 
+    // Lagged source prediction needs both full source time levels on restart.
+    if (source_term_predictor == 1) {
+        dump_old = true;
+    }
 
     // Get boundary conditions
     Vector<int> lo_bc(AMREX_SPACEDIM), hi_bc(AMREX_SPACEDIM);

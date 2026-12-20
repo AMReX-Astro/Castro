@@ -202,8 +202,9 @@ the split sponge update. The sponge has no explicit predictor source.
 
 With ``castro.source_term_predictor = 1``, the lagged predictor is formed
 from differences of full sources and their time interval. Checkpoints
-retain both source endpoints for this history, even when ``castro.dump_old``
-is disabled. Checkpoint format version 13 is required; older checkpoints
+retain both source endpoints for this history by forcing ``castro.dump_old``
+to true during initialization. This saves the old data for all checkpointed
+states. Checkpoint format version 13 is required; older checkpoints
 stored new-time corrections and are incompatible with this representation.
 
 
