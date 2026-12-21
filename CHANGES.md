@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Fill magnetic ghost cells before computing initial MHD sources to
+    prevent out-of-bounds reads introduced by #3487. (PR number pending.)
+
   * Store full sources at both time levels for consistent AMR interpolation;
     separate source update corrections and lagged prediction, preserving
     source history in predictor checkpoints (format version 13).

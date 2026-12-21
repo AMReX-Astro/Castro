@@ -2529,14 +2529,27 @@ Castro::post_init (Real /*stop_time*/)
         const Real time = cs.state[State_Type].curTime();
         MultiFab filled(cs.grids, cs.dmap, NUM_STATE, NUM_GROW);
         cs.expand_state(filled, time, NUM_GROW);
+#ifdef MHD
+        // clean_state computes magnetic energy in the fluid ghost cells.
+        // The stored face fields have no ghost cells, so fill them too.
+        auto fill_magnetic_field = [&cs, time] (int type) {
+            const auto& field = cs.get_new_data(type);
+            MultiFab b(field.boxArray(), field.DistributionMap(), 1, NUM_GROW);
+            AmrLevel::FillPatch(cs, b, NUM_GROW, time, type, 0, 1);
+            return b;
+        };
+        auto Bx = fill_magnetic_field(Mag_Type_x);
+        auto By = fill_magnetic_field(Mag_Type_y);
+        auto Bz = fill_magnetic_field(Mag_Type_z);
+#endif
         cs.clean_state(
 #ifdef MHD
-                       cs.get_new_data(Mag_Type_x), cs.get_new_data(Mag_Type_y), cs.get_new_data(Mag_Type_z),
+                       Bx, By, Bz,
 #endif
                        filled, time, NUM_GROW);
         cs.do_sources(
 #ifdef MHD
-                      cs.get_new_data(Mag_Type_x), cs.get_new_data(Mag_Type_y), cs.get_new_data(Mag_Type_z),
+                      Bx, By, Bz,
 #endif
                       cs.get_new_data(Source_Type), filled, cs.get_new_data(State_Type),
                       time, parent->dtLevel(lev), false);
