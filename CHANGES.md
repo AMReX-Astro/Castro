@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Correct the plus polarization of gravitational-wave strain by removing
+    the full quadrupole trace (#3237, PR number pending).
+
   * Fill magnetic ghost cells before computing initial MHD sources to
     prevent out-of-bounds reads introduced by #3487. (PR number pending.)
 
