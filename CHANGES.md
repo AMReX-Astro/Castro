@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-  * Correct the plus polarization of gravitational-wave strain by removing
+  * Prevent out-of-bounds writes in regular and small plotfiles when
+    particle counts are requested with tracer particles disabled
+    (#3241, PR number pending).
+
+* Correct the plus polarization of gravitational-wave strain by removing
     the full quadrupole trace (#3237, PR number pending).
 
   * Follow AMR level changes during SCF relaxation and use the newly solved

@@ -6,8 +6,6 @@
 
 #include <particles_params.H>
 
-#include <particles_declares.H>
-
 using namespace amrex;
 
 #ifdef AMREX_PARTICLES
