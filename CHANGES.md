@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Correct the plus polarization of gravitational-wave strain by removing
+    the full quadrupole trace (#3237, PR number pending).
+
   * Follow AMR level changes during SCF relaxation and use the newly solved
     gravitational potential for energy and virial diagnostics
     (#3254, #3255, PR number pending).
