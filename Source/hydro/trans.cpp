@@ -8,6 +8,8 @@
 
 using namespace amrex;
 
+using TransverseEOSOptions = amrex::TypeList<amrex::CompileTimeOptions<0, 1>>;
+
 // add the transverse flux difference in direction idir_t to the
 // interface states in direction idir_n
 
@@ -108,7 +110,6 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
 
     bool reset_density = transverse_reset_density;
     bool reset_rhoe = transverse_reset_rhoe;
-    bool use_eos = transverse_use_eos;
     Real small_p = small_pres;
     Real temp_guess = T_guess;
     Real abundance_tol = abundance_failure_tolerance;
@@ -140,9 +141,11 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
         khi += d;
     }
 
-    amrex::ParallelFor(bx,
-    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    amrex::ParallelFor(TransverseEOSOptions{}, {transverse_use_eos}, bx,
+    [=] AMREX_GPU_DEVICE (int i, int j, int k, auto use_eos) noexcept
     {
+        // CUDA requires these captures outside the if constexpr branches.
+        amrex::ignore_unused(temp_guess, small_p);
 
         // We are handling the states at the interface of
         // (i, i+1) in the x-direction, and similarly for
@@ -447,7 +450,7 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
             // Pretend QREINT has been fixed
             // We can get pressure update via eos or using p-evolution equation
 
-            if (use_eos) {
+            if constexpr (use_eos.value) {
 
                 // With the EOS route:
                 eos_rep_t eos_state;
@@ -585,14 +588,15 @@ Castro::actual_trans_final(const Box& bx,  // NOLINT(readability-convert-member-
 
     bool reset_density = transverse_reset_density;
     bool reset_rhoe = transverse_reset_rhoe;
-    bool use_eos = transverse_use_eos;
     Real small_p = small_pres;
     Real temp_guess = T_guess;
     Real abundance_tol = abundance_failure_tolerance;
 
-    amrex::ParallelFor(bx,
-    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    amrex::ParallelFor(TransverseEOSOptions{}, {transverse_use_eos}, bx,
+    [=] AMREX_GPU_DEVICE (int i, int j, int k, auto use_eos) noexcept
     {
+        // CUDA requires these captures outside the if constexpr branches.
+        amrex::ignore_unused(temp_guess, small_p);
 
         // the normal state
         int iln = i;
@@ -921,7 +925,7 @@ Castro::actual_trans_final(const Box& bx,  // NOLINT(readability-convert-member-
             // Pretend QREINT has been fixed
             // We can get pressure update via eos or using p-evolution equation
 
-            if (use_eos) {
+            if constexpr (use_eos.value) {
 
                 // With the EOS route:
                 eos_rep_t eos_state;

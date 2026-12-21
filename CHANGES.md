@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Specialize CTU transverse corrections on castro.transverse_use_eos
+    so the default kernels omit the EOS calculation. (PR number pending.)
+
   * Fill magnetic ghost cells before computing initial MHD sources to
     prevent out-of-bounds reads introduced by #3487. (PR number pending.)
 
