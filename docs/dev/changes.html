@@ -261,6 +261,10 @@
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading"></a></h2>
 <ul class="simple">
+<li><p>Store full sources at both time levels for consistent AMR interpolation;
+separate source update corrections and lagged prediction, preserving
+source history in predictor checkpoints (format version 13).
+(PR number pending.)</p></li>
 <li><p>Fix double-counting of pressure work in the MHD predictor by using
 HLLD face states for the internal energy update (issue <a class="reference external" href="https://github.com/AMReX-Astro/Castro/pull/3450">#3450</a>).</p></li>
 </ul>

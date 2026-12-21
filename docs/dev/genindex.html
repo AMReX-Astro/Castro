@@ -823,7 +823,7 @@
 </li>
       <li><a href="class/classCastro.html#_CPPv4N6Castro11computeTempERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEi">Castro::computeTemp (C++ function)</a>, <a href="file/Castro_8H.html#_CPPv4N6Castro11computeTempERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEi">[1]</a>
 </li>
-      <li><a href="class/classCastro.html#_CPPv4N6Castro23create_source_correctorEv">Castro::create_source_corrector (C++ function)</a>, <a href="file/Castro_8H.html#_CPPv4N6Castro23create_source_correctorEv">[1]</a>
+      <li><a href="class/classCastro.html#_CPPv4N6Castro23create_source_predictorEN5amrex4RealE">Castro::create_source_predictor (C++ function)</a>, <a href="file/Castro_8H.html#_CPPv4N6Castro23create_source_predictorEN5amrex4RealE">[1]</a>
 </li>
       <li><a href="class/classCastro.html#_CPPv4N6Castro6deriveERKNSt6stringEN5amrex4RealERN5amrex8MultiFabEi">Castro::derive (C++ function)</a>, <a href="class/classCastro.html#_CPPv4N6Castro6deriveERKNSt6stringEN5amrex4RealEi">[1]</a>, <a href="file/Castro_8H.html#_CPPv4N6Castro6deriveERKNSt6stringEN5amrex4RealERN5amrex8MultiFabEi">[2]</a>, <a href="file/Castro_8H.html#_CPPv4N6Castro6deriveERKNSt6stringEN5amrex4RealEi">[3]</a>
 </li>
@@ -1007,8 +1007,6 @@
 </li>
       <li><a href="file/Castro__rotation_8H.html#_CPPv429construct_new_rotation_sourceRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_new_rotation_source (C++ function)</a>
 </li>
-      <li><a href="file/Castro__sources_8H.html#_CPPv420construct_new_sourceiRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_new_source (C++ function)</a>
-</li>
       <li><a href="file/Castro__sources_8H.html#_CPPv427construct_new_sponge_sourceRN5amrex8MultiFabERKN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_new_sponge_source (C++ function)</a>
 </li>
       <li><a href="file/Castro__diffusion_8H.html#_CPPv425construct_old_diff_sourceRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_old_diff_source (C++ function)</a>
@@ -1027,11 +1025,13 @@
 </li>
       <li><a href="file/Castro__rotation_8H.html#_CPPv429construct_old_rotation_sourceRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_old_rotation_source (C++ function)</a>
 </li>
-      <li><a href="file/Castro__sources_8H.html#_CPPv420construct_old_sourceiRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_old_source (C++ function)</a>
-</li>
       <li><a href="file/Castro__sources_8H.html#_CPPv427construct_old_sponge_sourceRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_old_sponge_source (C++ function)</a>
 </li>
       <li><a href="file/Castro__sources_8H.html#_CPPv427construct_old_thermo_sourceRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_old_thermo_source (C++ function)</a>
+</li>
+      <li><a href="file/Castro__sources_8H.html#_CPPv416construct_sourceiRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_source (C++ function)</a>
+</li>
+      <li><a href="file/Castro__sources_8H.html#_CPPv423construct_source_updateiRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE">construct_source_update (C++ function)</a>
 </li>
       <li><a href="file/Castro__hydro_8H.html#_CPPv412consup_hydroRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEEKN5amrex4RealE">consup_hydro (C++ function)</a>
 </li>
@@ -1127,13 +1127,13 @@
 </li>
       <li><a href="file/Castro__react_8H.html#_CPPv416do_new_reactions4Real4Real">do_new_reactions (C++ function)</a>
 </li>
-      <li><a href="file/Castro__sources_8H.html#_CPPv414do_new_sourcesN5amrex4RealEN5amrex4RealE">do_new_sources (C++ function)</a>, <a href="file/Castro__sources_8H.html#_CPPv414do_new_sourcesRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealEb">[1]</a>
-</li>
       <li><a href="file/Castro__react_8H.html#_CPPv416do_old_reactions4Real4Real">do_old_reactions (C++ function)</a>
 </li>
-      <li><a href="file/Castro__sources_8H.html#_CPPv414do_old_sourcesN5amrex4RealEN5amrex4RealEb">do_old_sources (C++ function)</a>, <a href="file/Castro__sources_8H.html#_CPPv414do_old_sourcesRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealEb">[1]</a>
-</li>
       <li><a href="file/Castro__sdc_8H.html#_CPPv413do_sdc_updateiiN5amrex4RealE">do_sdc_update (C++ function)</a>
+</li>
+      <li><a href="file/Castro__sources_8H.html#_CPPv419do_source_correctorN5amrex4RealEN5amrex4RealE">do_source_corrector (C++ function)</a>, <a href="file/Castro__sources_8H.html#_CPPv419do_source_correctorRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERKN5amrex8MultiFabERKN5amrex8MultiFabEN5amrex4RealEN5amrex4RealEb">[1]</a>
+</li>
+      <li><a href="file/Castro__sources_8H.html#_CPPv410do_sourcesN5amrex4RealEN5amrex4RealEbb">do_sources (C++ function)</a>, <a href="file/Castro__sources_8H.html#_CPPv410do_sourcesRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealEb">[1]</a>
 </li>
   </ul></td>
 </tr></table>
