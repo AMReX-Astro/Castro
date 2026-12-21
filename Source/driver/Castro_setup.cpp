@@ -378,6 +378,7 @@ Castro::variableSetUp ()
                          interp,state_data_extrap,store_in_checkpoint);
 #endif
 
+  // Full source values at both times; update correctors are kept separately.
   // Source terms -- for the CTU method, because we do characteristic
   // tracing on the source terms, we need NUM_GROW_SRC ghost cells to do
   // the reconstruction.  For SDC, on the other hand, we only

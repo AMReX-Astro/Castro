@@ -840,7 +840,7 @@ public:
 /// Currently this is a lagged predictor for CTU and the
 /// time-centering correction for simplified SDC.
 ///
-    void create_source_corrector();
+    void create_source_predictor(amrex::Real dt);
 
 
 ///
@@ -1270,9 +1270,15 @@ protected:
 
 
 ///
-/// Source term corrector.
+/// Lagged source predictor used in interface reconstruction.
 ///
-    amrex::MultiFab source_corrector;
+    amrex::MultiFab source_predictor;
+
+///
+/// Correction already applied to the conserved state; retained through reflux.
+/// Source_Type itself always stores full sources, never this update.
+///
+    amrex::MultiFab source_update_corrector;
 
 
 ///

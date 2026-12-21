@@ -13,7 +13,9 @@ void
 Castro::construct_old_sponge_source(MultiFab& source, MultiFab& state_in,
                                     Real time, Real dt)
 {
-    // We do not apply any sponge at the old time.
+    // The split sponge has no explicit predictor source at either time.
+    // Its implicit damping update is kept in source_update_corrector only;
+    // it must never enter Source_Type as an instantaneous source endpoint.
 
     amrex::ignore_unused(source);
     amrex::ignore_unused(state_in);

@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-  * List particle timestamp column names in a separate HEADER file.
+  * Fill magnetic ghost cells before computing initial MHD sources to
+    prevent out-of-bounds reads introduced by #3487. (PR number pending.)
+
+  * Fix a regression from #3487 that caused true SDC stages to read
+    uninitialized new-time gravity. (PR number pending.)
+
+  * Store full sources at both time levels for consistent AMR interpolation;
+    separate source update corrections and lagged prediction, preserving
+    source history in predictor checkpoints (format version 13).
+    (PR number pending.)
 
   * Fix double-counting of pressure work in the MHD predictor by using
     HLLD face states for the internal energy update (issue #3450).
