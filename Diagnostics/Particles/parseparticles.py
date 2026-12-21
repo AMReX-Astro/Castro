@@ -68,8 +68,10 @@
 """
 
 import sys
-import numpy
 from pathlib import Path
+
+import numpy
+
 
 class Particle:
     """a Particle object represents a single instance of a
@@ -129,22 +131,26 @@ class ParticleHistory:
         # with each particle instance
         self.data_names = list(data_names)
 
-    def add_instance(self, xyz=[-1.0,-1.0,-1.0], t=0.0,
-                     dataValues=[]):
-        """
-           add a Particle object to the particle history to
-           store a single instance (in time) of this particle
+    def add_instance(self, xyz, t=0.0, *,
+                     data_values=None):
+        """add a Particle object to the particle history to store a
+           single instance (in time) of this particle
+
         """
 
         if self.finalized == 1:
             print("ERROR: particle data finalized before add_instance call")
             sys.exit(2)
 
-        xyz = numpy.array(xyz)
-        dataValues = numpy.array(dataValues)
+        xyz = numpy.asarray(xyz)
+
+        if data_values:
+            data_values = numpy.asarray(data_values)
+        else:
+            data_values = []
 
         # add this particle instance to the particle history
-        self.history.append(Particle(xyz, t, dataValues))
+        self.history.append(Particle(xyz, t, data_values))
 
     def finalize(self):
         """Sort the particle histories in time order (since they may
@@ -176,9 +182,9 @@ class ParticleHistory:
         coords = numpy.empty((self.dim, npts), dtype=numpy.float64)
         time = numpy.empty(npts, dtype=numpy.float64)
 
-        for n in range(len(self.history)):
-            coords[:,n] = self.history[n].xyz[:self.dim]
-            time[n] = self.history[n].t
+        for n, hist in enumerate(self.history):
+            coords[:, n] = hist.xyz[:self.dim]
+            time[n] = hist.t
 
         return coords, time
 
@@ -257,7 +263,7 @@ class ParticleCollection:
         # get the particle files
         self.particle_files = timestamp_dir.glob("Timestamp_*")
 
-        # main dictionary holding all the partcles
+        # main dictionary holding all the particles
         self.particles = {}
 
         # this should be > then number of threads that output particle
@@ -270,8 +276,8 @@ class ParticleCollection:
 
         # finish up by making sure that each particle's history is
         # in proper time-order
-        for id in self.particles:
-            self.particles[id].finalize()
+        for pc in self.particles.values():
+            pc.finalize()
 
     def _parse_file(self, part_file):
         """Read in all the particle data from a file and add each particle
@@ -296,24 +302,24 @@ class ParticleCollection:
                 pid = int(fields[self.ipid])
                 origin_cpu = int(fields[self.icpu])
 
-                id = pid * self.idfactor + origin_cpu
+                _id = pid * self.idfactor + origin_cpu
 
                 xyz = fields[self.ix:self.ix+self.dim]
                 time = fields[self.it]
 
-                dataValues = fields[self.idata:]
+                data_values = fields[self.idata:]
 
-                if len(dataValues) != self.num_data:
+                if len(data_values) != self.num_data:
                     print("ERROR: number of data values not equal to number of names")
                     sys.exit(2)
 
-                if not id in self.particles:
+                if not _id in self.particles:
                     p = ParticleHistory(pid, origin_cpu, self.dim, self.data_names)
-                    self.particles[id] = p
+                    self.particles[_id] = p
 
-                self.particles[id].add_instance(xyz=xyz,
-                                                t=time,
-                                                dataValues=dataValues)
+                self.particles[_id].add_instance(xyz=xyz,
+                                                 t=time,
+                                                 data_values=data_values)
 
     def get_particles(self):
         return self.particles
