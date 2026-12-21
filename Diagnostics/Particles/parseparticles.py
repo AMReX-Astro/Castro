@@ -68,6 +68,7 @@
 """
 
 import sys
+from operator import attrgetter
 from pathlib import Path
 
 import numpy
@@ -161,10 +162,7 @@ class ParticleHistory:
 
         """
 
-        # sort the history by time -- the Particle objects use
-        # time as their value for comparison, so sort() should handle
-        # this nicely for us.
-        self.history.sort()
+        self.history.sort(key=attrgetter("t"))
 
         self.finalized = 1
 
@@ -179,12 +177,11 @@ class ParticleHistory:
             sys.exit(2)
 
         npts = len(self.history)
-        coords = numpy.empty((self.dim, npts), dtype=numpy.float64)
-        time = numpy.empty(npts, dtype=numpy.float64)
-
-        for n, hist in enumerate(self.history):
-            coords[:, n] = hist.xyz[:self.dim]
-            time[n] = hist.t
+        # Keep the coordinate shape (dim, npts) even for an empty history.
+        coords = numpy.array([p.xyz[:self.dim] for p in self.history],
+                             dtype=numpy.float64).reshape(npts, self.dim).T
+        time = numpy.fromiter((p.t for p in self.history),
+                              dtype=numpy.float64, count=npts)
 
         return coords, time
 
@@ -313,13 +310,12 @@ class ParticleCollection:
                     print("ERROR: number of data values not equal to number of names")
                     sys.exit(2)
 
-                if not _id in self.particles:
+                p = self.particles.get(_id)
+                if p is None:
                     p = ParticleHistory(pid, origin_cpu, self.dim, self.data_names)
                     self.particles[_id] = p
 
-                self.particles[_id].add_instance(xyz=xyz,
-                                                 t=time,
-                                                 data_values=data_values)
+                p.add_instance(xyz=xyz, t=time, data_values=data_values)
 
     def get_particles(self):
         return self.particles
