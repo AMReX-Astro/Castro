@@ -68,25 +68,11 @@
 """
 
 import sys
-import string
 import numpy
+from pathlib import Path
 
-
-# a global dictionary to store the particle objects.  Each unique
-# particle stored with its own key:value pair -- the key is the unique
-# particle ID and the value is the particle object itself.  The
-# particle objects in turn contain many ParticleInstance objects in
-# the history.
-PARTICLES = {}
-
-
-# this works for < 1000 MPI processes, but should ultimately be something
-# dynamic to work for all cases
-_idFactor = 1000
-
-#------------------------------------------------------------------------
-class ParticleInstance:
-    """a ParticleInstance object represents a single instance of a
+class Particle:
+    """a Particle object represents a single instance of a
     particle, and will carry the position, time, and associated data.
 
     """
@@ -99,52 +85,30 @@ class ParticleInstance:
         self.data = data
 
     def __str__(self):
-        string = "particle pos:  (%g, %g, %g) \n" %  \
-            (self.xyz[0], self.xyz[1], self.xyz[2]) + \
-            "         time: %g \n" % (self.t)
-
+        string = f"particle pos: ({self.xyz[0]:.5g}, {self.xyz[1]:.5g}, {self.xyz[2]:.5g})\n"
+        string += f"        time: {self.t:.5g}\n"
         return string
 
-    def value(self):
-        """Return the value of a ParticleInstance for comparison
-        purposes.  The value is simply the time.
-
-        """
-        return self.t
-
-    def __cmp__(self, other):
-        return cmp(self.value(), other.value())
+    def __lt__(self, other):
+        # we sort on time
+        return self.t < other.t
 
 
-class Particle:
-    """a Particle object stores a history of a single particle, each
-    element of which is a ParticleInstance object.
+class ParticleHistory:
+    """a ParticleHistory object stores a history of a single particle, each
+    element of which is a Particle object.
 
     """
 
     __slots__ = ["pid", "origin_cpu", "dim", "finalized",
-                 "history", "data_names", "num_instances"]
-
-    def __new__(cls, pid=None, origin_cpu=None, *args, **kwargs):
-        """Create a new particle instance in the global PARTICLES
-        dictionary.
-
-        """
-
-        # before building a new particle, make sure it isn't already
-        # built by checking the global PARTICLES
-        id = pid*_idFactor + origin_cpu
-        if id not in PARTICLES:
-            obj = object.__new__(cls)
-            PARTICLES[id] = obj
-        return PARTICLES[id]
+                 "history", "data_names"]
 
     def __init__(self, pid, origin_cpu, dim, data_names):
         """initialize a particle object
 
         """
 
-        # a MAESTRO particle is identified by 2 numbers, the pid and
+        # a Castro particle is identified by 2 numbers, the pid and
         # the CPU that it was created on.  Together, these uniquely
         # identify the particle.
         self.pid = pid
@@ -165,14 +129,10 @@ class Particle:
         # with each particle instance
         self.data_names = list(data_names)
 
-        # keep track of the number of particle history instances we've
-        # stored
-        self.num_instances = 0
-
     def add_instance(self, xyz=[-1.0,-1.0,-1.0], t=0.0,
                      dataValues=[]):
         """
-           add a ParticleInstance object to the particle history to
+           add a Particle object to the particle history to
            store a single instance (in time) of this particle
         """
 
@@ -184,9 +144,7 @@ class Particle:
         dataValues = numpy.array(dataValues)
 
         # add this particle instance to the particle history
-        self.history.append(ParticleInstance(xyz,t,dataValues))
-
-        self.num_instances += 1
+        self.history.append(Particle(xyz, t, dataValues))
 
     def finalize(self):
         """Sort the particle histories in time order (since they may
@@ -197,7 +155,7 @@ class Particle:
 
         """
 
-        # sort the history by time -- the ParticleInstance objects use
+        # sort the history by time -- the Particle objects use
         # time as their value for comparison, so sort() should handle
         # this nicely for us.
         self.history.sort()
@@ -210,12 +168,13 @@ class Particle:
 
         """
 
-        if not self.finalized == 1:
+        if not self.finalized:
             print("ERROR: particle data not finalized before flatten call")
             sys.exit(2)
 
-        coords = numpy.zeros((self.dim, self.num_instances), dtype=numpy.float64)
-        time = numpy.zeros((self.num_instances), dtype=numpy.float64)
+        npts = len(self.history)
+        coords = numpy.empty((self.dim, npts), dtype=numpy.float64)
+        time = numpy.empty(npts, dtype=numpy.float64)
 
         for n in range(len(self.history)):
             coords[:,n] = self.history[n].xyz[:self.dim]
@@ -237,7 +196,7 @@ class Particle:
         string = (f"particle ID:           {self.pid}\n" +
                   f"particle origin CPU:   {self.origin_cpu}\n" +
                   f"dimensionality:        {self.dim}\n" +
-                  f"num. stored instances: {self.num_instances}\n" +
+                  f"num. stored instances: {len(self.history)}\n" +
                  "associated data: \n")
 
         for item in self.data_names:
@@ -248,33 +207,79 @@ class Particle:
         return string
 
 
-def ensure_list(obj):
-    """Make sure an object is a list; used, for example, when a single
-    file is passed into the parseParticleFile method
+class ParticleCollection:
+    """A collection of all the particle trajectories in a simulation.
+    This is constructed from the timestamp directory that Castro
+    outputs particle data to.
 
     """
 
-    import types
+    def __init__(self, timestamp_dir):
 
-    if obj is None:
-        return [obj]
-    if not isinstance(obj, list):
-        return [obj]
-    return obj
+        timestamp_dir = Path(timestamp_dir)
+        self.header = timestamp_dir / "HEADER"
 
+        # parse the header
+        fields = []
+        with open(self.header) as hf:
+            for line in hf:
+                fields.append(line.strip())
 
-def parse_particle_file(particle_files):
-    """Read in all the particle data from a file and add each particle
-    instance to the PARTICLES dictionary, grouping all of the history
-    for a unique particle (identified by the pid and origin_cpu)
-    together in a particle object in the dictionary
+        assert fields[0] == "part-ID"
+        assert fields[1] == "origin-CPU"
 
-    """
+        self.ipid = 0
+        self.icpu = 1
 
-    have_header = 0
-    data_names = None
+        # first out the dimensionality
+        assert fields[2] == "x"
+        assert fields[3] == "y"
+        if fields[4] == "z":
+            self.dim = 3
+        else:
+            self.dim = 2
 
-    for part_file in ensure_list(particle_files):
+        self.ix = 2
+
+        # time is next
+        self.it = self.ix + self.dim
+
+        # one velocity for each dim
+        assert len([q for q in fields if q.startswith("v")]) == self.dim
+
+        self.ivel = self.it + 1
+
+        # other data
+        self.idata = self.ivel + self.dim
+        self.data_names = fields[self.idata:]
+        self.num_data = len(fields) - self.idata
+
+        # get the particle files
+        self.particle_files = timestamp_dir.glob("Timestamp_*")
+
+        # main dictionary holding all the partcles
+        self.particles = {}
+
+        # this should be > then number of threads that output particle
+        # info
+        self.idfactor = 10000
+
+        # parse the files
+        for pfile in self.particle_files:
+            self._parse_file(pfile)
+
+        # finish up by making sure that each particle's history is
+        # in proper time-order
+        for id in self.particles:
+            self.particles[id].finalize()
+
+    def _parse_file(self, part_file):
+        """Read in all the particle data from a file and add each particle
+        instance to the PARTICLES dictionary, grouping all of the history
+        for a unique particle (identified by the pid and origin_cpu)
+        together in a particle object in the dictionary
+
+        """
 
         # read the file line by line
         with open(part_file) as pf:
@@ -285,94 +290,30 @@ def parse_particle_file(particle_files):
                 if line.isspace():
                     continue
 
-                # look for a header information
-                if line.startswith("#"):
-                    # store old header, if it exists
-                    if have_header == 1:
-                        old_header = list(data_names)  # list() makes a copy
-
-                    fields = line[1:].split()
-
-                    # make sure we know what we are doing -- the first 2
-                    # fields should be the particle ID and origin CPU
-                    if (fields[0] == "part-ID" and fields[1] == "origin-CPU"):
-                        ipid = 0
-                        io_cpu = 1
-
-                    else:
-                        print("ERROR: particle file columns not in expected order")
-                        sys.exit(2)
-
-                    # the next fields should be x, y, and z, depending on the
-                    # dimensionality
-                    if (fields[2] == "x" and fields[3] == "y" and
-                        fields[4] == "z"):
-                        dim = 3
-                        ix = 2
-
-                    elif (fields[2] == "x" and fields[3] == "y"):
-                        dim = 2
-                        ix = 2
-
-                    elif (fields[2] == "x"):
-                        dim = 1
-                        ix = 2
-
-                    else:
-                        print("ERROR: particle file columns not in expected order")
-                        sys.exit(2)
-
-                    # then comes time
-                    if fields[2 + dim] == "time":
-                        it = 2 + dim
-
-                    else:
-                        print("ERROR: particle file columns not in expected order")
-                        sys.exit(2)
-
-                    # everything else is associated data
-                    if len(fields) > 3 + dim:
-                        idata = 3 + dim
-                        data_names = fields[idata:]
-
-                    # did the header change?
-                    if have_header == 1:
-                        if (not old_header == data_names):
-                            print("ERROR: header changed while parsing files")
-                            sys.exit(2)
-
-                    # done with the header
-                    have_header = 1
-                    num_data = len(data_names)
-                    continue
-
                 # normal particle data -- first find the required particle data
-                fields = map(float, line.split())
+                fields = [float(v) for v in line.split()]
 
-                pid = int(fields[ipid])
-                origin_cpu = int(fields[io_cpu])
+                pid = int(fields[self.ipid])
+                origin_cpu = int(fields[self.icpu])
 
-                id = pid * _idFactor + origin_cpu
+                id = pid * self.idfactor + origin_cpu
 
-                xyz = fields[ix:ix+dim]
-                time = fields[it]
-                dataValues = fields[idata:]
+                xyz = fields[self.ix:self.ix+self.dim]
+                time = fields[self.it]
 
-                if not len(dataValues) == num_data:
+                dataValues = fields[self.idata:]
+
+                if len(dataValues) != self.num_data:
                     print("ERROR: number of data values not equal to number of names")
                     sys.exit(2)
 
-                if not id in PARTICLES:
-                    Particle(pid, origin_cpu, dim, data_names)
+                if not id in self.particles:
+                    p = ParticleHistory(pid, origin_cpu, self.dim, self.data_names)
+                    self.particles[id] = p
 
-                PARTICLES[id].add_instance(xyz=xyz,
-                                           t=time,
-                                           dataValues=dataValues)
+                self.particles[id].add_instance(xyz=xyz,
+                                                t=time,
+                                                dataValues=dataValues)
 
-
-    # finish up by making sure that each particle's history is
-    # in proper time-order
-    for id in PARTICLES:
-        PARTICLES[id].finalize()
-
-    return PARTICLES
+    def get_particles(self):
+        return self.particles
