@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+  * Prevent out-of-bounds writes in regular and small plotfiles when
+    particle counts are requested with tracer particles disabled
+    (#3241, PR number pending).
+
   * Fill magnetic ghost cells before computing initial MHD sources to
     prevent out-of-bounds reads introduced by #3487. (PR number pending.)
 
