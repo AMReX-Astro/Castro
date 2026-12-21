@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Implement the +z hydrostatic boundary condition on CPUs and GPUs
+    (#3228, PR number pending).
+
   * Fill magnetic ghost cells before computing initial MHD sources to
     prevent out-of-bounds reads introduced by #3487. (PR number pending.)
 
