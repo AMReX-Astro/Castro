@@ -24,7 +24,7 @@ void
 Castro::read_particle_params ()
 {
 
-    if (particles::timestamp_dir.empty()) {
+    if (!do_tracer_particles || particles::timestamp_dir.empty()) {
         return;
     }
 
@@ -281,20 +281,23 @@ Castro::advance_particles(int iteration, Real time, Real dt)
         MultiFab Ucc(grids,dmap,AMREX_SPACEDIM,ng); // cell centered velocity
 
         {
-            FillPatchIterator fpi(*this, Ucc, ng, t, State_Type, 0, AMREX_SPACEDIM+1);
-            MultiFab& S = fpi.get_mf();
+            FillPatchIterator fpi(*this, Ucc, ng, t, State_Type, URHO, AMREX_SPACEDIM+1);
+            const MultiFab& S = fpi.get_mf();
 
 #ifdef _OPENMP
-#pragma omp parallel
+#pragma omp parallel if (Gpu::notInLaunchRegion())
 #endif
-            for (MFIter mfi(Ucc,true); mfi.isValid(); ++mfi)
-            {
+            for (MFIter mfi(Ucc, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
                 const Box& bx = mfi.growntilebox();
-                S[mfi].invert(1.0, bx, 0, 1);
-                for (int dir=0; dir < AMREX_SPACEDIM; ++dir) {
-                    Ucc[mfi].copy(S[mfi], bx, dir+1, bx, dir, 1);
-                    Ucc[mfi].mult(S[mfi], bx, 0, dir);
-                }
+                auto const state_arr = S.const_array(mfi);
+                auto const vel = Ucc.array(mfi);
+
+                amrex::ParallelFor(bx, [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept {
+                    const Real rho_inv = 1.0_rt / state_arr(i,j,k,URHO);
+                    for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
+                        vel(i,j,k,dir) = state_arr(i,j,k,UMX+dir) * rho_inv;
+                    }
+                });
             }
         }
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+  * Skip timestamp setup when tracer particles are disabled and compute
+    tracer velocities without modifying the FillPatch density
+    (#3225, #3226, PR number pending).
+
   * Fill magnetic ghost cells before computing initial MHD sources to
     prevent out-of-bounds reads introduced by #3487. (PR number pending.)
 
