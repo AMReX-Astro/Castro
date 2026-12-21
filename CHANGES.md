@@ -5,6 +5,17 @@
   * Specialize CTU transverse corrections on castro.transverse_use_eos
     so the default kernels omit the EOS calculation. (PR number pending.)
 
+  * Prevent out-of-bounds writes in regular and small plotfiles when
+    particle counts are requested with tracer particles disabled
+    (#3241, PR number pending).
+
+* Correct the plus polarization of gravitational-wave strain by removing
+    the full quadrupole trace (#3237, PR number pending).
+
+  * Follow AMR level changes during SCF relaxation and use the newly solved
+    gravitational potential for energy and virial diagnostics
+    (#3254, #3255, PR number pending).
+
   * Fill magnetic ghost cells before computing initial MHD sources to
     prevent out-of-bounds reads introduced by #3487. (PR number pending.)
 

@@ -2523,8 +2523,9 @@ Castro::post_init (Real /*stop_time*/)
        write_center();
     }
 #endif
-    // Initial checkpoints and first fine ghost fills also need full sources.
-    for (int lev = 0; lev <= finest_level; ++lev) {
+    // SCF relaxation may have changed the hierarchy. Initialize full sources
+    // on the current levels for checkpoints and the first fine ghost fills.
+    for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
         auto& cs = getLevel(lev);
         const Real time = cs.state[State_Type].curTime();
         MultiFab filled(cs.grids, cs.dmap, NUM_STATE, NUM_GROW);
