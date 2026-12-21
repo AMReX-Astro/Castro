@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Fill magnetic ghost cells before computing initial MHD sources to
+    prevent out-of-bounds reads introduced by #3487. (PR number pending.)
+
   * Fix a regression from #3487 that caused true SDC stages to read
     uninitialized new-time gravity. (PR number pending.)
 
