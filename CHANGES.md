@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+  * Follow AMR level changes during SCF relaxation and use the newly solved
+    gravitational potential for energy and virial diagnostics
+    (#3254, #3255, PR number pending).
+
   * Fill magnetic ghost cells before computing initial MHD sources to
     prevent out-of-bounds reads introduced by #3487. (PR number pending.)
 
