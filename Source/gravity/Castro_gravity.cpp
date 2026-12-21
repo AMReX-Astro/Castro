@@ -306,13 +306,17 @@ void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, 
 
     const Real strt_time = ParallelDescriptor::second();
 
-    const MultiFab& grav_old = get_old_data(Gravity_Type);
-
     if (!do_grav) {
         return;
     }
 
-    // Gravitational source term for the time-level n data.
+    // Source_Type is evaluated at either endpoint (or an SDC stage).
+    // Gravity_Type contains full fields at both times, so FillPatch selects
+    // or interpolates the field corresponding to this source evaluation.
+    MultiFab grav_at_time(grids, dmap, 3, 0);
+    AmrLevel::FillPatch(*this, grav_at_time, 0, time, Gravity_Type, 0, 3);
+
+    // Full gravitational source at the requested time.
 
 #ifdef HYBRID_MOMENTUM
     GeometryData geomdata = geom.data();
@@ -328,7 +332,7 @@ void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, 
         const Box& bx = mfi.tilebox();
 
         Array4<Real const> const uold = state_in.array(mfi);
-        Array4<Real const> const grav = grav_old.array(mfi);
+        Array4<Real const> const grav = grav_at_time.const_array(mfi);
         Array4<Real> const source_arr = source.array(mfi);
 
         amrex::ParallelFor(bx,
