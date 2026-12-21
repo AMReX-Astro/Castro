@@ -42,7 +42,7 @@ def process(castro_dir, plotfile):
     # 2. analyze the data
 
     # output the average profile
-    os.system("./{} --sphr -p {} -s {}".format(analysis_routine, plotfile, "sedov_3d_sph.out"))
+    os.system("./{} -p {} -s {}".format(analysis_routine, plotfile, "sedov_3d_sph.out"))
 
 
     analytic = castro_dir + "/Exec/hydro_tests/Sedov/Verification/spherical_sedov.dat"

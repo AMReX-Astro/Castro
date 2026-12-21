@@ -64,7 +64,7 @@ Castro::do_advance_ctu (Real time, Real dt)  // NOLINT(readability-convert-membe
         // interface state; an explicit source will be traced there as
         // needed.
 
-        status = getLevel(lev).do_old_sources(prev_time, dt);
+        status = getLevel(lev).do_sources(prev_time, dt);
 
         if (status.success == false) {
             return status;
@@ -116,7 +116,11 @@ Castro::do_advance_ctu (Real time, Real dt)  // NOLINT(readability-convert-membe
 
         // Construct and apply new-time source terms.
 
-        status = getLevel(lev).do_new_sources(cur_time, dt);
+        status = getLevel(lev).do_sources(cur_time, dt, false, false);
+        if (!status.success) {
+            return status;
+        }
+        status = getLevel(lev).do_source_corrector(cur_time, dt);
 
         if (status.success == false) {
             return status;
@@ -127,6 +131,13 @@ Castro::do_advance_ctu (Real time, Real dt)  // NOLINT(readability-convert-membe
         status = getLevel(lev).post_advance_operators(cur_time, dt);
 
         if (status.success == false) {
+            return status;
+        }
+
+        // Store full sources of the completed state, including split burning,
+        // for interpolation by finer levels and the next lagged prediction.
+        status = getLevel(lev).do_sources(cur_time, dt, false, false);
+        if (!status.success) {
             return status;
         }
 
@@ -232,7 +243,7 @@ Castro::retry_advance_ctu(Real dt, const advance_status& status)
             // So we zero out both source term correctors.
 
             if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
-                getLevel(lev).source_corrector.setVal(0.0, getLevel(lev).source_corrector.nGrow());
+                getLevel(lev).source_predictor.setVal(0.0, getLevel(lev).source_predictor.nGrow());
 
 #ifdef REACTIONS
                 MultiFab& SDC_react_new = getLevel(lev).get_new_data(Simplified_SDC_React_Type);
@@ -409,6 +420,11 @@ Castro::subcycle_advance_ctu(const Real time, const Real dt, int amr_iteration, 
 
         if (do_swap) {
 
+            for (int lev = level; lev <= max_level_to_advance; ++lev) {
+                if (!getLevel(lev).in_retry) {
+                    getLevel(lev).create_source_predictor(dt_subcycle);
+                }
+            }
             for (int lev = level; lev <= max_level_to_advance; ++lev) {
                 getLevel(lev).swap_state_time_levels(0.0);
 

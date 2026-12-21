@@ -133,6 +133,11 @@ pslope(const Real* rho, const Real* p, const Real* src, const Real flatn,
   // dp should come in as the current estimate of the pressure slope
   // and we overwrite it if needed
 
+  // Keep the flattened pressure slope in cells flagged by the shock detector.
+  if (!castro::first_order_hydro && flatn == 0.0_rt) {
+    return;
+  }
+
   if (plm_iorder == 1) {
 
     dp = 0.0_rt;

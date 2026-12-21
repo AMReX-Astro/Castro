@@ -56,11 +56,12 @@ using namespace amrex;
 // 10: Reactions_Type was removed from checkpoints
 // 11: PhiRot_Type was removed from Castro
 // 12: State_Type's additional ghost zone, used when radiation is enabled, has been removed
+// 13: Source_Type stores full endpoint sources, with old sources saved for prediction
 
 namespace
 {
     int input_version = -1;
-    int current_version = 12;
+    int current_version = 13;
 }
 
 // I/O routines for Castro

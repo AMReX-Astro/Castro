@@ -10,11 +10,10 @@ Castro::consup_mhd(const Box& bx, const Real dt,
                    Array4<Real> const& U_new,
                    Array4<Real const> const& flux0,
                    Array4<Real const> const& flux1,
-                   Array4<Real const> const& flux2) {
-
-  // do the conservative update.  Note, in contrast to the CTU hydro
-  // case, we don't add the pdivu term to (rho e) here, because we
-  // included that in the hydro source terms.
+                   Array4<Real const> const& flux2,
+                   Array4<Real const> const& qx,
+                   Array4<Real const> const& qy,
+                   Array4<Real const> const& qz) {
 
   const auto dx = geom.CellSizeArray();
 
@@ -44,6 +43,21 @@ Castro::consup_mhd(const Box& bx, const Real dt,
 #if AMREX_SPACEDIM == 3
       U_new(i,j,k,n) += dt * (flux2(i,j,k,n) - flux2(i,j,k+1,n)) * dzinv;
 #endif
+
+      // As in CTU hydro, use the time-centered Godunov states for -p div(u).
+      if (n == UEINT) {
+        Real pdu = (qx(i+1,j,k,MHD_GDPRES) + qx(i,j,k,MHD_GDPRES)) *
+                   (qx(i+1,j,k,MHD_GDUN) - qx(i,j,k,MHD_GDUN)) * dxinv;
+#if AMREX_SPACEDIM >= 2
+        pdu += (qy(i,j+1,k,MHD_GDPRES) + qy(i,j,k,MHD_GDPRES)) *
+               (qy(i,j+1,k,MHD_GDUN) - qy(i,j,k,MHD_GDUN)) * dyinv;
+#endif
+#if AMREX_SPACEDIM == 3
+        pdu += (qz(i,j,k+1,MHD_GDPRES) + qz(i,j,k,MHD_GDPRES)) *
+               (qz(i,j,k+1,MHD_GDUN) - qz(i,j,k,MHD_GDUN)) * dzinv;
+#endif
+        U_new(i,j,k,UEINT) -= 0.5_rt * dt * pdu;
+      }
     }
 
   });
