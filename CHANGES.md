@@ -2,15 +2,18 @@
 
 ## Unreleased
 
+  * Implement the +z hydrostatic boundary condition on CPUs and GPUs
+    (#3228, PR number pending).
+
   * Skip timestamp setup when tracer particles are disabled and compute
     tracer velocities without modifying the FillPatch density
     (#3225, #3226, PR number pending).
 
-* Prevent out-of-bounds writes in regular and small plotfiles when
+  * Prevent out-of-bounds writes in regular and small plotfiles when
     particle counts are requested with tracer particles disabled
     (#3241, PR number pending).
 
-* Correct the plus polarization of gravitational-wave strain by removing
+  * Correct the plus polarization of gravitational-wave strain by removing
     the full quadrupole trace (#3237, PR number pending).
 
   * Follow AMR level changes during SCF relaxation and use the newly solved
