@@ -4,7 +4,7 @@
 
   * Use the EOS to recover single-star SCF densities at fixed temperature,
     solve for the stellar radius at fixed axis ratio, and correct the
-    rotational energy diagnostic (#3496, PR number pending).
+    rotational energy diagnostic (#3496, #3498).
 
   * Prevent out-of-bounds writes in regular and small plotfiles when
     particle counts are requested with tracer particles disabled
