@@ -51,12 +51,12 @@ that use SCF must provide their own call.
 
 The single-star test reads ``problem.mass`` in solar masses and converts
 it to grams for both initialization and relaxation. For a rotating star
-with a period of 100 seconds, use the following settings::
+with a period of 65 seconds, use the following settings::
 
    problem.mass = 0.45
    castro.do_scf_initial_model = 1
    castro.do_rotation = 1
-   castro.rotational_period = 100.0
+   castro.rotational_period = 65.0
 
 For a stationary star set ``castro.do_rotation = 0`` and omit the period.
 The single-star problem starts from an index-one polytrope with a trial
@@ -143,7 +143,7 @@ and the period in seconds. For example::
    problem.mass_S = 0.60
    castro.do_scf_initial_model = 1
    castro.do_rotation = 1
-   castro.rotational_period = 80.0
+   castro.rotational_period = 66.0
 
 The period takes precedence over ``problem.roche_radius_factor``. Use a
 3D Cartesian domain centered on the barycenter, zero orbital phase and
@@ -175,3 +175,18 @@ with a serial GNU build. The C++ test uses the wdmerger stellar masks
 and final gravity field to check the component masses, barycenter and
 orbital force balance. It also checks the virial error and compares the
 separation with Kepler's law for this detached pair.
+
+Viewing rotational deformation
+==============================
+
+Write density plotfiles at initialization with ``max_step=0``,
+``amr.plot_files_output=1`` and ``amr.plot_int=1``. From ``Exec/scf_tests``,
+compare two resolutions of the same binary with yt::
+
+   python analysis/scf_slices.py --binary binary/b64_plt00000 binary/b96_plt00000 --meridional --width-fraction 0.8
+
+Here ``b64_plt`` and ``b96_plt`` are the plotfile prefixes for runs with
+64 and 96 base cells per side. The meridional slice shows the line of
+centers horizontally and the rotation axis vertically. Omit
+``--meridional`` for the orbital plane. Use ``--stationary`` and
+``--rotating`` with two plotfiles each to compare single stars.

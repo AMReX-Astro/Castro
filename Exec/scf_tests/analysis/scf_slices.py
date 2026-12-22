@@ -15,7 +15,7 @@ from mpl_toolkits.axes_grid1 import ImageGrid
 import yt
 
 
-def compare(rows, binary=False):
+def compare(rows, binary=False, meridional=False, width_fraction=1.0):
     """Use the wdmerger_slice and subch_res_compare ImageGrid layout."""
     field = "density"
     ncols = 1 if binary else 2
@@ -25,6 +25,7 @@ def compare(rows, binary=False):
                      label_mode="L", cbar_mode="single", cbar_pad=0.18,
                      cbar_size="3%")
 
+    axis = "z" if binary and not meridional else "y"
     width = None
     for row, (label, plotfiles) in enumerate(rows):
         for col, pf in enumerate(plotfiles):
@@ -33,15 +34,15 @@ def compare(rows, binary=False):
                 raise ValueError(f"{pf} must be a 3D plotfile at t = 0")
 
             if width is None:
-                length = ds.domain_width[0]
-                width = (length, length / 2 if binary else length)
+                length = width_fraction * ds.domain_width[0]
+                width = (length, length / 2 if axis == "z" else length)
 
-            slc = yt.SlicePlot(ds, "z" if binary else "y", field,
+            slc = yt.SlicePlot(ds, axis, field,
                                center="c", width=width, fontsize=14)
-            if not binary:
+            if axis == "y":
                 slc.swap_axes()  # Put the rotation axis (z) vertically.
             slc.set_axes_unit("km")
-            slc.set_buff_size((2048, 1024) if binary else (1024, 1024))
+            slc.set_buff_size((2048, 1024) if axis == "z" else (1024, 1024))
             slc.set_log(field, True)
             slc.set_zlim(field, 1.e3, 3.e7 if binary else 2.e6)
             slc.set_cmap(field, "magma")
@@ -52,6 +53,10 @@ def compare(rows, binary=False):
             plot.cax = grid.cbar_axes[0]
             slc.render()
 
+            if binary and meridional:
+                # Crop after swapping axes to keep the same x range as the orbital slice.
+                half_height = length.to_value("km") / 4
+                plot.axes.set_ylim(-half_height, half_height)
             plot.axes.ticklabel_format(style="plain", axis="both")
             plot.axes.xaxis.set_major_locator(MaxNLocator(4))
             n = ds.domain_dimensions[0]
@@ -72,13 +77,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for model in ("stationary", "rotating", "binary"):
         parser.add_argument(f"--{model}", nargs=2, metavar=("COARSE", "FINE"))
+    parser.add_argument("--meridional", action="store_true",
+                        help="show the binary in the x-z plane through the rotation axis")
+    parser.add_argument("--width-fraction", type=float, default=1.0,
+                        help="fraction of the domain width to display")
     args = parser.parse_args()
+    if not 0 < args.width_fraction <= 1:
+        parser.error("--width-fraction must be in (0, 1]")
 
     single = [(name, files) for name, files in (("Stationary", args.stationary),
                                                 ("Rotating", args.rotating)) if files]
     if single:
-        compare(single)
+        compare(single, width_fraction=args.width_fraction)
     if args.binary:
-        compare([("Binary", args.binary)], binary=True)
+        compare([("Binary", args.binary)], binary=True, meridional=args.meridional,
+                width_fraction=args.width_fraction)
     if not single and not args.binary:
         parser.error("supply at least one pair of plotfiles")

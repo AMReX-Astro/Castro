@@ -33,7 +33,7 @@ castro.max_tagging_radius = 0.6
 castro.do_hydro = 1
 castro.do_grav  = 1
 castro.do_rotation = 1
-castro.rotational_period = 100.0
+castro.rotational_period = 65.0
 
 castro.do_scf_initial_model = 1
 problem.mass = 0.45
