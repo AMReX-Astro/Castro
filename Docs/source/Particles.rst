@@ -89,6 +89,9 @@ another during the evolution, its history can be stored in different
 files. More output files (with larger numbers at the end of the file
 name) can be produced as more processors track the particles.
 
+At startup, Castro creates ``HEADER`` in ``particles.timestamp_dir`` if it
+is missing. It lists one column name per line in timestamp output order.
+
 By default, the output file contains the positions and velocities of
 all particles at a given time, meaning [:math:`3+ 2\times`\
 dimensionality] columns. For example, for particles in a 3-D domain,
@@ -98,7 +101,7 @@ the columns in the output file are,
 
 The first two integers correspond to the particle index and the
 processor number.  One should use the two numbers in order to identify
-a particle and extract its history (i.e., the trajectory in :numref:`fig:particletrajectory`.
+a particle and extract its history (i.e., the trajectory in :numref:`fig:particletrajectory`).
 
 .. figure:: fluid_motion.png
 
@@ -109,8 +112,8 @@ a particle and extract its history (i.e., the trajectory in :numref:`fig:particl
 
    The trajectories of 500 particles following the fluid motion on the
    atmosphere. The particles are initially positioned at five
-   different heights, :math:`y=13000\mathrm{~km},~11000\mathrm{~km},~
-   8000\mathrm{~km},~ 6000\mathrm{~km}, ~38000\mathrm{~km}` (100
+   different heights, :math:`y=13000\mathrm{~km}`, :math:`11000\mathrm{~km}`,
+   :math:`8000\mathrm{~km}`, :math:`6000\mathrm{~km}`, :math:`38000\mathrm{~km}` (100
    particles at each height).  The solid lines represent the
    trajectories of the particles.
 

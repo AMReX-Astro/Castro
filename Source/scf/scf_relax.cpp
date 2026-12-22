@@ -103,9 +103,6 @@ void
 Castro::do_hscf_solve()
 {
 
-    const int finest_level = parent->finestLevel();
-    const int n_levs = finest_level + 1;
-
     // Do the initial relaxation setup. We need to fix two points
     // to uniquely determine an equilibrium configuration for a
     // rotating star. We are provided the distance from the center,
@@ -139,7 +136,7 @@ Castro::do_hscf_solve()
 
     Real target_h_max = 0.0;
 
-    for (int lev = 0; lev <= finest_level; ++lev) {
+    for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
 
         MultiFab& state_new = getLevel(lev).get_new_data(State_Type);
 
@@ -186,11 +183,6 @@ Castro::do_hscf_solve()
 
     ParallelDescriptor::ReduceRealMax(target_h_max);
 
-    Vector< std::unique_ptr<MultiFab> > psi(n_levs);
-    Vector< std::unique_ptr<MultiFab> > enthalpy(n_levs);
-    Vector< std::unique_ptr<MultiFab> > state_vec(n_levs);
-    Vector< std::unique_ptr<MultiFab> > phi(n_levs);
-
     // Iterate until the system is relaxed by filling the level data
     // and then doing a multilevel gravity solve.
 
@@ -198,7 +190,14 @@ Castro::do_hscf_solve()
 
     while (ctr <= scf_max_iterations) {
 
-        Real time = getLevel(0).state[State_Type].curTime();
+        const Real time = getLevel(0).state[State_Type].curTime();
+        const int finest_level = parent->finestLevel();
+        const int n_levs = finest_level + 1;
+
+        Vector<std::unique_ptr<MultiFab>> psi(n_levs);
+        Vector<std::unique_ptr<MultiFab>> enthalpy(n_levs);
+        Vector<std::unique_ptr<MultiFab>> state_vec(n_levs);
+        Vector<std::unique_ptr<MultiFab>> phi(n_levs);
 
         // Construct a local MultiFab for the rotational psi.
         // This does not change over the loop iterations, but
@@ -553,25 +552,28 @@ Castro::do_hscf_solve()
 
         // Since we've changed the density distribution on the grid, regrid.
 
-        bool do_io = false;
-        if (finest_level > 0) {
-            parent->RegridOnly(time, do_io);
+        if (parent->maxLevel() > 0) {
+            parent->regrid(0, time);
         }
 
-        // Update the gravitational field -- only after we've completed cleaning up the state above.
+        // Regridding can add or remove levels and change the grid layout.
+        const int new_finest = parent->finestLevel();
+        gravity->multilevel_solve_for_new_phi(0, new_finest);
 
-        gravity->multilevel_solve_for_new_phi(0, finest_level);
-
-        // Update diagnostic quantities.
+        // Use the updated state and solved potential on uncovered cells.
 
         Real kin_eng = 0.0;
         Real pot_eng = 0.0;
         Real int_eng = 0.0;
         Real mass = 0.0;
 
-        for (int lev = 0; lev <= finest_level; ++lev) {
+        for (int lev = 0; lev <= new_finest; ++lev) {
 
-            auto geomdata = parent->Geom(lev).data();
+            auto& cs = getLevel(lev);
+            const auto geomdata = cs.Geom().data();
+            const auto& state_new = cs.get_new_data(State_Type);
+            const auto& phi_new = cs.get_new_data(PhiGrav_Type);
+            const MultiFab* mask = lev < new_finest ? &getLevel(lev+1).build_fine_mask() : nullptr;
 
             ReduceOps<ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum> reduce_op;
             ReduceData<Real, Real, Real, Real> reduce_data(reduce_op);
@@ -580,20 +582,20 @@ Castro::do_hscf_solve()
 #ifdef _OPENMP
 #pragma omp parallel
 #endif
-            for (MFIter mfi((*state_vec[lev]), TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            for (MFIter mfi(state_new, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
 
                 const Box& bx = mfi.tilebox();
 
-                auto state_arr = (*state_vec[lev])[mfi].array();
-                auto phi_arr = (*phi[lev])[mfi].array();
+                const auto state_arr = state_new.const_array(mfi);
+                const auto phi_arr = phi_new.const_array(mfi);
+                const auto mask_arr = mask ? mask->const_array(mfi) : Array4<const Real>{};
 
                 reduce_op.eval(bx, reduce_data,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
                 {
                     Real dM = 0.0, dK = 0.0, dU = 0.0, dE = 0.0;
 
-                    if (state_arr(i,j,k,URHO) > 0.0)
-                    {
+                    if ((!mask_arr || mask_arr(i,j,k) > 0.0_rt) && state_arr(i,j,k,URHO) > 0.0_rt) {
                         const auto coord = geomdata.Coord();
 
                         GpuArray<Real, 3> r = {0.0};
