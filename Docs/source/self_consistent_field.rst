@@ -21,10 +21,8 @@ It has also been used for constructing toroidal configurations
 The technique assumes a uniform temperature and composition (more generally,
 a barotropic equation of state), self-gravitation represented by the
 Poisson equation, and a well-defined rotation law (often rigid-body rotation).
-For a single star, specify the maximum density and the ratio of polar to
-equatorial radius. The two input radii set this ratio and give the solver
-an initial estimate of the size. The EOS and gravity determine the final
-size. Castro currently supports a single star.
+For a single star, specify either the stellar mass and rotation rate or
+the maximum density and polar-to-equatorial radius ratio.
 
 We note that while the Hachisu SCF method iteratively solves the
 integral form of the Euler equations (essentially, it solves the Bernoulli
@@ -51,18 +49,25 @@ with a uniform spherical mass distribution should be sufficient.
 the grid is isothermal and has a uniform composition. This temperature
 and composition will be retained for the final equilibrium configuration.
 
-Several code parameters are available for controlling problem initialization
-with SCF:
+To prescribe the stellar mass in solar masses and a rotation period in
+seconds, use the following settings from ``single_star/inputs_helm_rotating``::
 
-- ``castro.scf_maximum_density``: the target maximum density on the domain
-- ``castro.scf_initial_equatorial_radius``: the initial equatorial radius of the star
-- ``castro.scf_initial_polar_radius``: the initial polar radius of the star
-- ``castro.scf_relax_tol``: tolerance required for SCF convergence
-- ``castro.scf_max_iterations`` limits the number of relaxation steps
+   castro.scf_mass = 0.45
+   castro.do_rotation = 1
+   castro.rotational_period = 100.0
 
-The first three options are required and must be set. One limitation of this
-method is that (to our knowledge) there is no known way to specify more natural
-parameters such as the total mass of the star.
+For a stationary star set ``castro.do_rotation = 0`` and omit the period.
+The single-star problem starts from a spherical index-one polytrope.
+``problem.initial_radius`` sets its trial radius in cm. The final radius,
+central density and shape are outputs of relaxation.
+
+Alternatively, omit ``castro.scf_mass`` and specify all three of
+``castro.scf_maximum_density``, ``castro.scf_initial_equatorial_radius``
+and ``castro.scf_initial_polar_radius``. This fixes the density and the
+ratio of the radii while allowing the size and rotation rate to change.
+
+Both modes use ``castro.scf_relax_tol`` for convergence and
+``castro.scf_max_iterations`` to limit the number of gravity iterations.
 
 
 Single Star Algorithm
@@ -77,6 +82,32 @@ where :math:`\Phi` is the gravitational potential, :math:`\phi` is the
 rotational potential (:math:`\phi = -\omega^2 R^2/2` for rigid-body rotation,
 where :math:`R` is the radius in the equatorial plane), and :math:`H` is the
 enthalpy.
+
+Prescribed mass and rotation rate
+---------------------------------
+
+For each gravity solve, keep the effective potential fixed and solve for
+the Bernoulli constant :math:`C` such that
+
+.. math::
+   M(C) = \int_{H>0} (\rho - \rho_{\rm amb})\,dV = M_{\rm target},
+   \qquad H = C - \Phi - \phi.
+
+The Newton update uses :math:`d\rho/dC = \rho/(\partial P/\partial\rho)_T`.
+Only uncovered cells contribute. Relaxation stops when both the maximum
+density change divided by the peak density and the relative mass error
+are below the requested tolerance.
+
+For a stationary, isolated sphere the surface condition gives
+:math:`R=-GM/C`, with the potential set to zero at infinity. For a
+rotating model the reported radius is that of a sphere with the volume
+of the positive-enthalpy cells. The star must fit inside the largest centered
+sphere in the domain and, for rotation, inside the estimated corotation
+radius :math:`(GM/\omega^2)^{1/3}`. This restriction excludes the distant
+region where the centrifugal potential makes the enthalpy positive again.
+
+Prescribed peak density and axis ratio
+-------------------------------------
 
 We denote the prescribed maximum density as :math:`\rho_0` and the equatorial
 and polar radii as :math:`r_A` and :math:`r_B` respectively (the A and B indices

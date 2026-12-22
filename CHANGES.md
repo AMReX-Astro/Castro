@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Allow single-star SCF relaxation at a prescribed mass and rotation
+    period or at zero rotation (PR number pending).
+
   * Use the EOS to recover single-star SCF densities at fixed temperature,
     solve for the stellar radius at fixed axis ratio, and correct the
     rotational energy diagnostic. Rename `castro.scf_equatorial_radius`
