@@ -1,3 +1,4 @@
+#include <limits>
 #include <numbers>
 
 #include <Castro.H>
@@ -11,6 +12,10 @@ using namespace amrex;
 #ifdef ROTATION
 
 namespace scf {
+
+    struct scf_eos_t : eos_t {
+        bool converged{};
+    };
 
     AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
     Real scale_factor (int i, int j, int k,
@@ -116,32 +121,32 @@ Castro::do_hscf_solve()
     scf_r_A[0] += castro::scf_equatorial_radius;
     scf_r_B[2] += castro::scf_polar_radius;
 
-    // To do the relaxation loop, we need to know the target maximum
-    // enthalpy on the domain. So we'll loop through the grid and
-    // calculate what it should be, based on the density, temperature,
-    // and composition. We do not specify the latter two -- we assume
-    // that these are filled as desired in initdata. So, to get the
-    // maximum enthalpy, we'll loop through the grid, using the composition
-    // and temperature in each zone, combined with the requested maximum
-    // density, call the EOS to calculate the enthalpy for that combination,
-    // and then take the maximum of that. (Note that the current density on
-    // the grid is treated as an initial guess and does not need to reach
-    // the requested maximum.) The SCF procedure is only intended for a setup
-    // with uniform temperature and composition, so in that case this procedure
-    // should yield the same result as just picking a zone at random and using
-    // its temperature and composition. The reason for doing it this way is so
-    // that the user doesn't have to request temperature and composition in their
-    // inputs file (which is messy in general) -- they can tell us what composition
-    // they want by filling it in the initialization.
+    // At fixed temperature and composition, dH = dP/rho = dg.
+    // A cold EOS has constant entropy, so dH = dh in that case.
+    // Set H = 0 at the ambient density supplied by initdata.
+    const bool use_gibbs = is_input_valid(eos_input_tg);
+    if (!use_gibbs && !is_input_valid(eos_input_th)) {
+        amrex::Abort("SCF requires (T,g) or a cold EOS supporting (T,h)");
+    }
 
+    const Real rho_surface = get_new_data(State_Type).min(URHO);
+    if (!(rho_surface > 0 && rho_surface < scf_maximum_density)) {
+        amrex::Abort("SCF requires an ambient density between zero and the peak density");
+    }
+
+    // Regridding can recompute UTEMP from the interpolated energy.
+    // Keep the initial isotherm fixed throughout relaxation.
+    const Real temperature = get_new_data(State_Type).max(UTEMP);
+    Real surface = std::numeric_limits<Real>::lowest();
+    Real p_surface = 0.0_rt;
     Real target_h_max = 0.0;
 
     for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
 
         MultiFab& state_new = getLevel(lev).get_new_data(State_Type);
 
-        ReduceOps<ReduceOpMax> reduce_op;
-        ReduceData<Real> reduce_data(reduce_op);
+        ReduceOps<ReduceOpMax, ReduceOpMax, ReduceOpMax> reduce_op;
+        ReduceData<Real, Real, Real> reduce_data(reduce_op);
         using ReduceTuple = typename decltype(reduce_data)::Type;
 
 #ifdef _OPENMP
@@ -159,7 +164,7 @@ Castro::do_hscf_solve()
                 eos_t eos_state;
 
                 eos_state.rho = castro::scf_maximum_density;
-                eos_state.T   = state_arr(i,j,k,UTEMP);
+                eos_state.T   = temperature;
                 for (int n = 0; n < NumSpec; ++n) {
                     eos_state.xn[n] = state_arr(i,j,k,UFS+n) / state_arr(i,j,k,URHO);
                 }
@@ -171,17 +176,33 @@ Castro::do_hscf_solve()
 
                 eos(eos_input_rt, eos_state);
 
-                return {eos_state.h};
+                if (!use_gibbs && eos_state.dsdr != 0.0_rt) {
+                    amrex::Abort("SCF requires (T,g) for a thermal EOS");
+                }
+                const Real target = use_gibbs ? eos_state.g : eos_state.h;
+
+                eos_state.rho = rho_surface;
+                eos(eos_input_rt, eos_state);
+                const Real ambient = use_gibbs ? eos_state.g : eos_state.h;
+
+                return {target - ambient, ambient, eos_state.p};
             });
 
         }
 
         ReduceTuple hv = reduce_data.value();
         target_h_max = amrex::max(target_h_max, amrex::get<0>(hv));
+        surface = amrex::max(surface, amrex::get<1>(hv));
+        p_surface = amrex::max(p_surface, amrex::get<2>(hv));
 
     }
 
     ParallelDescriptor::ReduceRealMax(target_h_max);
+    ParallelDescriptor::ReduceRealMax(surface);
+    ParallelDescriptor::ReduceRealMax(p_surface);
+    if (!(target_h_max > 0.0_rt)) {
+        amrex::Abort("SCF requires a positive enthalpy difference");
+    }
 
     // Iterate until the system is relaxed by filling the level data
     // and then doing a multilevel gravity solve.
@@ -485,10 +506,10 @@ Castro::do_hscf_solve()
 
                         enthalpy_arr(i,j,k) = target_h_max * (enthalpy_arr(i,j,k) / actual_h_max);
 
-                        eos_t eos_state;
+                        scf::scf_eos_t eos_state;
 
                         eos_state.rho = state_arr(i,j,k,URHO); // Initial guess for the EOS
-                        eos_state.T   = state_arr(i,j,k,UTEMP);
+                        eos_state.T   = temperature;
                         for (int n = 0; n < NumSpec; ++n) {
                             eos_state.xn[n] = state_arr(i,j,k,UFS+n) / state_arr(i,j,k,URHO);
                         }
@@ -497,9 +518,16 @@ Castro::do_hscf_solve()
                             eos_state.aux[n] = state_arr(i,j,k,UFX+n) / state_arr(i,j,k,URHO);
                         }
 #endif
-                        eos_state.h   = enthalpy_arr(i,j,k);
-
-                        eos(eos_input_th, eos_state);
+                        if (use_gibbs) {
+                            eos_state.g = surface + enthalpy_arr(i,j,k);
+                            eos(eos_input_tg, eos_state);
+                        } else {
+                            eos_state.h = surface + enthalpy_arr(i,j,k);
+                            eos(eos_input_th, eos_state);
+                        }
+                        if (!eos_state.converged) {
+                            amrex::Abort("SCF density inversion failed to converge");
+                        }
 
                         state_arr(i,j,k,URHO)  = eos_state.rho;
                         state_arr(i,j,k,UTEMP) = eos_state.T;
