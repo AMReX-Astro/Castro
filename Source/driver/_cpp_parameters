@@ -610,6 +610,9 @@ old_theta_ncell              int           -1
 # Should we use SCF to construct the initial model?
 do_scf_initial_model         bool           0
 
+# Target stellar mass in solar masses for SCF at fixed rotation period
+scf_mass                     Real          -1.0
+
 # Maximum density on the domain when using SCF
 scf_maximum_density          Real          -1.e6
 
