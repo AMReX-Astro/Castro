@@ -19,6 +19,7 @@ using namespace amrex;
 namespace scf {
 
     struct scf_eos_t : eos_t {
+        Real g{};
         bool converged{};
     };
 
@@ -91,7 +92,7 @@ namespace scf {
                 star.xn[k] = initial_state.max(core, UFS+k) / rho;
             }
 
-            eos_t ambient;
+            scf_eos_t ambient;
             ambient.rho = rho_surface;
             ambient.T = temperature;
             for (int k = 0; k < NumSpec; ++k) {
