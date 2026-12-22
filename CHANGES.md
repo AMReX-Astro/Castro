@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Combine mass, momentum, center-of-mass and energy sums in one pass
+    per level and batch species mass diagnostics (PR number pending).
+
   * Implement the +z hydrostatic boundary condition on CPUs and GPUs
     (#3228, PR number pending).
 
