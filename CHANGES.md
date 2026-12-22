@@ -3,7 +3,7 @@
 ## Unreleased
 
   * Allow single-star SCF relaxation at a prescribed mass and rotation
-    period or at zero rotation (PR number pending).
+    period or at zero rotation (#3498).
 
   * Use the EOS to recover single-star SCF densities at fixed temperature,
     solve for the stellar radius at fixed axis ratio, and correct the
