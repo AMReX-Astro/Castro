@@ -613,13 +613,6 @@ do_scf_initial_model         bool           0
 # Target stellar mass in solar masses for SCF at fixed rotation period
 scf_mass                     Real          -1.0
 
-# Maximum density on the domain when using SCF
-scf_maximum_density          Real          -1.e6
-
-# Initial equatorial and polar radii for SCF (their ratio is held fixed)
-scf_initial_equatorial_radius Real          -1.e9
-scf_initial_polar_radius      Real          -1.e9
-
 # SCF relaxation tolerance
 scf_relax_tol                Real          1.e-3
 

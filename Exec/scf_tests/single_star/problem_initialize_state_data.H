@@ -29,14 +29,12 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     // Start from an n = 1 Lane-Emden profile normalized to the requested mass.
     const Real r = std::sqrt(xx * xx + yy * yy + zz * zz);
     state(i,j,k,URHO) = problem::ambient_dens;
-    if (castro::scf_mass > 0.0_rt && r < problem::initial_radius) {
+    constexpr Real R = 1.e9_rt; // Trial radius in cm for the single-star test
+    if (r < R) {
         constexpr Real pi = std::numbers::pi_v<Real>;
-        const Real R = problem::initial_radius;
         const Real rho_c = pi * castro::scf_mass * C::M_solar / (4.0_rt * R*R*R);
         const Real x = pi * r / R;
         state(i,j,k,URHO) = rho_c * (x > 0.0_rt ? std::sin(x) / x : 1.0_rt);
-    } else if (castro::scf_mass <= 0.0_rt && r < castro::scf_initial_equatorial_radius) {
-        state(i,j,k,URHO) = castro::scf_maximum_density;
     }
 
     state(i,j,k,UMX) = 0.0_rt;

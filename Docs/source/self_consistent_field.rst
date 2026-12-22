@@ -5,7 +5,7 @@ Self-Consistent Field Initialization
 Introduction
 ============
 
-The Hachisu self-consistent field (SCF) method is a way to generate
+The self-consistent field (SCF) method is a way to generate
 equilibrium rotating (or non-rotating) initial configurations. It can
 generate single or multiple star systems. The SCF method was originally
 developed in the 1960s, but it was a variant proposed by Hachisu in 1986
@@ -21,8 +21,8 @@ It has also been used for constructing toroidal configurations
 The technique assumes a uniform temperature and composition (more generally,
 a barotropic equation of state), self-gravitation represented by the
 Poisson equation, and a well-defined rotation law (often rigid-body rotation).
-For a single star, specify either the stellar mass and rotation rate or
-the maximum density and polar-to-equatorial radius ratio.
+Castro solves for a single star at fixed mass and angular velocity.
+The mass constraint determines the Bernoulli constant at each iteration.
 
 We note that while the Hachisu SCF method iteratively solves the
 integral form of the Euler equations (essentially, it solves the Bernoulli
@@ -57,16 +57,11 @@ seconds, use the following settings from ``single_star/inputs_helm_rotating``::
    castro.rotational_period = 100.0
 
 For a stationary star set ``castro.do_rotation = 0`` and omit the period.
-The single-star problem starts from a spherical index-one polytrope.
-``problem.initial_radius`` sets its trial radius in cm. The final radius,
-central density and shape are outputs of relaxation.
+The single-star problem starts from an index-one polytrope with a trial
+radius of :math:`10^9` cm. The final radius, central density and shape are
+outputs of relaxation.
 
-Alternatively, omit ``castro.scf_mass`` and specify all three of
-``castro.scf_maximum_density``, ``castro.scf_initial_equatorial_radius``
-and ``castro.scf_initial_polar_radius``. This fixes the density and the
-ratio of the radii while allowing the size and rotation rate to change.
-
-Both modes use ``castro.scf_relax_tol`` for convergence and
+Use ``castro.scf_relax_tol`` for convergence and
 ``castro.scf_max_iterations`` to limit the number of gravity iterations.
 
 
@@ -83,8 +78,17 @@ rotational potential (:math:`\phi = -\omega^2 R^2/2` for rigid-body rotation,
 where :math:`R` is the radius in the equatorial plane), and :math:`H` is the
 enthalpy.
 
-Prescribed mass and rotation rate
----------------------------------
+At fixed temperature and composition the specific Gibbs free energy
+:math:`g = h - Ts` satisfies :math:`dg = dP/\rho`. We take the minimum
+initial density as the ambient density and set :math:`H=0` there. Thus
+
+.. math::
+   H = \int_{P_{\rm amb}}^P \frac{dP'}{\rho(P')} = g - g_{\rm amb}.
+
+Inside the star we call the EOS with :math:`(T, g_{\rm amb} + H)` to
+recover the density. For a cold EOS with constant entropy we can use
+:math:`(T, h_{\rm amb} + H)` instead. Exterior cells retain the ambient
+density.
 
 For each gravity solve, keep the effective potential fixed and solve for
 the Bernoulli constant :math:`C` such that
@@ -105,87 +109,6 @@ of the positive-enthalpy cells. The star must fit inside the largest centered
 sphere in the domain and, for rotation, inside the estimated corotation
 radius :math:`(GM/\omega^2)^{1/3}`. This restriction excludes the distant
 region where the centrifugal potential makes the enthalpy positive again.
-
-Prescribed peak density and axis ratio
--------------------------------------
-
-We denote the prescribed maximum density as :math:`\rho_0` and the equatorial
-and polar radii as :math:`r_A` and :math:`r_B` respectively (the A and B indices
-are chosen to be consistent with Hachisu). At these radii the enthalpy should
-vanish, so we have:
-
-.. math::
-   C = \Phi_A + \phi_A
-
-.. math::
-   C = \Phi_B + \phi_B
-
-Note that :math:`C = C_A = C_B` is constant everywhere on the body.
-
-Then, given the value of a Bernoulli constant, we can invert the Bernoulli equation to
-obtain the enthalpy:
-
-.. math::
-   H = C - \Phi - \phi
-
-At fixed temperature and composition the specific Gibbs free energy
-:math:`g = h - Ts` satisfies :math:`dg = dP/\rho`. We take the minimum
-initial density as the ambient density and set :math:`H=0` there. Thus
-
-.. math::
-   H = \int_{P_{\rm amb}}^P \frac{dP'}{\rho(P')} = g - g_{\rm amb}.
-
-Inside the star we call the EOS with :math:`(T, g_{\rm amb} + H)` to
-recover the density. For a cold EOS with constant entropy we can use
-:math:`(T, h_{\rm amb} + H)` instead. Exterior cells retain the ambient
-density.
-
-As one more housekeeping item, we'll notate the rotational potential as
-
-.. math::
-   \phi = \omega^2 \psi
-
-where :math:`\psi = -R^2/2` for rigid body rotation.
-
-The above ingredients are all that is needed to construct the algorithm for
-obtaining an equilibrium rotating single star. Given an initial density distribution,
-:math:`\rho^n`, gravitational field, :math:`\Phi^n`, and rotational field,
-:math:`\phi^n`, we first calculate an updated guess for the rotation frequency
-:math:`\omega`:
-
-.. math::
-   \omega^{n+1} = \sqrt{\frac{\Phi_B^n - \Phi_A^n}{\psi_A^n - \psi_B^n}}
-
-which simply involves finding :math:`\Phi` and :math:`\psi` at these vanishing points.
-
-With the updated rotation frequency, we can reconstruct the rotational potential
-:math:`\phi`, and then update the enthalpy everywhere on the domain as:
-
-.. math::
-   H^{n+1} = C - \Phi^n - \phi^{n+1}
-
-However, we want to guarantee that the maximum density on the domain is fixed. Given
-that this maximum density corresponds to a maximum enthalpy,
-
-.. math::
-   H_0 = H(\rho_0, T, X)
-
-we can rescale all of the updated enthalpies such that the maximum is fixed:
-
-.. math::
-   H^{n+1} \rightarrow H^{n+1} \left( \frac{H_0}{H^{n+1}_{\mathrm{max}}} \right)
-
-and then invert the EOS to obtain :math:`\rho^{n+1}`. Given the new density
-distribution, we can then update the gravitational potential, :math:`\Phi^{n+1}`,
-by solving the Poisson equation. At fixed density profile in scaled
-coordinates, the potential difference scales as the square of the radius.
-Once the scale factor :math:`H_0/H^{n+1}_{\mathrm{max}}` settles, we multiply
-both radii by its square root.
-
-Convergence requires three quantities to fall below ``castro.scf_relax_tol``
-simultaneously. These are the largest absolute density change divided by
-:math:`\rho_0`, the fractional change in rotation period for a rotating star,
-and the absolute deviation of the scale factor from unity.
 
 Checking a single star
 ----------------------

@@ -645,9 +645,9 @@ public:
     void scf_relaxation();
 
 ///
-/// Perform the Hachisu SCF method.
+/// Relax the star at fixed mass and angular velocity.
 ///
-    void do_hscf_solve();
+    void do_scf_solve();
 #endif
 #endif
 

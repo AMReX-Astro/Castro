@@ -2,14 +2,11 @@
 
 ## Unreleased
 
-  * Allow single-star SCF relaxation at a prescribed mass and rotation
-    period or at zero rotation (#3498).
-
-  * Use the EOS to recover single-star SCF densities at fixed temperature,
-    solve for the stellar radius at fixed axis ratio, and correct the
-    rotational energy diagnostic. Rename `castro.scf_equatorial_radius`
-    and `castro.scf_polar_radius` to `castro.scf_initial_equatorial_radius`
-    and `castro.scf_initial_polar_radius` respectively (#3496, #3498).
+  * Specify the stellar mass (`castro.scf_mass` in solar masses) and,
+    for rotating stars, the rotation period (`castro.rotational_period` in
+    seconds) for single-star SCF initialization. Remove the peak density
+    and radius inputs and correct the isothermal EOS inversion and
+    rotational energy diagnostic (#3496, #3498).
 
   * Prevent out-of-bounds writes in regular and small plotfiles when
     particle counts are requested with tracer particles disabled
