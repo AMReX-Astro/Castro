@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Skip redundant new-time source ghost fills during CTU and simplified
+    SDC advances (follow-up to #3487, PR number pending).
+
   * Implement the +z hydrostatic boundary condition on CPUs and GPUs
     (#3228, PR number pending).
 
