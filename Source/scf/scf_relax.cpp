@@ -592,7 +592,7 @@ Castro::do_hscf_solve()
 
         Real kin_eng = 0.0;
         Real pot_eng = 0.0;
-        Real int_eng = 0.0;
+        Real pressure_integral = 0.0;
         Real mass = 0.0;
 
         for (int lev = 0; lev <= new_finest; ++lev) {
@@ -636,7 +636,7 @@ Castro::do_hscf_solve()
                         dM = state_arr(i,j,k,URHO) * dV;
 
                         auto omega = get_omega_vec(geomdata, j);
-                        dK = rotational_potential(r, omega, coord) * dM;
+                        dK = -rotational_potential(r, omega, coord) * dM;
 
                         dU = 0.5_rt * phi_arr(i,j,k) * dM;
 
@@ -655,7 +655,7 @@ Castro::do_hscf_solve()
 
                         eos(eos_input_rt, eos_state);
 
-                        dE = eos_state.p * dV;
+                        dE = (eos_state.p - p_surface) * dV;
                     }
 
                     return {dM, dK, dU, dE};
@@ -667,16 +667,16 @@ Castro::do_hscf_solve()
             mass += amrex::get<0>(hv);
             kin_eng += amrex::get<1>(hv);
             pot_eng += amrex::get<2>(hv);
-            int_eng += amrex::get<3>(hv);
+            pressure_integral += amrex::get<3>(hv);
 
         }
 
         ParallelDescriptor::ReduceRealSum(kin_eng);
         ParallelDescriptor::ReduceRealSum(pot_eng);
-        ParallelDescriptor::ReduceRealSum(int_eng);
+        ParallelDescriptor::ReduceRealSum(pressure_integral);
         ParallelDescriptor::ReduceRealSum(mass);
 
-        Real virial_error = std::abs(2.0 * kin_eng + pot_eng + 3.0 * int_eng) / std::abs(pot_eng);
+        Real virial_error = std::abs(2.0 * kin_eng + pot_eng + 3.0 * pressure_integral) / std::abs(pot_eng);
 
         // Now check to see if we're converged.
 
@@ -696,7 +696,7 @@ Castro::do_hscf_solve()
             std::cout << "   Rotational period (s): " << rotational_period << std::endl;
             std::cout << "   Kinetic energy: " << kin_eng << std::endl;
             std::cout << "   Potential energy: " << pot_eng << std::endl;
-            std::cout << "   Internal energy: " << int_eng << std::endl;
+            std::cout << "   Pressure integral above ambient: " << pressure_integral << std::endl;
             std::cout << "   Virial error: " << virial_error << std::endl;
             std::cout << "   Mass: " << mass / C::M_solar << " solar masses" << std::endl;
 
