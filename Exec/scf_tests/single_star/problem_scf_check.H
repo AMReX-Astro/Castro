@@ -74,7 +74,7 @@ namespace {
             amrex::Abort("SCF equilibrium failed the virial check");
         }
 
-        if (!(std::abs(mass / (castro::scf_mass * C::M_solar) - 1.0_rt) < castro::scf_relax_tol)) {
+        if (!(std::abs(mass / (problem::mass * C::M_solar) - 1.0_rt) < castro::scf_relax_tol)) {
             amrex::Abort("SCF missed the requested stellar mass");
         }
 

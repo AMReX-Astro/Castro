@@ -32,7 +32,7 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     constexpr Real R = 1.e9_rt; // Trial radius in cm for the single-star test
     if (r < R) {
         constexpr Real pi = std::numbers::pi_v<Real>;
-        const Real rho_c = pi * castro::scf_mass * C::M_solar / (4.0_rt * R*R*R);
+        const Real rho_c = pi * problem::mass * C::M_solar / (4.0_rt * R*R*R);
         const Real x = pi * r / R;
         state(i,j,k,URHO) = rho_c * (x > 0.0_rt ? std::sin(x) / x : 1.0_rt);
     }

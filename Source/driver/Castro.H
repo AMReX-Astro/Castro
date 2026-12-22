@@ -641,13 +641,15 @@ public:
 #ifdef ROTATION
 ///
 /// Initialize a model using the self-consistent field method.
+/// @param target_mass Target stellar mass in grams.
 ///
-    void scf_relaxation();
+    void scf_relaxation(amrex::Real target_mass);
 
 ///
 /// Relax the star at fixed mass and angular velocity.
+/// @param target_mass Target stellar mass in grams.
 ///
-    void do_scf_solve();
+    void do_scf_solve(amrex::Real target_mass);
 #endif
 #endif
 

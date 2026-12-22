@@ -6,8 +6,8 @@
 AMREX_INLINE
 void problem_initialize ()
 {
-    if (!(castro::scf_mass > 0.0_rt)) {
-        amrex::Abort("single_star requires a positive castro.scf_mass in solar masses");
+    if (!(problem::mass > 0.0_rt)) {
+        amrex::Abort("single_star requires a positive problem.mass in solar masses");
     }
 }
 #endif

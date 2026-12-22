@@ -24,12 +24,12 @@ namespace scf {
 
 }
 
-void Castro::scf_relaxation() {
+void Castro::scf_relaxation(Real target_mass) {
 
     AMREX_ASSERT(level == 0);
 
-    if (!(scf_mass > 0.0_rt)) {
-        amrex::Abort("castro.scf_mass must be positive (in solar masses)");
+    if (!(target_mass > 0.0_rt)) {
+        amrex::Abort("SCF requires a positive target mass in grams");
     }
     if (do_rotation && !rotation_include_centrifugal) {
         amrex::Abort("Rotating SCF requires the centrifugal potential");
@@ -37,7 +37,7 @@ void Castro::scf_relaxation() {
 
     // Now do the SCF solve.
 
-    do_scf_solve();
+    do_scf_solve(target_mass);
 
     // Update the gravitational field. Since we don't need this
     // during the iterations, we only do it once at the end.
@@ -57,10 +57,9 @@ void Castro::scf_relaxation() {
 }
 
 void
-Castro::do_scf_solve()
+Castro::do_scf_solve(Real target_mass)
 {
 
-    const Real target_mass = scf_mass * C::M_solar;
     const Real input_period = do_rotation ? rotational_period : 0.0_rt;
     if (geom.IsSPHERICAL() || (do_rotation && (rot_axis < 1 || rot_axis > AMREX_SPACEDIM))) {
         amrex::Abort("SCF requires a Cartesian or RZ star with a consistent rotation axis");

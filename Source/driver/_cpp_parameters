@@ -610,9 +610,6 @@ old_theta_ncell              int           -1
 # Should we use SCF to construct the initial model?
 do_scf_initial_model         bool           0
 
-# Target stellar mass in solar masses for SCF at fixed rotation period
-scf_mass                     Real          -1.0
-
 # SCF relaxation tolerance
 scf_relax_tol                Real          1.e-3
 

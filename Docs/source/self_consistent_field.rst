@@ -39,20 +39,20 @@ to implement. See also :cite:`jackson:2005` for yet another approach.
 Usage and Code Parameters
 =========================
 
-To use the SCF initialization technique, you must compile with
-``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``, and enable the method
-with ``castro.do_scf_initial_model`` = ``1``. You are responsible
-for initializing the grid with an initial guess at the mass distribution.
-This guess does not need to be accurate -- for example, just initializing
-with a uniform spherical mass distribution should be sufficient.
-(See ``Exec/scf_tests/single_star``.) However, it is important that
-the grid is isothermal and has a uniform composition. This temperature
-and composition will be retained for the final equilibrium configuration.
+Compile with ``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``. The problem
+constructs an initial density distribution at uniform temperature and
+composition. In ``Castro::problem_post_init()``, the problem calls
+``scf_relaxation(target_mass)`` with the target stellar mass in grams.
+The ``castro.do_scf_initial_model`` flag controls this call in
+``Exec/scf_tests/single_star``. Other problems that use SCF must provide
+their own call.
 
-To prescribe the stellar mass in solar masses and a rotation period in
-seconds, use the following settings from ``single_star/inputs_helm_rotating``::
+The single-star test reads ``problem.mass`` in solar masses and converts
+it to grams for both initialization and relaxation. For a rotating star
+with a period of 100 seconds, use the following settings::
 
-   castro.scf_mass = 0.45
+   problem.mass = 0.45
+   castro.do_scf_initial_model = 1
    castro.do_rotation = 1
    castro.rotational_period = 100.0
 

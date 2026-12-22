@@ -1,2 +1,4 @@
+# Stellar mass in solar masses
+mass                  real   -1.0_rt      y
 ambient_dens          real    1.e-8_rt    y
 temperature           real    1.e7_rt     y

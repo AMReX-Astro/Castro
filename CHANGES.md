@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-  * Specify the stellar mass (`castro.scf_mass` in solar masses) and,
-    for rotating stars, the rotation period (`castro.rotational_period` in
-    seconds) for single-star SCF initialization. Remove the peak density
+  * Pass the target mass in grams from the problem to SCF relaxation.
+    The single-star test uses `problem.mass` in solar masses and, for
+    rotating stars, `castro.rotational_period` in seconds. Remove the peak density
     and radius inputs and correct the isothermal EOS inversion and
     rotational energy diagnostic (#3496, #3498).
 
