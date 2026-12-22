@@ -12,6 +12,7 @@ castro.scf_relax_tol = 1.e-3
 geometry.prob_lo = -3.6e9 -3.6e9 -3.6e9
 geometry.prob_hi =  3.6e9  3.6e9  3.6e9
 amr.n_cell = 64 64 64
+amr.blocking_factor = 8
 amr.max_level = 1
 amr.ref_ratio = 2
 amr.refine.density.value_greater = 1.e4
