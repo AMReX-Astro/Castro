@@ -101,6 +101,12 @@ Castro::sum_integrated_quantities ()
     int fixwidth     = 25; // Floating point data not in scientific notation
     int intwidth     = 12; // Integer data
 
+    // Tie the accumulators in the same order as the cell contributions below.
+    auto totals = amrex::Tie(mass, mom[0], mom[1], mom[2],
+                             com[0], com[1], com[2], rho_e, rho_E);
+    constexpr int nsum = GpuTupleSize<decltype(totals)>::value;
+    using IntegratedTuple = SumTuple<nsum>;
+
     for (int lev = 0; lev <= finest_level; lev++)
     {
         Castro& ca_lev = getLevel(lev);
@@ -119,9 +125,8 @@ Castro::sum_integrated_quantities ()
         // Sum mass, momentum, first moments of mass, and internal and
         // total energy together. We divide the first moments by the
         // global mass later to get the center of mass.
-        const auto [dm, px, py, pz, mx, my, mz, eint, eden] =
-            level_sums<9>(S_new, ca_lev.volume, mask,
-            [=] AMREX_GPU_DEVICE (Array4<const Real> const& U, int i, int j, int k, Real dV) -> SumTuple<9>
+        const auto integrated = level_sums<nsum>(S_new, ca_lev.volume, mask,
+            [=] AMREX_GPU_DEVICE (Array4<const Real> const& U, int i, int j, int k, Real dV) -> IntegratedTuple
             {
                 const Real m = U(i,j,k,URHO) * dV;
                 GpuArray<Real, 3> loc{AMREX_D_DECL(problo[0] + (i + 0.5_rt) * dx[0],
@@ -132,15 +137,9 @@ Castro::sum_integrated_quantities ()
                         U(i,j,k,UEINT) * dV, U(i,j,k,UEDEN) * dV};
             });
 
-        mass += dm;
-        mom[0] += px;
-        mom[1] += py;
-        mom[2] += pz;
-        com[0] += mx;
-        com[1] += my;
-        com[2] += mz;
-        rho_e += eint;
-        rho_E += eden;
+        amrex::constexpr_for<0, nsum>([&] (auto n) {
+            amrex::get<n>(totals) += amrex::get<n>(integrated);
+        });
 
         // Sum up to 32 species per pass to limit the number of partial
         // sums each GPU thread needs to keep for large networks.
