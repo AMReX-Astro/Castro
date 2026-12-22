@@ -2,6 +2,7 @@
 #define CASTRO_H
 
 #include <format>
+#include <initializer_list>
 
 #include <state_indices.H>
 
@@ -639,26 +640,10 @@ public:
 
 #ifdef GRAVITY
 #ifdef ROTATION
-///
-/// Initialize a model using the self-consistent field method.
-/// @param target_mass Target stellar mass in grams.
-///
-    void scf_relaxation(amrex::Real target_mass);
-
-    /// A detached circular binary. Masses are in grams and the separation
-    /// axis is a zero-based coordinate index, primary on the negative side.
-    struct ScfBinary {
-        amrex::GpuArray<amrex::Real, 2> mass;
-        amrex::GpuArray<amrex::GpuArray<amrex::Real, NumSpec>, 2> xn;
-        amrex::Real temperature;
-        int axis;
-    };
-
-    /// Relax a synchronously rotating binary and return its separation in cm.
-    amrex::Real scf_relaxation(const ScfBinary& binary);
-
-    /// Solve the mass constraints and update the gravitational field.
-    amrex::Real do_scf_solve(amrex::Real target_mass, const ScfBinary* binary);
+    /// Relax one star or a detached binary at fixed stellar masses.
+    /// @param masses Target masses in grams, negative-axis star first for a pair.
+    /// @return Binary separation in cm, or zero for a single star.
+    amrex::Real scf_relaxation(std::initializer_list<amrex::Real> masses);
 #endif
 #endif
 

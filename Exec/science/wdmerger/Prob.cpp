@@ -516,20 +516,12 @@ void Castro::problem_post_init() {
           amrex::Abort("Binary SCF requires uniform composition within each star");
       }
 
-      ScfBinary binary{};
-      binary.mass = {mass_P, mass_S};
-      binary.temperature = stellar_temp;
-      binary.axis = axis_1 - 1;
-      for (int n = 0; n < NumSpec; ++n) {
-          binary.xn[0][n] = core_comp_P[n];
-          binary.xn[1][n] = core_comp_S[n];
-      }
-
-      problem::a = scf_relaxation(binary);
+      problem::a = scf_relaxation({mass_P, mass_S});
+      const int axis = axis_1 - 1;
       r_P_initial = -problem::a * mass_S / (mass_P + mass_S);
       r_S_initial =  problem::a * mass_P / (mass_P + mass_S);
-      com_P[binary.axis] = center_P_initial[binary.axis] = problem::center[binary.axis] + r_P_initial;
-      com_S[binary.axis] = center_S_initial[binary.axis] = problem::center[binary.axis] + r_S_initial;
+      com_P[axis] = center_P_initial[axis] = problem::center[axis] + r_P_initial;
+      com_S[axis] = center_S_initial[axis] = problem::center[axis] + r_S_initial;
       update_roche_radii();
   }
 #endif

@@ -24,40 +24,27 @@ namespace scf {
 
 }
 
-void Castro::scf_relaxation(Real target_mass) {
-
-    do_scf_solve(target_mass, nullptr);
-}
-
-Real Castro::scf_relaxation(const ScfBinary& binary)
-{
-    if (AMREX_SPACEDIM != 3 || geom.Coord() != 0 || !do_rotation ||
-        binary.axis < 0 || binary.axis >= 3 || binary.axis == rot_axis - 1 ||
-        !(binary.mass[0] > 0 && binary.mass[1] > 0 && binary.temperature > 0)) {
-        amrex::Abort("SCF requires a rotating 3D binary with a separation axis in the orbital plane");
-    }
-    for (int d = 0; d < AMREX_SPACEDIM; ++d) {
-        if (problem::center[d] != 0.5_rt * (geom.ProbLo(d) + geom.ProbHi(d))) {
-            amrex::Abort("Binary SCF requires a domain centered on the barycentre");
-        }
-    }
-    return do_scf_solve(binary.mass[0] + binary.mass[1], &binary);
-}
-
-Real Castro::do_scf_solve(Real target_mass, const ScfBinary* binary)
+Real Castro::scf_relaxation(std::initializer_list<Real> masses)
 {
     AMREX_ASSERT(level == 0);
 
-    if (!(target_mass > 0.0_rt)) {
-        amrex::Abort("SCF requires a positive target mass in grams");
+    if (masses.size() != 1 && masses.size() != 2) {
+        amrex::Abort("SCF requires one or two target masses");
     }
+    const int nstars = static_cast<int>(masses.size());
+    const bool pair = nstars == 2;
+    GpuArray<Real, 2> targets{};
+    std::copy(masses.begin(), masses.end(), targets.begin());
+    for (Real m : masses) {
+        if (!(m > 0.0_rt)) {
+            amrex::Abort("SCF requires positive target masses in grams");
+        }
+    }
+    const Real target_mass = targets[0] + targets[1];
     if (do_rotation && !rotation_include_centrifugal) {
         amrex::Abort("Rotating SCF requires the centrifugal potential");
     }
 
-    const bool pair = binary != nullptr;
-    const int axis = pair ? binary->axis : 0;
-    const int nstars = pair ? 2 : 1;
     const Real omega2 = do_rotation ? get_omega() * get_omega() : 0.0_rt;
     Real separation = pair ? std::cbrt(C::Gconst * target_mass / omega2) : 0.0_rt;
     const Real input_period = do_rotation ? rotational_period : 0.0_rt;
@@ -84,15 +71,60 @@ Real Castro::do_scf_solve(Real target_mass, const ScfBinary* binary)
 
     // Regridding can recompute UTEMP from the interpolated energy.
     // Keep the initial isotherm fixed throughout relaxation.
-    const Real temperature = pair ? binary->temperature : get_new_data(State_Type).max(UTEMP);
+    const auto& initial_state = get_new_data(State_Type);
+    Real temperature = 0.0_rt;
+    int axis = 0;
+    GpuArray<GpuArray<Real, NumSpec>, 2> compositions{};
     GpuArray<Real, 2> surface_value{}, surface_pressure{};
     if (pair) {
+        if (AMREX_SPACEDIM != 3 || geom.Coord() != 0 || !do_rotation) {
+            amrex::Abort("Binary SCF requires a rotating 3D Cartesian model");
+        }
+
+        // The initial stars lie along a coordinate axis through the barycentre.
+        // Either density peak identifies that axis, even for equal masses.
+        const auto peak = initial_state.maxIndex(URHO);
+        Real distance = 0.0_rt;
+        for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+            if (problem::center[d] != 0.5_rt * (geom.ProbLo(d) + geom.ProbHi(d))) {
+                amrex::Abort("Binary SCF requires a domain centered on the barycentre");
+            }
+            const Real delta = std::abs(geom.CellCenter(peak[d], d) - problem::center[d]);
+            if (delta > distance) {
+                distance = delta;
+                axis = d;
+            }
+        }
+        if (axis == rot_axis - 1) {
+            amrex::Abort("The binary separation axis must lie in the orbital plane");
+        }
+
+        // Sample the two cores at the initial Kepler positions. The atmosphere
+        // need not share either stellar composition or the stellar temperature.
         for (int n = 0; n < nstars; ++n) {
+            GpuArray<Real, 3> pos{};
+            for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+                pos[d] = problem::center[d];
+            }
+            pos[axis] += separation * (n == 0 ? -targets[1] : targets[0]) / target_mass;
+            const auto cell = geom.CellIndex(pos.data());
+            const Box core(cell, cell);
+            const Real rho = initial_state.max(core, URHO);
+            if (!(rho > rho_surface)) {
+                amrex::Abort("SCF requires a resolved stellar core at each initial orbital position");
+            }
+            if (n == 0) {
+                temperature = initial_state.max(core, UTEMP);
+            }
+            for (int k = 0; k < NumSpec; ++k) {
+                compositions[n][k] = initial_state.max(core, UFS+k) / rho;
+            }
+
             eos_t ambient;
             ambient.rho = rho_surface;
             ambient.T = temperature;
             for (int k = 0; k < NumSpec; ++k) {
-                ambient.xn[k] = binary->xn[n][k];
+                ambient.xn[k] = compositions[n][k];
             }
 #ifdef AUX_THERMO
             set_aux_comp_from_X(ambient);
@@ -105,6 +137,7 @@ Real Castro::do_scf_solve(Real target_mass, const ScfBinary* binary)
             surface_pressure[n] = ambient.p;
         }
     } else {
+        temperature = initial_state.max(UTEMP);
         Real surface = std::numeric_limits<Real>::lowest();
         Real p_surface = 0.0_rt;
 
@@ -228,8 +261,8 @@ Real Castro::do_scf_solve(Real target_mass, const ScfBinary* binary)
         Real split = 0.0_rt;
         GpuArray<Real, 2> centers{};
         if (pair) {
-            centers[0] = -separation * binary->mass[1] / target_mass;
-            centers[1] =  separation * binary->mass[0] / target_mass;
+            centers[0] = -separation * targets[1] / target_mass;
+            centers[1] =  separation * targets[0] / target_mass;
             split = 0.5_rt * (centers[0] + centers[1]);
         }
         Real Linf_norm = 0.0_rt;
@@ -238,8 +271,8 @@ Real Castro::do_scf_solve(Real target_mass, const ScfBinary* binary)
         Real edge_fraction = 0.0_rt;
         for (int star = 0; star < nstars; ++star) {
             const Real offset = centers[star];
-            const Real star_mass = pair ? binary->mass[star] : target_mass;
-            const auto composition = pair ? binary->xn[star] : GpuArray<Real, NumSpec>{};
+            const Real star_mass = targets[star];
+            const auto composition = compositions[star];
             const Real surface = surface_value[star];
             Real bernoulli = constants[star];
             Real accel = acceleration[star];
@@ -631,8 +664,8 @@ Real Castro::do_scf_solve(Real target_mass, const ScfBinary* binary)
         Real force_change = 0.0_rt;
         if (pair) {
             ParallelDescriptor::ReduceRealSum(secondary_mass);
-            mass_error = std::max(std::abs((mass-secondary_mass)/binary->mass[0] - 1.0_rt),
-                                  std::abs(secondary_mass/binary->mass[1] - 1.0_rt));
+            mass_error = std::max(std::abs((mass-secondary_mass)/targets[0] - 1.0_rt),
+                                  std::abs(secondary_mass/targets[1] - 1.0_rt));
             // A common acceleration cancels from the relative orbit.
             const Real relative = acceleration[1] - acceleration[0];
             const Real previous = previous_acceleration[1] - previous_acceleration[0];

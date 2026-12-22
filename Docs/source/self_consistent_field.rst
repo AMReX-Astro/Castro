@@ -43,7 +43,7 @@ Usage and Code Parameters
 Compile with ``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``. The problem
 constructs an initial density distribution at uniform temperature and
 composition within each star. For a single star, the problem calls
-``scf_relaxation(target_mass)`` in ``Castro::problem_post_init()`` with the
+``scf_relaxation({target_mass})`` in ``Castro::problem_post_init()`` with the
 target stellar mass in grams.
 The ``castro.do_scf_initial_model`` flag controls this call in
 ``Exec/scf_tests/single_star`` and ``Exec/science/wdmerger``. Other problems
@@ -146,10 +146,15 @@ The period takes precedence over ``problem.roche_radius_factor``. Use a
 3D Cartesian domain centered on the barycentre, zero orbital phase and
 eccentricity, and disable dynamical relaxation. Each star must have uniform
 composition (no envelope), and both share ``problem.stellar_temp``.
-The problem constructs two spherical initial models and passes the masses
-in grams, compositions, temperature, and separation axis to
-``scf_relaxation(const ScfBinary&)``. It uses the returned separation in cm
-to update the stellar positions and Roche radii.
+The problem constructs two spherical initial models and calls
+``scf_relaxation({mass_P, mass_S})`` with both masses in grams. The first
+star lies on the negative side of the barycentre. The problem uses the
+returned separation in cm to update the stellar positions and Roche radii.
+
+SCF infers the separation axis from the location of the initial density
+maximum. Both stellar cores must be resolved on the base grid at the
+positions predicted by Kepler's law. SCF samples the common temperature
+from the first core and the composition from each core.
 
 The initial separation follows Kepler's law. At each trial separation,
 the barycentre determines both stellar positions. For each star SCF adds

@@ -5,7 +5,7 @@
   * Initialize detached white dwarf binaries in wdmerger with SCF at fixed
     component masses and orbital period (#3498).
 
-  * Pass the target mass in grams from the problem to SCF relaxation.
+  * Pass one or two target masses in grams to `scf_relaxation({mass, ...})`.
     The single-star test uses `problem.mass` in solar masses and, for
     rotating stars, `castro.rotational_period` in seconds. Remove the peak density
     and radius inputs and correct the isothermal EOS inversion and
