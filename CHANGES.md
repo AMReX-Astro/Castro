@@ -6,6 +6,7 @@
     component masses and orbital period (#3498).
 
   * Pass one or two target masses in grams to `scf_relaxation({mass, ...})`.
+    SCF samples the temperature and composition from the initial stellar cores.
     The single-star test uses `problem.mass` in solar masses and, for
     rotating stars, `castro.rotational_period` in seconds. Remove the peak density
     and radius inputs and correct the isothermal EOS inversion and

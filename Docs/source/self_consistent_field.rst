@@ -61,7 +61,10 @@ with a period of 100 seconds, use the following settings::
 For a stationary star set ``castro.do_rotation = 0`` and omit the period.
 The single-star problem starts from an index-one polytrope with a trial
 radius of :math:`10^9` cm. The final radius, central density and shape are
-outputs of relaxation.
+outputs of relaxation. The initial model must resolve the stellar core
+on the base grid. SCF samples the temperature and composition at the
+center and uses them throughout the star. It evaluates the EOS at the
+ambient density with those same values to set the zero of enthalpy.
 
 Use ``castro.scf_relax_tol`` for convergence and
 ``castro.scf_max_iterations`` to limit the number of gravity iterations.
