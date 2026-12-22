@@ -31,14 +31,17 @@ namespace scf {
         }
 
         // Do a trilinear interpolation to find the contribution from
-        // this grid point. Limit so that only the nearest zone centers
-        // can participate. This implies that the maximum allowable
-        // distance from the target location is 0.5 * dx.
+        // this grid point. Only the two nearest centers along each
+        // axis contribute. In RZ use reflection symmetry on the axis.
 
         GpuArray<Real, 3> rr = {0.0};
 
         for (int n = 0; n < AMREX_SPACEDIM; ++n) {
             rr[n] = std::abs(r[n] - scf_r[n]) / dx[n];
+        }
+
+        if (geomdata.Coord() == 1 && scf_r[0] == 0.0_rt) {
+            rr[0] = std::abs(r[0] / dx[0] - 0.5_rt);
         }
 
         Real scale;
@@ -113,13 +116,17 @@ Castro::do_hscf_solve()
     // rotating star. We are provided the distance from the center,
     // and the axis we're measuring on.
 
-    GpuArray<Real, 3> scf_r_A = {problem::center[0], problem::center[1], problem::center[2]};
-    GpuArray<Real, 3> scf_r_B = {problem::center[0], problem::center[1], problem::center[2]};
+    const int pole = rot_axis - 1;
+    const int equator = pole == 0 ? 1 : 0;
+    const Real ratio = scf_polar_radius / scf_equatorial_radius;
+    if (pole < 0 || pole >= AMREX_SPACEDIM || equator >= AMREX_SPACEDIM || geom.IsSPHERICAL() ||
+        (ratio < 1 && (!do_rotation || !rotation_include_centrifugal))) {
+        amrex::Abort("SCF requires a Cartesian or RZ star with a consistent rotation axis");
+    }
 
-    // Note that the sign is somewhat arbitrary here.
-
-    scf_r_A[0] += castro::scf_equatorial_radius;
-    scf_r_B[2] += castro::scf_polar_radius;
+    if (scf_relax_tol <= 0.0_rt || scf_max_iterations < 1) {
+        amrex::Abort("SCF requires positive tolerance and iteration limit");
+    }
 
     // At fixed temperature and composition, dH = dP/rho = dg.
     // A cold EOS has constant entropy, so dH = dh in that case.
@@ -216,32 +223,25 @@ Castro::do_hscf_solve()
         const int finest_level = parent->finestLevel();
         const int n_levs = finest_level + 1;
 
-        Vector<std::unique_ptr<MultiFab>> psi(n_levs);
+        GpuArray<Real, 3> scf_r_A = {0.0_rt};
+        GpuArray<Real, 3> scf_r_B = {0.0_rt};
+
+        scf_r_A[equator] = radius;
+        scf_r_B[pole] = radius * ratio;
+
+        // A positive H outside the box cannot be distinguished from a
+        // truncated star. Require the whole spheroid to fit.
+        for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+            const Real extent = d == pole ? radius * ratio : radius;
+            const bool on_axis = geom.IsRZ() && d == 0;
+            if ((!on_axis && problem::center[d] - extent < geom.ProbLo(d)) ||
+                problem::center[d] + extent > geom.ProbHi(d)) {
+                amrex::Abort("SCF star extends outside the domain");
+            }
+        }
+
         Vector<std::unique_ptr<MultiFab>> enthalpy(n_levs);
         Vector<std::unique_ptr<MultiFab>> state_vec(n_levs);
-        Vector<std::unique_ptr<MultiFab>> phi(n_levs);
-
-        // Construct a local MultiFab for the rotational psi.
-        // This does not change over the loop iterations, but
-        // this (and the data to follow) must be constructed
-        // inside the loop on each iteration because of regrids.
-
-        for (int lev = 0; lev <= finest_level; ++lev) {
-
-            psi[lev] = std::make_unique<MultiFab>(getLevel(lev).grids, getLevel(lev).dmap, 1, 0);
-
-#ifdef _OPENMP
-#pragma omp parallel
-#endif
-            for (MFIter mfi((*psi[lev]), TilingIfNotGPU()); mfi.isValid(); ++mfi) {
-
-                const Box& bx = mfi.tilebox();
-
-                fill_rotational_psi(bx, (*psi[lev]).array(mfi), time);
-
-            }
-
-        }
 
         // Construct a local MultiFab for the enthalpy.
 
@@ -256,7 +256,6 @@ Castro::do_hscf_solve()
 
         for (int lev = 0; lev <= finest_level; ++lev) {
             state_vec[lev] = std::make_unique<MultiFab>(getLevel(lev).grids, getLevel(lev).dmap, NUM_STATE, 0);
-            phi[lev] = std::make_unique<MultiFab>(getLevel(lev).grids, getLevel(lev).dmap, 1, 0);
         }
 
         // Copy in the state data. Mask it out on coarse levels.
@@ -264,7 +263,6 @@ Castro::do_hscf_solve()
         for (int lev = 0; lev <= finest_level; ++lev) {
 
             MultiFab::Copy((*state_vec[lev]), getLevel(lev).get_new_data(State_Type), 0, 0, NUM_STATE, 0);
-            MultiFab::Copy((*phi[lev]), getLevel(lev).get_new_data(PhiGrav_Type), 0, 0, 1, 0);
 
             if (lev < finest_level) {
                 const MultiFab& mask = getLevel(lev+1).build_fine_mask();
@@ -272,20 +270,21 @@ Castro::do_hscf_solve()
                 for (int n = 0; n < NUM_STATE; ++n) {
                     MultiFab::Multiply((*state_vec[lev]), mask, 0, n, 1, 0);
                 }
-
-                MultiFab::Multiply((*phi[lev]), mask, 0, 0, 1, 0);
             }
 
         }
 
         // First step is to find the rotational frequency.
 
+        // Interpolate each potential on the finest level for which
+        // the entire stencil is available. Mixing levels can double
+        // count contributions near a coarse-fine boundary.
         Real phi_A = 0.0;
-        Real psi_A = 0.0;
         Real phi_B = 0.0;
-        Real psi_B = 0.0;
+        bool found_A = false;
+        bool found_B = ratio == 1.0_rt;
 
-        for (int lev = 0; lev <= finest_level; ++lev) {
+        for (int lev = finest_level; lev >= 0 && !(found_A && found_B); --lev) {
 
             auto geomdata = parent->Geom(lev).data();
 
@@ -293,15 +292,15 @@ Castro::do_hscf_solve()
             ReduceData<Real, Real, Real, Real> reduce_data(reduce_op);
             using ReduceTuple = typename decltype(reduce_data)::Type;
 
+            const auto& phi = getLevel(lev).get_new_data(PhiGrav_Type);
 #ifdef _OPENMP
 #pragma omp parallel
 #endif
-            for (MFIter mfi((*phi[lev]), TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            for (MFIter mfi(phi, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
 
                 const Box& bx = mfi.tilebox();
 
-                auto phi_arr = (*phi[lev])[mfi].array();
-                auto psi_arr = (*psi[lev])[mfi].array();
+                auto phi_arr = phi.const_array(mfi);
 
                 reduce_op.eval(bx, reduce_data,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
@@ -309,112 +308,63 @@ Castro::do_hscf_solve()
                     Real scale_A = scf::scale_factor(i, j, k, geomdata, scf_r_A);
 
                     Real dphi_A = scale_A * phi_arr(i,j,k);
-                    Real dpsi_A = scale_A * psi_arr(i,j,k);
 
                     Real scale_B = scf::scale_factor(i, j, k, geomdata, scf_r_B);
 
                     Real dphi_B = scale_B * phi_arr(i,j,k);
-                    Real dpsi_B = scale_B * psi_arr(i,j,k);
 
-                    return {dphi_A, dpsi_A, dphi_B, dpsi_B};
+                    return {dphi_A, scale_A, dphi_B, scale_B};
                 });
             }
 
             ReduceTuple hv = reduce_data.value();
-            phi_A += amrex::get<0>(hv);
-            psi_A += amrex::get<1>(hv);
-            phi_B += amrex::get<2>(hv);
-            psi_B += amrex::get<3>(hv);
+            Real sums[] = {amrex::get<0>(hv), amrex::get<1>(hv),
+                           amrex::get<2>(hv), amrex::get<3>(hv)};
+            ParallelDescriptor::ReduceRealSum(sums, 4);
 
+            // The interpolation weights of a complete stencil sum to one.
+            constexpr Real tol = 64.0_rt * std::numeric_limits<Real>::epsilon();
+            if (!found_A && std::abs(sums[1] - 1.0_rt) < tol) {
+                phi_A = sums[0];
+                found_A = true;
+            }
+            if (!found_B && std::abs(sums[3] - 1.0_rt) < tol) {
+                phi_B = sums[2];
+                found_B = true;
+            }
         }
 
-        ParallelDescriptor::ReduceRealSum(phi_A);
-        ParallelDescriptor::ReduceRealSum(psi_A);
-        ParallelDescriptor::ReduceRealSum(phi_B);
-        ParallelDescriptor::ReduceRealSum(psi_B);
+        if (!found_A || !found_B) {
+            amrex::Abort("SCF surface interpolation stencil lies outside the domain");
+        }
 
         // Now update the square of the rotation frequency, following Hachisu (Equation 16).
-        // Deal carefully with the special case where phi_A and phi_B are equal -- we assume
-        // this is the non-rotating case, and we want to handle that gracefully. Since the
-        // rotation module knows to treat rotational_period = 0 as effectively disabling
-        // rotation, we'll use that approach.
+        // For rigid rotation psi_A = -R_A^2/2 and psi_B = 0.
+        // Equal radii specify a non-rotating star.
 
-        if (std::abs(scf_polar_radius - scf_equatorial_radius) / std::abs(scf_equatorial_radius) < 1.e-6) {
+        if (ratio == 1.0_rt) {
 
             rotational_period = 0.0;
 
         } else {
 
-            Real omegasq = -(phi_A - phi_B) / (psi_A - psi_B);
+            Real omegasq = 2.0_rt * (phi_A - phi_B) / (radius * radius);
 
-            if (omegasq < 0.0 && ParallelDescriptor::IOProcessor()) {
-                std::cerr << "Omega squared = " << omegasq << " is negative in the relaxation step; aborting." << std::endl;
-                amrex::Error();
+            if (!(omegasq > 0.0_rt)) {
+                amrex::Abort("SCF found a nonpositive squared angular velocity");
             }
 
             Real omega = std::sqrt(omegasq);
 
             // Rotational period is 2 pi / omega.
-            // Let's also be sure not to let the period
-            // change by too much in a single iteration.
 
-            rotational_period = amrex::min(1.1_rt * rotational_period,
-                                           amrex::max(0.9_rt * rotational_period,
-                                                      2.0_rt * std::numbers::pi / omega));
+            rotational_period = 2.0_rt * std::numbers::pi_v<Real> / omega;
 
         }
 
+        // Second step is to evaluate the Bernoulli constant at A.
 
-        // Second step is to evaluate the Bernoulli constant.
-
-        Real bernoulli = 0.0;
-
-        for (int lev = 0; lev <= finest_level; ++lev) {
-
-            auto geomdata = parent->Geom(lev).data();
-
-            ReduceOps<ReduceOpSum> reduce_op;
-            ReduceData<Real> reduce_data(reduce_op);
-            using ReduceTuple = typename decltype(reduce_data)::Type;
-
-#ifdef _OPENMP
-#pragma omp parallel
-#endif
-            for (MFIter mfi((*phi[lev]), TilingIfNotGPU()); mfi.isValid(); ++mfi) {
-
-                const Box& bx = mfi.tilebox();
-
-                auto phi_arr = (*phi[lev])[mfi].array();
-
-                reduce_op.eval(bx, reduce_data,
-                [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
-                {
-                    const auto coord = geomdata.Coord();
-
-                    GpuArray<Real, 3> r = {0.0};
-                    position(i, j, k, geomdata, r);
-                    for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-                        r[n] -= problem::center[n];
-                    }
-
-                    Real scale = scf::scale_factor(i, j, k, geomdata, scf_r_A);
-
-                    auto omega = get_omega_vec(geomdata, j);
-                    Real bernoulli_zone = scale * (phi_arr(i,j,k) + rotational_potential(r, omega, coord));
-
-                    return {bernoulli_zone};
-                });
-
-            }
-
-            ReduceTuple hv = reduce_data.value();
-            bernoulli += amrex::get<0>(hv);
-
-        }
-
-        ParallelDescriptor::ReduceRealSum(bernoulli);
-
-
+        const Real bernoulli = phi_A - 0.5_rt * get_omega() * get_omega() * radius * radius;
 
         // Third step is to construct the enthalpy field and
         // find the maximum enthalpy for the star.
@@ -425,16 +375,17 @@ Castro::do_hscf_solve()
 
             enthalpy[lev]->setVal(0.0);
 
+            const auto& phi = getLevel(lev).get_new_data(PhiGrav_Type);
 #ifdef _OPENMP
 #pragma omp parallel
 #endif
-            for (MFIter mfi((*phi[lev]), TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            for (MFIter mfi(phi, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
 
                 const Box& bx = mfi.tilebox();
 
                 auto state_arr = (*state_vec[lev]).const_array(mfi);
                 auto enthalpy_arr = (*enthalpy[lev])[mfi].array();
-                auto phi_arr = (*phi[lev])[mfi].array();
+                auto phi_arr = phi.const_array(mfi);
 
                 amrex::ParallelFor(bx,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -587,7 +538,6 @@ Castro::do_hscf_solve()
 
         for (int lev = 0; lev <= finest_level; ++lev) {
             MultiFab::Copy(getLevel(lev).get_new_data(State_Type), (*state_vec[lev]), 0, 0, NUM_STATE, 0);
-            MultiFab::Copy(getLevel(lev).get_new_data(PhiGrav_Type), (*phi[lev]), 0, 0, 1, 0);
         }
 
         for (int lev = finest_level-1; lev >= 0; --lev) {
