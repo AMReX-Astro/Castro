@@ -27,6 +27,9 @@ SumTuple<N> level_sums (const MultiFab& state, const MultiFab& volume,
 {
     TypeMultiplier<ReduceOps, ReduceOpSum[N]> reduce_op;
     TypeMultiplier<ReduceData, Real[N]> reduce_data(reduce_op);
+    // Resolve the tuple type on the host. HIP rejects TypeMultiplier's
+    // std::declval when instantiated inside the device lambda.
+    using ReduceTuple = typename decltype(reduce_data)::Type;
 
 #ifdef AMREX_USE_OMP
 #pragma omp parallel
@@ -37,12 +40,12 @@ SumTuple<N> level_sums (const MultiFab& state, const MultiFab& volume,
         auto uncovered = mask ? mask->const_array(mfi) : Array4<const Real>{};
 
         reduce_op.eval(mfi.tilebox(), reduce_data,
-        [=] AMREX_GPU_DEVICE (int i, int j, int k) -> SumTuple<N>
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
         {
             // Count covered cells only on the finer level. The finest
             // level has no mask, so all of its valid cells contribute.
             if (uncovered && uncovered(i,j,k) == 0.0_rt) {
-                return amrex::MakeZeroTuple(SumTuple<N>{});
+                return amrex::MakeZeroTuple(ReduceTuple{});
             }
             return contribution(U, i, j, k, vol(i,j,k));
         });
