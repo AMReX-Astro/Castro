@@ -207,6 +207,7 @@ Castro::do_hscf_solve()
     // Iterate until the system is relaxed by filling the level data
     // and then doing a multilevel gravity solve.
 
+    Real radius = scf_equatorial_radius;
     int ctr = 1;
 
     while (ctr <= scf_max_iterations) {
@@ -431,6 +432,7 @@ Castro::do_hscf_solve()
 
                 const Box& bx = mfi.tilebox();
 
+                auto state_arr = (*state_vec[lev]).const_array(mfi);
                 auto enthalpy_arr = (*enthalpy[lev])[mfi].array();
                 auto phi_arr = (*phi[lev])[mfi].array();
 
@@ -450,6 +452,12 @@ Castro::do_hscf_solve()
                     }
 
                     auto omega = get_omega_vec(geomdata, j);
+                    // Beyond the star the centrifugal term can make H positive again.
+                    const Real r2 = r[0]*r[0] + r[1]*r[1] + r[2]*r[2];
+                    if (state_arr(i,j,k,URHO) == 0.0_rt || r2 > radius * radius) {
+                        return;
+                    }
+
                     enthalpy_arr(i,j,k) = bernoulli - phi_arr(i,j,k) - rotational_potential(r, omega, coord);
                 });
 
@@ -465,6 +473,10 @@ Castro::do_hscf_solve()
             actual_h_max = std::max(actual_h_max, enthalpy[lev]->max(0));
             actual_rho_max = std::max(actual_rho_max, state_vec[lev]->max(URHO));
 
+        }
+
+        if (!(actual_h_max > 0.0_rt)) {
+            amrex::Abort("SCF found no positive enthalpy inside the star");
         }
 
         Real Linf_norm = 0.0;
@@ -492,13 +504,8 @@ Castro::do_hscf_solve()
                 {
                     Real norm = 0.0;
 
-                    // We only want to call the EOS for zones with enthalpy > 0.
-                    // For distances far enough from the center, the rotation
-                    // term can overcome the other terms and make the enthalpy
-                    // spuriously negative. If the enthalpy is negative, we just
-                    // leave the zone alone -- this should be ambient material.
-
-                    if (enthalpy_arr(i,j,k) > 0.0 && state_arr(i,j,k,URHO) > 0.0) {
+                    // Masked coarse cells will be filled by averaging down.
+                    if (state_arr(i,j,k,URHO) > 0.0) {
 
                         Real old_rho = state_arr(i,j,k,URHO);
 
@@ -518,7 +525,10 @@ Castro::do_hscf_solve()
                             eos_state.aux[n] = state_arr(i,j,k,UFX+n) / state_arr(i,j,k,URHO);
                         }
 #endif
-                        if (use_gibbs) {
+                        if (enthalpy_arr(i,j,k) <= 0.0_rt) {
+                            eos_state.rho = rho_surface;
+                            eos(eos_input_rt, eos_state);
+                        } else if (use_gibbs) {
                             eos_state.g = surface + enthalpy_arr(i,j,k);
                             eos(eos_input_tg, eos_state);
                         } else {
@@ -535,6 +545,12 @@ Castro::do_hscf_solve()
                         for (int n = 0; n < NumSpec; ++n) {
                             state_arr(i,j,k,UFS+n) = state_arr(i,j,k,URHO) * eos_state.xn[n];
                         }
+
+#if NAUX_NET > 0
+                        for (int n = 0; n < NumAux; ++n) {
+                            state_arr(i,j,k,UFX+n) = eos_state.rho * eos_state.aux[n];
+                        }
+#endif
 
                         state_arr(i,j,k,UMX) = 0.0;
                         state_arr(i,j,k,UMY) = 0.0;
