@@ -220,13 +220,15 @@ file. Since it is possible for particles to move from one domain to
 another during the evolution, its history can be stored in different
 files. More output files (with larger numbers at the end of the file
 name) can be produced as more processors track the particles.</p>
+<p>At startup, Castro creates <code class="docutils literal notranslate"><span class="pre">HEADER</span></code> in <code class="docutils literal notranslate"><span class="pre">particles.timestamp_dir</span></code> if it
+is missing. It lists one column name per line in timestamp output order.</p>
 <p>By default, the output file contains the positions and velocities of
 all particles at a given time, meaning [<span class="math notranslate nohighlight">\(3+ 2\times\)</span>dimensionality] columns. For example, for particles in a 3-D domain,
 the columns in the output file are,</p>
 <p><span class="math notranslate nohighlight">\({\rm index1}~~{\rm index2}~~x~~ y~~ z~~ t~~ v_{\rm x} ~~v_{\rm y}~~ v_{\rm z}~~ [\rho ~~ T]\)</span></p>
 <p>The first two integers correspond to the particle index and the
 processor number.  One should use the two numbers in order to identify
-a particle and extract its history (i.e., the trajectory in <a class="reference internal" href="#fig-particletrajectory"><span class="std std-numref">Fig. 7</span></a>.</p>
+a particle and extract its history (i.e., the trajectory in <a class="reference internal" href="#fig-particletrajectory"><span class="std std-numref">Fig. 7</span></a>).</p>
 <figure class="align-default" id="id3">
 <img alt="_images/fluid_motion.png" src="_images/fluid_motion.png" />
 <figcaption>
@@ -238,8 +240,8 @@ a particle and extract its history (i.e., the trajectory in <a class="reference 
 <figcaption>
 <p><span class="caption-number">Fig. 7 </span><span class="caption-text">The trajectories of 500 particles following the fluid motion on the
 atmosphere. The particles are initially positioned at five
-different heights, <span class="math notranslate nohighlight">\(y=13000\mathrm{~km},~11000\mathrm{~km},~
-8000\mathrm{~km},~ 6000\mathrm{~km}, ~38000\mathrm{~km}\)</span> (100
+different heights, <span class="math notranslate nohighlight">\(y=13000\mathrm{~km}\)</span>, <span class="math notranslate nohighlight">\(11000\mathrm{~km}\)</span>,
+<span class="math notranslate nohighlight">\(8000\mathrm{~km}\)</span>, <span class="math notranslate nohighlight">\(6000\mathrm{~km}\)</span>, <span class="math notranslate nohighlight">\(38000\mathrm{~km}\)</span> (100
 particles at each height).  The solid lines represent the
 trajectories of the particles.</span><a class="headerlink" href="#id4" title="Link to this image"></a></p>
 </figcaption>
