@@ -146,13 +146,19 @@ and the period in seconds. For example::
    castro.rotational_period = 66.0
 
 The period takes precedence over ``problem.roche_radius_factor``. Use a
-3D Cartesian domain centered on the barycenter, zero orbital phase and
-eccentricity, and disable dynamical relaxation. Each star must have uniform
-composition (no envelope), and both share ``problem.stellar_temp``.
+3D Cartesian domain centered on the barycenter with zero orbital phase
+and eccentricity. Each star must have uniform composition (no envelope),
+and both share ``problem.stellar_temp``.
 The problem constructs two spherical initial models and calls
 ``scf_relaxation({mass_P, mass_S})`` with both masses in grams. The first
 star lies on the negative side of the barycenter. The problem uses the
 returned separation in cm to update the stellar positions and Roche radii.
+
+To follow SCF initialization with dynamical relaxation, set
+``problem.relaxation_damping_factor`` to a positive value in ``wdmerger``.
+SCF holds the requested period fixed at initialization. During evolution,
+dynamical relaxation damps velocities in the rotating frame and updates
+the period from the gravitational forces on the two stars.
 
 SCF infers the separation axis from the location of the initial density
 maximum. Both stellar cores must be resolved on the base grid at the

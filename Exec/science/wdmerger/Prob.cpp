@@ -509,8 +509,8 @@ void Castro::problem_post_init() {
 #if defined(GRAVITY) && defined(ROTATION)
   if (do_scf_initial_model) {
       if (problem::problem != 1 || single_star || orbital_eccentricity != 0.0_rt ||
-          orbital_angle != 0.0_rt || relaxation_damping_factor > 0.0_rt) {
-          amrex::Abort("Binary SCF requires a circular orbit at zero phase without dynamical relaxation");
+          orbital_angle != 0.0_rt) {
+          amrex::Abort("Binary SCF requires a circular orbit at zero phase");
       }
       if (envelope_mass_P > 0.0_rt || envelope_mass_S > 0.0_rt) {
           amrex::Abort("Binary SCF requires uniform composition within each star");

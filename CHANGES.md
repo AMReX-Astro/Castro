@@ -3,7 +3,8 @@
 ## Unreleased
 
   * Initialize detached white dwarf binaries in wdmerger with SCF at fixed
-    component masses and orbital period (#3498).
+    component masses and orbital period, with optional dynamical relaxation
+    during evolution (#3498).
 
   * Pass one or two target masses in grams to `scf_relaxation({mass, ...})`.
     SCF samples the temperature and composition from the initial stellar cores.
