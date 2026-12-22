@@ -645,11 +645,20 @@ public:
 ///
     void scf_relaxation(amrex::Real target_mass);
 
-///
-/// Relax the star at fixed mass and angular velocity.
-/// @param target_mass Target stellar mass in grams.
-///
-    void do_scf_solve(amrex::Real target_mass);
+    /// A detached circular binary. Masses are in grams and the separation
+    /// axis is a zero-based coordinate index, primary on the negative side.
+    struct ScfBinary {
+        amrex::GpuArray<amrex::Real, 2> mass;
+        amrex::GpuArray<amrex::GpuArray<amrex::Real, NumSpec>, 2> xn;
+        amrex::Real temperature;
+        int axis;
+    };
+
+    /// Relax a synchronously rotating binary and return its separation in cm.
+    amrex::Real scf_relaxation(const ScfBinary& binary);
+
+    /// Solve the mass constraints and update the gravitational field.
+    amrex::Real do_scf_solve(amrex::Real target_mass, const ScfBinary* binary);
 #endif
 #endif
 

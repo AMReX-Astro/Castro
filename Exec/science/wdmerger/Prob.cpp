@@ -506,6 +506,34 @@ void Castro::problem_post_init() {
   using namespace wdmerger;
   using namespace problem;
 
+#if defined(GRAVITY) && defined(ROTATION)
+  if (do_scf_initial_model) {
+      if (problem::problem != 1 || single_star || orbital_eccentricity != 0.0_rt ||
+          orbital_angle != 0.0_rt || relaxation_damping_factor > 0.0_rt) {
+          amrex::Abort("Binary SCF requires a circular orbit at zero phase without dynamical relaxation");
+      }
+      if (envelope_mass_P > 0.0_rt || envelope_mass_S > 0.0_rt) {
+          amrex::Abort("Binary SCF requires uniform composition within each star");
+      }
+
+      ScfBinary binary{};
+      binary.mass = {mass_P, mass_S};
+      binary.temperature = stellar_temp;
+      binary.axis = axis_1 - 1;
+      for (int n = 0; n < NumSpec; ++n) {
+          binary.xn[0][n] = core_comp_P[n];
+          binary.xn[1][n] = core_comp_S[n];
+      }
+
+      problem::a = scf_relaxation(binary);
+      r_P_initial = -problem::a * mass_S / (mass_P + mass_S);
+      r_S_initial =  problem::a * mass_P / (mass_P + mass_S);
+      com_P[binary.axis] = center_P_initial[binary.axis] = problem::center[binary.axis] + r_P_initial;
+      com_S[binary.axis] = center_S_initial[binary.axis] = problem::center[binary.axis] + r_S_initial;
+      update_roche_radii();
+  }
+#endif
+
   // Execute the post timestep diagnostics here,
   // so that the results at t = 0 and later are smooth.
   // This should generally be the last operation

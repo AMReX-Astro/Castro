@@ -21,7 +21,8 @@ It has also been used for constructing toroidal configurations
 The technique assumes a uniform temperature and composition (more generally,
 a barotropic equation of state), self-gravitation represented by the
 Poisson equation, and a well-defined rotation law (often rigid-body rotation).
-Castro solves for a single star at fixed mass and angular velocity.
+Castro solves for single stars and detached binaries at fixed component masses
+and angular velocity.
 The mass constraint determines the Bernoulli constant at each iteration.
 
 We note that while the Hachisu SCF method iteratively solves the
@@ -41,11 +42,12 @@ Usage and Code Parameters
 
 Compile with ``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``. The problem
 constructs an initial density distribution at uniform temperature and
-composition. In ``Castro::problem_post_init()``, the problem calls
-``scf_relaxation(target_mass)`` with the target stellar mass in grams.
+composition within each star. For a single star, the problem calls
+``scf_relaxation(target_mass)`` in ``Castro::problem_post_init()`` with the
+target stellar mass in grams.
 The ``castro.do_scf_initial_model`` flag controls this call in
-``Exec/scf_tests/single_star``. Other problems that use SCF must provide
-their own call.
+``Exec/scf_tests/single_star`` and ``Exec/science/wdmerger``. Other problems
+that use SCF must provide their own call.
 
 The single-star test reads ``problem.mass`` in solar masses and converts
 it to grams for both initialization and relaxation. For a rotating star
@@ -126,3 +128,42 @@ To compare uniform grids, run ``inputs_helm_nonrotating.test`` with
 ``32 32 32`` and then ``64 64 64``. For the analytic test, build with
 ``EOS_DIR=polytrope`` and add ``eos.polytrope_gamma=2 eos.polytrope_K=4.249e10``
 to both runs.
+
+Detached white dwarf binaries
+==============================
+
+For a circular, synchronously rotating pair, start with the
+``Exec/science/wdmerger`` inputs and specify both masses in solar masses
+and the period in seconds. For example::
+
+   problem.mass_P = 0.90
+   problem.mass_S = 0.60
+   castro.do_scf_initial_model = 1
+   castro.do_rotation = 1
+   castro.rotational_period = 80.0
+
+The period takes precedence over ``problem.roche_radius_factor``. Use a
+3D Cartesian domain centered on the barycentre, zero orbital phase and
+eccentricity, and disable dynamical relaxation. Each star must have uniform
+composition (no envelope), and both share ``problem.stellar_temp``.
+The problem constructs two spherical initial models and passes the masses
+in grams, compositions, temperature, and separation axis to
+``scf_relaxation(const ScfBinary&)``. It uses the returned separation in cm
+to update the stellar positions and Roche radii.
+
+The initial separation follows Kepler's law. At each trial separation,
+the barycentre determines both stellar positions. For each star SCF adds
+a temporary linear term :math:`b_i (x-x_i)` to the Bernoulli solution.
+It adjusts the Bernoulli constant and :math:`b_i` together to enforce the
+component mass and zero first moment about :math:`x_i`. Once the density
+and accelerations settle, SCF corrects the separation using the derivative
+of the relative point-mass acceleration. The relative correction
+:math:`|b_2-b_1|/(\Omega^2 a)` must fall below ``castro.scf_relax_tol``.
+Each star must fit inside its half of the separation and clear the domain
+boundary. Contact and mass transfer are outside this model.
+
+Build and run ``./Castro3d.gnu.ex inputs`` in ``Exec/scf_tests/binary``
+with a serial GNU build. The C++ test uses the wdmerger stellar masks
+and final gravity field to check the component masses, barycentre and
+orbital force balance. It also checks the virial error and compares the
+separation with Kepler's law for this detached pair.
