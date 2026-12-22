@@ -11,6 +11,10 @@ using namespace amrex;
 #ifdef GRAVITY
 #ifdef ROTATION
 
+#if __has_include(<problem_scf_check.H>)
+#include <problem_scf_check.H>
+#endif
+
 namespace scf {
 
     struct scf_eos_t : eos_t {
@@ -673,6 +677,10 @@ Castro::do_hscf_solve()
         }
 
         if (is_relaxed == 1) {
+#if __has_include(<problem_scf_check.H>)
+            problem_scf_check(*this, new_finest, radius, mass, rotational_period,
+                              kin_eng, pot_eng, virial_error);
+#endif
             return;
         }
 

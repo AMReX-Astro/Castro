@@ -36,7 +36,7 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
 
-    state(i,j,k,UTEMP) = 1.0e7_rt;
+    state(i,j,k,UTEMP) = problem::temperature;
     for (int n = 0; n < NumSpec; n++) {
         state(i,j,k,UFS+n) = state(i,j,k,URHO) / static_cast<Real>(NumSpec);
     }

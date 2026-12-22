@@ -1,0 +1,108 @@
+#ifndef problem_scf_check_H
+#define problem_scf_check_H
+
+#include <prob_parameters.H>
+#include <eos.H>
+#include <fundamental_constants.H>
+#include <numbers>
+
+namespace {
+
+    struct spherical_model {
+        Real radius;
+        Real mass;
+    };
+
+    spherical_model scf_reference ()
+    {
+        constexpr Real pi = std::numbers::pi_v<Real>;
+        const Real rho_c = castro::scf_maximum_density;
+
+        eos_t state;
+        state.T = problem::temperature;
+        state.rho = rho_c;
+        for (int n = 0; n < NumSpec; ++n) {
+            state.xn[n] = 1.0_rt / NumSpec;
+        }
+        eos(eos_input_rt, state);
+
+        if (eos_name == "polytrope") {
+            // The n = 1 Lane-Emden solution is rho = rho_c sin(xi)/xi.
+            if (std::abs(state.dpdr * rho_c / state.p - 2.0_rt) > 1.e-10_rt) {
+                amrex::Abort("The analytic SCF test requires polytrope_gamma = 2");
+            }
+            const Real K = state.p / (rho_c * rho_c);
+            const Real R = std::sqrt(pi * K / (2.0_rt * C::Gconst));
+            return {R, 4.0_rt * rho_c * R * R * R / pi};
+        }
+
+        // Integrate dP/dr = -G m rho/r^2 and dm/dr = 4 pi r^2 rho.
+        // Using x = sqrt(log(rho_c/rho)) puts the surface at a known
+        // endpoint and makes r linear in x near the center.
+        const Real xmax = std::sqrt(std::log(rho_c / problem::ambient_dens));
+        constexpr int nsteps = 4096;
+        const Real dx = xmax / nsteps;
+        const Real r0 = dx * std::sqrt(3.0_rt * state.dpdr / (2.0_rt * pi * C::Gconst * rho_c));
+        spherical_model y{r0, 4.0_rt * pi * rho_c * r0 * r0 * r0 / 3.0_rt};
+
+        auto rhs = [&] (Real x, spherical_model z) -> spherical_model {
+            state.rho = rho_c * std::exp(-x*x);
+            eos(eos_input_rt, state);
+            const Real drdx = 2.0_rt * x * state.dpdr * z.radius * z.radius / (C::Gconst * z.mass);
+            return {drdx, 4.0_rt * pi * z.radius * z.radius * state.rho * drdx};
+        };
+
+        for (int i = 1; i < nsteps; ++i) {
+            const Real x = i * dx;
+            auto step = [&] (Real h, spherical_model k) -> spherical_model {
+                return {y.radius + h * k.radius, y.mass + h * k.mass};
+            };
+            const auto k1 = rhs(x, y);
+            const auto k2 = rhs(x + dx/2, step(dx/2, k1));
+            const auto k3 = rhs(x + dx/2, step(dx/2, k2));
+            const auto k4 = rhs(x + dx, step(dx, k3));
+            y.radius += dx/6 * (k1.radius + 2*k2.radius + 2*k3.radius + k4.radius);
+            y.mass += dx/6 * (k1.mass + 2*k2.mass + 2*k3.mass + k4.mass);
+        }
+        return y;
+    }
+
+    void problem_scf_check (Castro& star, int finest, Real radius, Real mass,
+                            Real period, Real kinetic, Real binding, Real virial)
+    {
+        if (!problem::check_scf_solution) {
+            return;
+        }
+
+        constexpr Real tol = 0.01_rt;
+        if (!(binding < 0.0_rt && virial < tol)) {
+            amrex::Abort("SCF equilibrium failed the virial check");
+        }
+
+        if (castro::scf_polar_radius < castro::scf_equatorial_radius) {
+            Real rho_phi = 0.0_rt;
+            for (int lev = 0; lev <= finest; ++lev) {
+                auto& level = star.getLevel(lev);
+                rho_phi += level.volProductSum(level.get_new_data(State_Type),
+                                               level.get_new_data(PhiGrav_Type), URHO, 0);
+            }
+            if (!(period > 0.0_rt && kinetic > 0.0_rt &&
+                  std::abs(rho_phi / (2.0_rt * binding) - 1.0_rt) < 1.e-7_rt)) {
+                amrex::Abort("SCF rotating equilibrium failed the energy check");
+            }
+            return;
+        }
+
+        const auto ref = scf_reference();
+        const Real radius_error = std::abs(radius / ref.radius - 1.0_rt);
+        const Real mass_error = std::abs(mass / ref.mass - 1.0_rt);
+        Print() << "   Reference radius (cm): " << ref.radius << "\n"
+                << "   Reference mass (solar masses): " << ref.mass / C::M_solar << "\n"
+                << "   Relative radius error: " << radius_error << "\n"
+                << "   Relative mass error: " << mass_error << "\n";
+        if (!(radius_error < tol && mass_error < tol)) {
+            amrex::Abort("SCF radius or mass differs from the spherical reference by more than 1%");
+        }
+    }
+}
+#endif
