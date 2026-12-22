@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-  * Prevent out-of-bounds writes in regular and small plotfiles when
+  * Skip timestamp setup when tracer particles are disabled and compute
+    tracer velocities without modifying the FillPatch density
+    (#3225, #3226, PR number pending).
+
+* Prevent out-of-bounds writes in regular and small plotfiles when
     particle counts are requested with tracer particles disabled
     (#3241, PR number pending).
 
