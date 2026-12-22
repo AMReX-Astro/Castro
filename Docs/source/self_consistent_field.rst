@@ -55,8 +55,8 @@ Several code parameters are available for controlling problem initialization
 with SCF:
 
 - ``castro.scf_maximum_density``: the target maximum density on the domain
-- ``castro.scf_equatorial_radius``: the initial equatorial radius of the star
-- ``castro.scf_polar_radius``: the initial polar radius of the star
+- ``castro.scf_initial_equatorial_radius``: the initial equatorial radius of the star
+- ``castro.scf_initial_polar_radius``: the initial polar radius of the star
 - ``castro.scf_relax_tol``: tolerance required for SCF convergence
 - ``castro.scf_max_iterations`` limits the number of relaxation steps
 

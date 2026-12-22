@@ -79,7 +79,7 @@ namespace {
             amrex::Abort("SCF equilibrium failed the virial check");
         }
 
-        if (castro::scf_polar_radius < castro::scf_equatorial_radius) {
+        if (castro::scf_initial_polar_radius < castro::scf_initial_equatorial_radius) {
             Real rho_phi = 0.0_rt;
             for (int lev = 0; lev <= finest; ++lev) {
                 auto& level = star.getLevel(lev);

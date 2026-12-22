@@ -78,16 +78,16 @@ void Castro::scf_relaxation() {
     // be positive, and the polar radius cannot be
     // larger than the equatorial radius.
 
-    if (scf_equatorial_radius <= 0) {
-        amrex::Error("Equatorial radius must be positive for SCF relaxation.");
+    if (scf_initial_equatorial_radius <= 0) {
+        amrex::Error("castro.scf_initial_equatorial_radius must be positive.");
     }
 
-    if (scf_polar_radius <= 0) {
-        amrex::Error("Polar radius must be positive for SCF relaxation.");
+    if (scf_initial_polar_radius <= 0) {
+        amrex::Error("castro.scf_initial_polar_radius must be positive.");
     }
 
-    if (scf_polar_radius > scf_equatorial_radius) {
-        amrex::Error("Polar radius must not be larger than equatorial radius for SCF relaxation.");
+    if (scf_initial_polar_radius > scf_initial_equatorial_radius) {
+        amrex::Error("castro.scf_initial_polar_radius must not exceed castro.scf_initial_equatorial_radius.");
     }
 
     // Now do the SCF solve.
@@ -122,7 +122,7 @@ Castro::do_hscf_solve()
 
     const int pole = rot_axis - 1;
     const int equator = pole == 0 ? 1 : 0;
-    const Real ratio = scf_polar_radius / scf_equatorial_radius;
+    const Real ratio = scf_initial_polar_radius / scf_initial_equatorial_radius;
     if (pole < 0 || pole >= AMREX_SPACEDIM || equator >= AMREX_SPACEDIM || geom.IsSPHERICAL() ||
         (ratio < 1 && (!do_rotation || !rotation_include_centrifugal))) {
         amrex::Abort("SCF requires a Cartesian or RZ star with a consistent rotation axis");
@@ -218,7 +218,7 @@ Castro::do_hscf_solve()
     // Iterate until the system is relaxed by filling the level data
     // and then doing a multilevel gravity solve.
 
-    Real radius = scf_equatorial_radius;
+    Real radius = scf_initial_equatorial_radius;
     Real previous_scale = 0.0_rt;
     int ctr = 1;
 

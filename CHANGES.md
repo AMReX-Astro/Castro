@@ -4,7 +4,9 @@
 
   * Use the EOS to recover single-star SCF densities at fixed temperature,
     solve for the stellar radius at fixed axis ratio, and correct the
-    rotational energy diagnostic (#3496, #3498).
+    rotational energy diagnostic. Rename `castro.scf_equatorial_radius`
+    and `castro.scf_polar_radius` to `castro.scf_initial_equatorial_radius`
+    and `castro.scf_initial_polar_radius` respectively (#3496, #3498).
 
   * Prevent out-of-bounds writes in regular and small plotfiles when
     particle counts are requested with tracer particles disabled

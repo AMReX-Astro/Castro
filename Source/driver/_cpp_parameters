@@ -614,8 +614,8 @@ do_scf_initial_model         bool           0
 scf_maximum_density          Real          -1.e6
 
 # Initial equatorial and polar radii for SCF (their ratio is held fixed)
-scf_equatorial_radius        Real          -1.e9
-scf_polar_radius             Real          -1.e9
+scf_initial_equatorial_radius Real          -1.e9
+scf_initial_polar_radius      Real          -1.e9
 
 # SCF relaxation tolerance
 scf_relax_tol                Real          1.e-3
