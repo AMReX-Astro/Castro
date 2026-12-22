@@ -21,15 +21,10 @@ It has also been used for constructing toroidal configurations
 The technique assumes a uniform temperature and composition (more generally,
 a barotropic equation of state), self-gravitation represented by the
 Poisson equation, and a well-defined rotation law (often rigid-body rotation).
-The user is required to specify three quantities: the maximum density of
-the equilibrium star(s), and two points on the stellar surface. For a
-single star this is usually a point on the equator and a point on a pole.
-For a detached binary system this corresponds to the inner and outer points
-of the teardrop-shape configuration along the axis joining the binary.
-
-At present we only support generating a single star using the Hachisu
-SCF method, but we plan to extend this in a later release to rotating
-toroidal configurations and binary star systems.
+For a single star, specify the maximum density and the ratio of polar to
+equatorial radius. The two input radii set this ratio and give the solver
+an initial estimate of the size. The EOS and gravity determine the final
+size. Castro currently supports a single star.
 
 We note that while the Hachisu SCF method iteratively solves the
 integral form of the Euler equations (essentially, it solves the Bernoulli
@@ -60,9 +55,10 @@ Several code parameters are available for controlling problem initialization
 with SCF:
 
 - ``castro.scf_maximum_density``: the target maximum density on the domain
-- ``castro.scf_equatorial_radius``: the target equatorial radius of the star
-- ``castro.scf_polar_radius``: the target polar radius of the star
+- ``castro.scf_equatorial_radius``: the initial equatorial radius of the star
+- ``castro.scf_polar_radius``: the initial polar radius of the star
 - ``castro.scf_relax_tol``: tolerance required for SCF convergence
+- ``castro.scf_max_iterations`` limits the number of relaxation steps
 
 The first three options are required and must be set. One limitation of this
 method is that (to our knowledge) there is no known way to specify more natural
@@ -78,7 +74,7 @@ The Bernoulli equation tells us
    \Phi + \phi + H = \mathrm{constant}
 
 where :math:`\Phi` is the gravitational potential, :math:`\phi` is the
-rotational potential (:math:`\phi = -\omega^2 R^2` for rigid-body rotation,
+rotational potential (:math:`\phi = -\omega^2 R^2/2` for rigid-body rotation,
 where :math:`R` is the radius in the equatorial plane), and :math:`H` is the
 enthalpy.
 
@@ -101,20 +97,24 @@ obtain the enthalpy:
 .. math::
    H = C - \Phi - \phi
 
-Given an enthalpy, we can call the equation of state given the enthalpy (and
-composition and temperature) as an input to obtain the density. (Note that
-this inversion generally requires a Newton-Raphson iteration in realistic
-equations of state.)
+At fixed temperature and composition the specific Gibbs free energy
+:math:`g = h - Ts` satisfies :math:`dg = dP/\rho`. We take the minimum
+initial density as the ambient density and set :math:`H=0` there. Thus
 
 .. math::
-   \rho = \rho(T, H, X)
+   H = \int_{P_{\rm amb}}^P \frac{dP'}{\rho(P')} = g - g_{\rm amb}.
+
+Inside the star we call the EOS with :math:`(T, g_{\rm amb} + H)` to
+recover the density. For a cold EOS with constant entropy we can use
+:math:`(T, h_{\rm amb} + H)` instead. Exterior cells retain the ambient
+density.
 
 As one more housekeeping item, we'll notate the rotational potential as
 
 .. math::
    \phi = \omega^2 \psi
 
-where :math:`\psi = -R^2` for rigid body rotation.
+where :math:`\psi = -R^2/2` for rigid body rotation.
 
 The above ingredients are all that is needed to construct the algorithm for
 obtaining an equilibrium rotating single star. Given an initial density distribution,
@@ -131,7 +131,7 @@ With the updated rotation frequency, we can reconstruct the rotational potential
 :math:`\phi`, and then update the enthalpy everywhere on the domain as:
 
 .. math::
-   H^{n+1} = C - \Phi - \Phi_R
+   H^{n+1} = C - \Phi^n - \phi^{n+1}
 
 However, we want to guarantee that the maximum density on the domain is fixed. Given
 that this maximum density corresponds to a maximum enthalpy,
@@ -146,5 +146,30 @@ we can rescale all of the updated enthalpies such that the maximum is fixed:
 
 and then invert the EOS to obtain :math:`\rho^{n+1}`. Given the new density
 distribution, we can then update the gravitational potential, :math:`\Phi^{n+1}`,
-by solving the Poisson equation. This procedure is iterated until no zone
-changes its density by more than a factor of ``castro.scf_relax_tol``.
+by solving the Poisson equation. At fixed density profile in scaled
+coordinates, the potential difference scales as the square of the radius.
+Once the scale factor :math:`H_0/H^{n+1}_{\mathrm{max}}` settles, we multiply
+both radii by its square root.
+
+Convergence requires three quantities to fall below ``castro.scf_relax_tol``
+simultaneously. These are the largest absolute density change divided by
+:math:`\rho_0`, the fractional change in rotation period for a rotating star,
+and the absolute deviation of the scale factor from unity.
+
+Checking a single star
+----------------------
+
+In ``Exec/scf_tests/single_star``, set ``problem.check_scf_solution=1`` to
+check the converged model in C++. The ``inputs_helm_nonrotating.test``
+case enables this check. For a spherical Helmholtz model the test integrates
+hydrostatic balance using the EOS pressure derivative at fixed temperature.
+For an index-one polytrope it uses the analytic Lane-Emden mass and radius.
+The relative errors in mass and radius and the virial error must each be
+below 1%. Rotating models check the virial error, period, kinetic energy,
+and gravitational binding energy.
+
+To compare uniform grids, run ``inputs_helm_nonrotating.test`` with
+``amr.max_level=0 castro.scf_relax_tol=1.e-6`` and set ``amr.n_cell`` to
+``32 32 32`` and then ``64 64 64``. For the analytic test, build with
+``EOS_DIR=polytrope`` and add ``eos.polytrope_gamma=2 eos.polytrope_K=4.249e10``
+to both runs.
