@@ -197,8 +197,9 @@ in the inputs file. Reactions are enabled by setting:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">castro</span><span class="o">.</span><span class="n">do_react</span> <span class="o">=</span> <span class="mi">1</span>
 </pre></div>
 </div>
-<p>(Note: turning reactions off for problems where they’re not required can help improve
-the efficiency).</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">castro.do_react</span> <span class="pre">=</span> <span class="pre">0</span></code> to disable burning. In true SDC, this also
+sets the instantaneous reaction rates to zero while retaining the
+nonreactive terms in each correction sweep.</p>
 <p>It is possible to set the maximum and minimum temperature and density for allowing
 reactions to occur in a zone using the parameters:</p>
 <ul class="simple">
