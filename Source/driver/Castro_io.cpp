@@ -5,6 +5,7 @@
 
 #include <iomanip>
 #include <iostream>
+#include <format>
 #include <string>
 #include <ctime>
 
@@ -55,11 +56,12 @@ using namespace amrex;
 // 10: Reactions_Type was removed from checkpoints
 // 11: PhiRot_Type was removed from Castro
 // 12: State_Type's additional ghost zone, used when radiation is enabled, has been removed
+// 13: Source_Type stores full endpoint sources, with old sources saved for prediction
 
 namespace
 {
     int input_version = -1;
-    int current_version = 12;
+    int current_version = 13;
 }
 
 // I/O routines for Castro
@@ -248,12 +250,14 @@ Castro::restart (Amr&     papa,
              orig_domain.setSmall(d,lo);
              orig_domain.setBig(d,hi);
 
+#if AMREX_SPACEDIM >= 2
              d = 1;
              dlen =  domain.size()[d];
              lo =   dlen/4    ;
              hi = 3*dlen/4 - 1;
              orig_domain.setSmall(d,lo);
              orig_domain.setBig(d,hi);
+#endif
 
           } else {
              for (int d = 0; d < AMREX_SPACEDIM; d++)
@@ -309,26 +313,63 @@ Castro::restart (Amr&     papa,
       getLevel(0).avgDown();
     }
 
+    // Special Restart with theta extension for Spherical 2D specifically
+#if AMREX_SPACEDIM == 2
+    if (old_theta_ncell > 0 && level == 0 && geom.Coord() == 2) {
+        if (verbose && ParallelDescriptor::IOProcessor()) {
+            std::cout << "Doing special restart with extended theta domain "
+                      << "where the old level 0 domain has " << old_theta_ncell
+                      << " cells along theta-dir" << std::endl;
+        }
+
+        MultiFab& S_new = get_new_data(State_Type);
+
+        // Determine the original domain.
+        // User should provide the old number of cells along theta-dir: theta_cell_old
+        // Then the new upper index along theta dir is then theta_cell_old - 1
+        Box orig_domain = geom.Domain();
+        orig_domain.setBig(1, old_theta_ncell-1);
+
+        // Initialize data based on initial condition on grid
+        for (MFIter mfi(S_new, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const Box& bx = mfi.tilebox();
+            if (!orig_domain.contains(bx)) {
+                auto s = S_new[mfi].array();
+                auto geomdata = geom.data();
+                amrex::ParallelFor(bx,
+                [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+                {
+                    // The box might be partially outside of the original domain
+                    // Only fill data for those that are out.
+                    if (j >= old_theta_ncell) {
+                        problem_initialize_state_data(i, j, k, s, geomdata);
+                    }
+                });
+            }
+        }
+    }
+#endif
+
 #ifdef GRAVITY
     if (do_grav && level == 0) {
        BL_ASSERT(gravity == nullptr);
-       gravity = new Gravity(parent,parent->finestLevel(),&phys_bc, URHO);
+       gravity = std::make_unique<Gravity>(parent, parent->finestLevel(), &phys_bc, URHO);
     }
 #endif
 
 #ifdef DIFFUSION
     if (level == 0) {
-       BL_ASSERT(diffusion == 0);
-       diffusion = new Diffusion(parent,&phys_bc);
+       BL_ASSERT(diffusion == nullptr);
+       diffusion = std::make_unique<Diffusion>(parent, &phys_bc);
     }
 #endif
 
 #ifdef RADIATION
     if (do_radiation) {
-      if (radiation == 0) {
+      if (radiation == nullptr) {
         // radiation is a static object, only alloc if not already there
         int rad_restart = 1; // disables quasi-steady initialization
-        radiation = new Radiation(parent, this, rad_restart);
+        radiation = std::make_unique<Radiation>(parent, this, rad_restart);
       }
       radiation->regrid(level, grids, dmap);
       radiation->restart(level, grids, dmap, parent->theRestartFile(), is);
@@ -520,14 +561,12 @@ Castro::setPlotVariables ()
     parent->deleteStatePlotVar(desc_lst[Source_Type].name(i));
   }
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
   if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
       for (int i = 0; i < desc_lst[Simplified_SDC_React_Type].nComp(); i++) {
           parent->deleteStatePlotVar(desc_lst[Simplified_SDC_React_Type].name(i));
       }
   }
-#endif
 #endif
 
 }
@@ -615,6 +654,10 @@ Castro::writeJobInfo (const std::string& dir, const Real io_time)
 
   jobInfoFile << "\n";
 
+  jobInfoFile << "make flags:    " << buildInfoGetMakeFlags() << "\n";
+
+  jobInfoFile << "\n";
+
   jobInfoFile << "COMP:          " << buildInfoGetComp() << "\n";
   jobInfoFile << "COMP version:  " << buildInfoGetCompVersion() << "\n";
 
@@ -697,9 +740,9 @@ Castro::writeJobInfo (const std::string& dir, const Real io_time)
 
   // these names correspond to the integer flags setup in the
   // Castro_setup.cpp
-  const char* names_bc[] =
-    { "interior", "inflow", "outflow",
-      "symmetry", "slipwall", "noslipwall" };
+  constexpr std::array<std::string_view, 6> names_bc{
+      "interior", "inflow", "outflow",
+      "symmetry", "slipwall", "noslipwall"};
 
 
   jobInfoFile << "   -x: " << names_bc[lo_bc_out[0]] << "\n";
@@ -816,6 +859,31 @@ Castro::writeJobInfo (const std::string& dir, const Real io_time)
     }
   jobInfoFile << "\n\n";
 
+#ifdef STARLIB
+  jobInfoFile << PrettyLine;
+  jobInfoFile << " Deviates for StarLib Rates \n";
+  jobInfoFile << PrettyLine;
+
+  jobInfoFile <<
+  std::setw(6) << "index" << SkipSpace <<
+  std::setw(mlen+11) << "name" << SkipSpace <<
+  std::setw(7) << "deviate" <<  "\n";
+  jobInfoFile << OtherLine;
+
+  int idx = 1;
+  for (int i = 1; i <= Rates::NumRates ; i++) {
+    if (Rates::rate_names[i].ends_with("_starlib")) {
+      jobInfoFile <<
+      std::setw(6) << idx << SkipSpace <<
+      std::setw(mlen+11) << Rates::rate_names[i] << SkipSpace <<
+      std::setw(7) << starlib::prand(idx) << "\n";
+      idx++;
+    }
+  }
+  jobInfoFile << "\n\n";
+
+  AMREX_ALWAYS_ASSERT(starlib::NumStarLibRates == idx-1);
+#endif
 
   // runtime parameters
   jobInfoFile << PrettyLine;
@@ -860,10 +928,19 @@ Castro::writeBuildInfo ()
 
   std::cout << "\n";
 
+  std::cout << "make flags:    " << buildInfoGetMakeFlags() << "\n";
+
+  std::cout << "\n";
+
   std::cout << "COMP:          " << buildInfoGetComp() << "\n";
   std::cout << "COMP version:  " << buildInfoGetCompVersion() << "\n";
 
   std::cout << "\n";
+
+#ifdef AMREX_USE_CUDA
+  std::cout << "CUDA version:  " << buildInfoGetCUDAVersion() << "\n";
+  std::cout << "\n";
+#endif
 
   std::cout << "C++ compiler:  " << buildInfoGetCXXName() << "\n";
   std::cout << "C++ flags:     " << buildInfoGetCXXFlags() << "\n";
@@ -952,34 +1029,24 @@ Castro::plotFileOutput(const std::string& dir,
       }
     }
 
-    int num_derive = 0;
-    std::list<std::string> derive_names;
-    const std::list<DeriveRec>& dlist = derive_lst.dlist();
-
-    for (const auto & dd : dlist) {
-
-        if ((parent->isDerivePlotVar(dd.name()) && is_small == 0) ||
-            (parent->isDeriveSmallPlotVar(dd.name()) && is_small == 1))
-        {
-#ifdef AMREX_PARTICLES
-            if (dd.name() == "particle_count" ||
-                dd.name() == "total_particle_count")
-            {
-                if (Castro::theTracerPC())
-                {
-                    derive_names.push_back(dd.name());
-                    num_derive = num_derive + dd.numDerive();
-                }
-            } else
-#endif
-            {
-               derive_names.push_back(dd.name());
-               num_derive = num_derive + dd.numDerive();
-            }
+    // Use the same derived fields for the component count, header, and data.
+    int n_data_items = static_cast<int>(plot_var_map.size());
+    std::vector<const DeriveRec*> plot_derives;
+    for (const auto& dd : derive_lst.dlist()) {
+        const bool selected = is_small ? parent->isDeriveSmallPlotVar(dd.name())
+                                       : parent->isDerivePlotVar(dd.name());
+        if (!selected) {
+            continue;
         }
+#ifdef AMREX_PARTICLES
+        if (!Castro::theTracerPC() &&
+            (dd.name() == "particle_count" || dd.name() == "total_particle_count")) {
+            continue;
+        }
+#endif
+        plot_derives.push_back(&dd);
+        n_data_items += dd.numDerive();
     }
-
-    int n_data_items = static_cast<int>(plot_var_map.size()) + num_derive;
 
 #ifdef RADIATION
     if (Radiation::nplotvar > 0) n_data_items += Radiation::nplotvar;
@@ -1016,12 +1083,10 @@ Castro::plotFileOutput(const std::string& dir,
             os << desc_lst[typ].name(comp) << '\n';
         }
 
-        for (auto &name : derive_names)
-        {
-            const DeriveRec* rec = derive_lst.get(name);
+        for (const auto* rec : plot_derives) {
             if (rec->numDerive() > 1) {
                 for (int i = 0; i < rec->numDerive(); ++i) {
-                    os << rec->variableName(0) + '_' + std::to_string(i) + '\n';
+                    os << std::format("{}_{}\n", rec->variableName(0), i);
                 }
             }
             else {
@@ -1096,14 +1161,12 @@ Castro::plotFileOutput(const std::string& dir,
     // The name is relative to the directory containing the Header file.
     //
     static const std::string BaseName = "/Cell";
-    char buf[64];
-    sprintf(buf, "Level_%d", level);
-    std::string Level = buf;
+    std::string Level = std::format("Level_{}", level);
     //
     // Now for the full pathname of that directory.
     //
     std::string FullPath = dir;
-    if (!FullPath.empty() && FullPath[FullPath.size()-1] != '/') {
+    if (!FullPath.ends_with('/')) {
       FullPath += '/';
     }
     FullPath += Level;
@@ -1164,18 +1227,10 @@ Castro::plotFileOutput(const std::string& dir,
     //
     // Cull data from derived variables.
     //
-    if (!dlist.empty())
-    {
-        for (const auto & dd : dlist) {
-
-            if ((parent->isDerivePlotVar(dd.name()) && is_small == 0) ||
-                (parent->isDeriveSmallPlotVar(dd.name()) && is_small == 1)) {
-
-                auto derive_dat = derive(dd.variableName(0), cur_time, nGrow);
-                MultiFab::Copy(plotMF, *derive_dat, 0, cnt, dd.numDerive(), nGrow);
-                cnt = cnt + dd.numDerive();
-            }
-        }
+    for (const auto* rec : plot_derives) {
+        auto derive_dat = derive(rec->variableName(0), cur_time, nGrow);
+        MultiFab::Copy(plotMF, *derive_dat, 0, cnt, rec->numDerive(), nGrow);
+        cnt += rec->numDerive();
     }
 
 #ifdef RADIATION

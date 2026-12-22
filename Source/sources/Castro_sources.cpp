@@ -7,7 +7,7 @@
 using namespace amrex;
 
 void
-Castro::apply_source_to_state(MultiFab& target_state, MultiFab& source, Real dt, int ng)
+Castro::apply_source_to_state(MultiFab& target_state, const MultiFab& source, Real dt, int ng)
 {
     BL_PROFILE("Castro::apply_source_to_state()");
 
@@ -48,23 +48,16 @@ Castro::source_flag(int src)
         } else {
             return false;
         }
-#ifndef MHD
-    case thermo_src:
-        if (time_integration_method == SpectralDeferredCorrections) {
-            return true;
-        } else {
-          return false;
-        }
-#else
+#ifdef TRUE_SDC
     case thermo_src:
         return true;
 #endif
 
     case geom_src:
-        if (geom.Coord() == 1) {
-          return true;
-        } else {
+        if (geom.Coord() == 0 || use_geom_source == 0) {
           return false;
+        } else {
+          return true;
         }
 
 #ifdef DIFFUSION
@@ -108,18 +101,19 @@ Castro::source_flag(int src)
 }
 
 void
-Castro::do_old_sources(
+Castro::do_sources(
 #ifdef MHD
                 MultiFab& Bx, MultiFab& By, MultiFab& Bz,
 #endif
-                MultiFab& source, MultiFab& state_old, MultiFab& state_new, Real time, Real dt, bool apply_to_state)
+                MultiFab& source, MultiFab& state_old, MultiFab& state_new, Real time, Real dt,
+                bool apply_to_state, bool fill_ghost)
 {
 
-    BL_PROFILE("Castro::do_old_sources()");
+    BL_PROFILE("Castro::do_sources()");
 
     const Real strt_time = ParallelDescriptor::second();
 
-    // Construct the old-time sources.
+    // Evaluate the full source at the requested time.
 
     source.setVal(0.0, source.nGrow());
 
@@ -128,7 +122,7 @@ Castro::do_old_sources(
     }
 
     for (int n = 0; n < num_src; ++n) {
-        construct_old_source(n, source, state_old, time, dt);
+        construct_source(n, source, state_old, time, dt);
     }
 
     if (apply_to_state) {
@@ -140,11 +134,8 @@ Castro::do_old_sources(
                      state_new, time, 0);
     }
 
-    // Fill the ghost cells (but only for CTU; the time would not be correct for true SDC, so
-    // the FillPatch is handled separately in the SDC advance).
-
-    if (castro::time_integration_method == CornerTransportUpwind ||
-        castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+    // True SDC fills its own ghosts at the appropriate node time.
+    if (fill_ghost) {
         AmrLevel::FillPatch(*this, source, source.nGrow(), time, Source_Type, 0, NSRC);
     }
 
@@ -167,7 +158,7 @@ Castro::do_old_sources(
 #endif
         ParallelDescriptor::ReduceRealMax(run_time,IOProc);
 
-        amrex::Print() << "Castro::do_old_sources() time = " << run_time
+        amrex::Print() << "Castro::do_sources() time = " << run_time
                        << " on level " << llevel << "\n" << "\n";
 #ifdef BL_LAZY
         });
@@ -176,119 +167,123 @@ Castro::do_old_sources(
 }
 
 advance_status
-Castro::do_old_sources (Real time, Real dt, bool apply_to_state)
+Castro::do_sources (Real time, Real dt, bool old_time, bool apply_to_state)
 {
     advance_status status {};
 
     MultiFab& S_new = get_new_data(State_Type);
 
-    MultiFab& old_source = get_old_data(Source_Type);
+    MultiFab& source = old_time ? get_old_data(Source_Type) : get_new_data(Source_Type);
+    MultiFab& state_in = old_time ? Sborder : S_new;
 
 #ifdef MHD
-    MultiFab& Bx_old = get_old_data(Mag_Type_x);
-    MultiFab& By_old = get_old_data(Mag_Type_y);
-    MultiFab& Bz_old = get_old_data(Mag_Type_z);
+    MultiFab& Bx_old = old_time ? get_old_data(Mag_Type_x) : get_new_data(Mag_Type_x);
+    MultiFab& By_old = old_time ? get_old_data(Mag_Type_y) : get_new_data(Mag_Type_y);
+    MultiFab& Bz_old = old_time ? get_old_data(Mag_Type_z) : get_new_data(Mag_Type_z);
 #endif
 
-    do_old_sources(
+    // Tracing and shock detection read old-time ghosts. The corrector uses
+    // only valid cells, and fine levels and the predictor fill their own ghosts.
+    const bool fill_ghost = old_time;
+    do_sources(
 #ifdef MHD
                    Bx_old, By_old, Bz_old,
 #endif
-                   old_source, Sborder, S_new, time, dt,
-                   apply_to_state);
+                   source, state_in, S_new, time, dt,
+                   apply_to_state, fill_ghost);
 
     return status;
 }
 
 void
-Castro::do_new_sources(
+Castro::do_source_corrector(
 #ifdef MHD
                 MultiFab& Bx, MultiFab& By, MultiFab& Bz,
 #endif
-                MultiFab& source, MultiFab& state_old, MultiFab& state_new, Real time, Real dt, bool apply_to_state)
+                MultiFab& corrector, MultiFab& state_old, MultiFab& state_new,
+                const MultiFab& source_old, const MultiFab& source_new,
+                Real time, Real dt, bool apply_to_state)
 {
+    BL_PROFILE("Castro::do_source_corrector()");
 
-    BL_PROFILE("Castro::do_new_sources()");
-
-    const Real strt_time = ParallelDescriptor::second();
-
-    source.setVal(0.0, NUM_GROW_SRC);
-
+    corrector.setVal(0.0_rt);
     if (!apply_sources()) {
         return;
     }
 
-    // Construct the new-time source terms.
+    // The full old source was already applied. For ordinary explicit sources,
+    // the remaining trapezoidal update is half the stored endpoint difference.
+    // Diffusion, geometry, hybrid hydro, and explicit external sources need
+    // no reevaluation here.
+    MultiFab::LinComb(corrector, 0.5_rt, source_new, 0,
+                      -0.5_rt, source_old, 0, 0, NSRC, 0);
 
+    // Gravity/rotation have specialized energy and implicit momentum updates.
+    // Implicit external hooks also have different weights. Replace their generic
+    // endpoint differences with those existing correctors. The split sponge
+    // has zero explicit source at both endpoints and is applied only here.
+    MultiFab special_source;
     for (int n = 0; n < num_src; ++n) {
-        construct_new_source(n, source, state_old, state_new, time, dt);
+        if (!source_flag(n)) {
+            continue;
+        }
+        bool specialized = n == ext_src && ext_src_implicit;
+#ifdef GRAVITY
+        specialized = specialized || n == grav_src;
+#endif
+#ifdef ROTATION
+        specialized = specialized || n == rot_src;
+#endif
+        if (specialized) {
+            if (!special_source.ok()) {
+                special_source.define(grids, dmap, NSRC, 0);
+            }
+            special_source.setVal(0.0_rt);
+            construct_source(n, special_source, state_old, time-dt, dt);
+            MultiFab::Saxpy(corrector, 0.5_rt, special_source, 0, 0, NSRC, 0);
+            special_source.setVal(0.0_rt);
+            construct_source(n, special_source, state_new, time, dt);
+            MultiFab::Saxpy(corrector, -0.5_rt, special_source, 0, 0, NSRC, 0);
+            construct_source_update(n, corrector, state_old, state_new, time, dt);
+        }
+#ifdef SPONGE
+        if (n == sponge_src) {
+            construct_source_update(n, corrector, state_old, state_new, time, dt);
+        }
+#endif
     }
 
     if (apply_to_state) {
-        apply_source_to_state(state_new, source, dt, 0);
+        apply_source_to_state(state_new, corrector, dt, 0);
         clean_state(
 #ifdef MHD
-                     Bx, By, Bz,
+                    Bx, By, Bz,
 #endif
-                     state_new, time, 0);
+                    state_new, time, 0);
     }
-
-
-    // Optionally print out diagnostic information about how much
-    // these source terms changed the state.
-
     if (print_update_diagnostics) {
-      bool is_new = true;
-      print_all_source_changes(dt, is_new);
+        print_all_source_changes(dt, true);
     }
-
-    if (verbose > 0)
-    {
-        const int IOProc = ParallelDescriptor::IOProcessorNumber();
-        amrex::Real run_time = ParallelDescriptor::second() - strt_time;
-        amrex::Real llevel = level;
-
-#ifdef BL_LAZY
-        Lazy::QueueReduction( [=] () mutable {
-#endif
-        ParallelDescriptor::ReduceRealMax(run_time,IOProc);
-
-        amrex::Print() << "Castro::do_new_sources() time = " << run_time << " on level " << llevel << "\n" << "\n";
-#ifdef BL_LAZY
-        });
-#endif
-    }
-
 }
 
 advance_status
-Castro::do_new_sources (Real time, Real dt)
+Castro::do_source_corrector(Real time, Real dt)
 {
     advance_status status {};
-
     MultiFab& S_new = get_new_data(State_Type);
-
-    MultiFab& new_source = get_new_data(Source_Type);
-
+    do_source_corrector(
 #ifdef MHD
-    MultiFab& Bx_new = get_new_data(Mag_Type_x);
-    MultiFab& By_new = get_new_data(Mag_Type_y);
-    MultiFab& Bz_new = get_new_data(Mag_Type_z);
+                        get_new_data(Mag_Type_x), get_new_data(Mag_Type_y), get_new_data(Mag_Type_z),
 #endif
-
-    do_new_sources(
-#ifdef MHD
-                   Bx_new, By_new, Bz_new,
-#endif
-                   new_source, Sborder, S_new, time, dt);
-
+                        source_update_corrector, Sborder, S_new,
+                        get_old_data(Source_Type), get_new_data(Source_Type), time, dt);
     return status;
 }
 
 void
-Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real time, Real dt)
+Castro::construct_source(int src, MultiFab& source, MultiFab& state_in, Real time, Real dt)
 {
-    BL_PROFILE("Castro::construct_old_source()");
+    BL_PROFILE("Castro::construct_source()");
 
     BL_ASSERT(src >= 0 && src < num_src);
 
@@ -304,9 +299,11 @@ Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real
         construct_old_ext_source(source, state_in, time, dt);
         break;
 
+#ifdef TRUE_SDC
     case thermo_src:
         construct_old_thermo_source(source, state_in, time, dt);
         break;
+#endif
 
     case geom_src:
         construct_old_geom_source(source, state_in, time, dt);
@@ -346,62 +343,31 @@ Castro::construct_old_source(int src, MultiFab& source, MultiFab& state_in, Real
 }
 
 void
-Castro::construct_new_source(int src, MultiFab& source, MultiFab& state_old, MultiFab& state_new, Real time, Real dt)
+Castro::construct_source_update(int src, MultiFab& source, MultiFab& state_old,
+                                MultiFab& state_new, Real time, Real dt)
 {
-    BL_PROFILE("Castro::construct_new_source()");
-
-    BL_ASSERT(src >= 0 && src < num_src);
-
-    switch(src) {
-
+    switch (src) {
 #ifdef SPONGE
     case sponge_src:
         construct_new_sponge_source(source, state_old, state_new, time, dt);
         break;
 #endif
-
     case ext_src:
         construct_new_ext_source(source, state_old, state_new, time, dt);
         break;
-
-#ifdef MHD
-    case thermo_src:
-        construct_new_thermo_source(source, state_old, state_new, time, dt);
-        break;
-#endif
-
-    case geom_src:
-        construct_new_geom_source(source, state_old, state_new, time, dt);
-        break;
-
-#ifdef DIFFUSION
-    case diff_src:
-        construct_new_diff_source(source, state_old, state_new, time, dt);
-        break;
-#endif
-
-#ifdef HYBRID_MOMENTUM
-    case hybrid_src:
-        construct_new_hybrid_source(source, state_old, state_new, time, dt);
-        break;
-#endif
-
 #ifdef GRAVITY
     case grav_src:
         construct_new_gravity_source(source, state_old, state_new, time, dt);
         break;
 #endif
-
 #ifdef ROTATION
     case rot_src:
         construct_new_rotation_source(source, state_old, state_new, time, dt);
         break;
 #endif
-
     default:
-        break;
-
-    } // end switch
+        amrex::Abort("Source uses the stored full-source difference");
+    }
 }
 
 // Returns whether any sources are actually applied.
@@ -515,7 +481,7 @@ Castro::evaluate_and_print_source_change (const MultiFab& source, Real dt, const
 void
 Castro::print_all_source_changes(Real dt, bool is_new)
 {
-    MultiFab& source = is_new ? get_new_data(Source_Type) : get_old_data(Source_Type);
+    const MultiFab& source = is_new ? source_update_corrector : get_old_data(Source_Type);
 
     std::string source_name = is_new? "new-time sources" : "old-time sources";
 
@@ -551,13 +517,13 @@ Castro::pre_advance_operators (Real time, Real dt)  // NOLINT(readability-conver
     // only for evaluating the shock flag.
 
     const bool apply_to_state{false};
-    do_old_sources(time, dt, apply_to_state);
+    do_sources(time, dt, true, apply_to_state);
 
     MultiFab& S_old = get_old_data(State_Type);
     MultiFab& old_source = get_old_data(Source_Type);
 
     FArrayBox shk(The_Async_Arena());
-    FArrayBox q(The_Async_Arena()), qaux(The_Async_Arena());
+    FArrayBox q_tmp(The_Async_Arena()), qaux_tmp(The_Async_Arena());
 
     for (MFIter mfi(Sborder, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
         const Box& bx = mfi.tilebox();
@@ -565,15 +531,15 @@ Castro::pre_advance_operators (Real time, Real dt)  // NOLINT(readability-conver
 
         shk.resize(bx, 1);
 #ifdef RADIATION
-        q.resize(obx, NQ);
+        q_tmp.resize(obx, NQ);
 #else
-        q.resize(obx, NQTHERM);
+        q_tmp.resize(obx, NQTHERM);
 #endif
-        qaux.resize(obx, NQAUX);
+        qaux_tmp.resize(obx, NQAUX);
 
         Array4<Real> const shk_arr = shk.array();
-        Array4<Real> const q_arr = q.array();
-        Array4<Real> const qaux_arr = qaux.array();
+        Array4<Real> const q_arr = q_tmp.array();
+        Array4<Real> const qaux_arr = qaux_tmp.array();
 
         Array4<Real const> const Sborder_old_arr = Sborder.array(mfi);
         Array4<Real> const S_old_arr = S_old.array(mfi);
@@ -640,15 +606,15 @@ Castro::pre_hydro_operators (Real time, Real dt)  // NOLINT(readability-convert-
 
     advance_status status {};
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
     // The SDC reactive source ghost cells on coarse levels might not
     // be in sync due to any average down done, so fill them here.
 
-    MultiFab& react_src = get_new_data(Simplified_SDC_React_Type);
+    if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+        MultiFab& react_src = get_new_data(Simplified_SDC_React_Type);
 
-    AmrLevel::FillPatch(*this, react_src, react_src.nGrow(), time + dt, Simplified_SDC_React_Type, 0, react_src.nComp());
-#endif
+        AmrLevel::FillPatch(*this, react_src, react_src.nGrow(), time + dt, Simplified_SDC_React_Type, 0, react_src.nComp());
+    }
 #endif
 
     return status;

@@ -125,7 +125,7 @@ riemann_pstar_tol                       Real          1.0e-5
 # we do not converge to a solution for the star state.
 # 0 = do nothing; print iterations and exit
 # 1 = revert to the original guess for p-star
-# 2 = do a bisection search for another 2 * riemann_shock_maxiter iterations.
+# 2 = do a bisection search for up to 5 * riemann_shock_maxiter iterations.
 riemann_cg_blend                     int           2
 
 # flatten the reconstructed profiles around shocks to prevent them
@@ -149,20 +149,24 @@ transverse_reset_rhoe        bool           0
 # Threshold value of (E - K) / E such that above eta1, the hydrodynamic
 # pressure is derived from E - K; otherwise, we use the internal energy
 # variable UEINT.
+# In MHD, subtract the cell-centered magnetic energy density from E - K
+# in both the threshold test and the internal energy calculation.
 dual_energy_eta1             Real          1.0e0
 
 # Threshold value of (E - K) / E such that above eta2, we update the
 # internal energy variable UEINT to match E - K. Below this, UEINT
 # remains unchanged.
+# In MHD, subtract the cell-centered magnetic energy density from E - K
+# in both the threshold test and the internal energy calculation.
 dual_energy_eta2             Real          1.0e-4
 
-# for the piecewise linear reconstruction, do we subtract off :math:`(\rho g)`
-# from the pressure before limiting?  This is a well-balanced method that
-# does well with HSE
+# for the piecewise linear or piecewise parabolic reconstruction, do
+# we subtract off :math:`(\rho g)` from the pressure before limiting?
+# This is a well-balanced method that does well with HSE.
 use_pslope                   bool           0
 
 # for PPM, do we only use the perturbational pressure in the characteristic
-# tracing?  This is more indepth than the simple `use_pslope` approach.
+# tracing?  This is more in-depth than the simple `use_pslope` approach.
 ppm_well_balanced            bool           0
 
 # if we are using pslope, below what density to we turn off the well-balanced
@@ -269,7 +273,7 @@ sdc_quadrature               int           0
 # for true SDC.
 sdc_extra                    int           0
 
-# which SDC nonlinear solver to use?  1 = Newton, 2 = VODE, 3 = VODE for first iter
+# which SDC nonlinear solver to use?  1 = Newton, 2 = VODE, 3 = VODE for first iter, 4 = hybrid Powell
 sdc_solver                   int           1
 
 # Do we include geometry source terms due to local unit vectors in non-Cartesian Coord?
@@ -501,6 +505,11 @@ implicit_rotation_update     bool           1                  ROTATION
 # i.e. cos(theta) r_hat - sin(theta) theta_hat in Spherical coordinate.
 rot_axis                     int           3                  ROTATION
 
+# For Spherical 2D, we can optionally allow for rotational forces
+# in fixed latitude. This is the standard f-plane approximation.
+# This is used to compare the effect of fixed rotation.
+fixed_rotational_latitude    Real          -1.e200            ROTATION
+
 # include a central point mass
 use_point_mass               bool           0                  GRAVITY
 
@@ -518,12 +527,18 @@ point_mass_fix_solution      bool           0                  GRAVITY
 # in the literature is 10.0 (kpc).
 gw_dist                      Real          0.0                GRAVITY
 
-# This integer is used to activate parallel plane 1/r**2 gravity.
+# If enabled, shift the point mass away from the coordinate origin
+# by point_mass_location_offset. Note that the shift is along the negative
+# vertical direction. This is mainly used to model parallel-plane 1/r**2 gravity
+#
+# The shift is applied along the vertical direction:
+#   1D: x-direction
+#   2D: y-direction
+#   3D: z-direction
 point_mass_offset_is_true    bool           0                  GRAVITY
 
-# Distance, shifted from the origin, and used to compute the gravity on
-# plane parallel due to the action of an star with a radius given by this offset.
-
+# Distance of the point mass shifted from the problem center.
+# This is to use in conjunction with point_mass_offset_is_true.
 point_mass_location_offset   Real          0.0                GRAVITY
 
 #-----------------------------------------------------------------------------
@@ -584,6 +599,9 @@ grown_factor                 int           1
 # used with the embiggening routines to determine how to extend the domain
 star_at_center               bool          true
 
+# the number of cells along the theta-dir before the domain was extended
+# determines whether the domain has been extended in the theta direction
+old_theta_ncell              int           -1
 
 #-----------------------------------------------------------------------------
 # category: self-consistent field initialization

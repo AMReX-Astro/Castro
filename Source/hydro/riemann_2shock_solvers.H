@@ -52,7 +52,7 @@ namespace TwoShock {
 
 
     AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-    void
+    int
     pstar_bisection(amrex::Real& pstar_lo, amrex::Real& pstar_hi,
                     const amrex::Real ul, const amrex::Real pl, const amrex::Real taul,
                     const amrex::Real gamel, const amrex::Real clsql,
@@ -69,79 +69,56 @@ namespace TwoShock {
       //
       // this version is for the approximate Colella & Glaz
       // version
+      //
+      // Return the number of bisection iterates recorded in pstar_hist_extra.
+      auto residual = [&](amrex::Real p) {
+        amrex::Real wlsq, wrsq;
+        wsqge(pl, taul, gamel, gdot, gamstar, gmin, gmax, clsql, p, wlsq);
+        wsqge(pr, taur, gamer, gdot, gamstar, gmin, gmax, clsqr, p, wrsq);
 
+        const amrex::Real ustar_l = ul - (p - pl) / std::sqrt(wlsq);
+        const amrex::Real ustar_r = ur + (p - pr) / std::sqrt(wrsq);
+        return ustar_l - ustar_r;
+      };
 
-      // lo bounds
-      amrex::Real wlsq = 0.0;
-      wsqge(pl, taul, gamel, gdot,
-             gamstar, gmin, gmax, clsql, pstar_lo, wlsq);
+      // Evaluate the residual at both pressure bounds before bisection.
+      amrex::Real f_lo = residual(pstar_lo);
+      const amrex::Real f_hi = residual(pstar_hi);
+      converged = false;
 
-      amrex::Real wrsq = 0.0;
-      wsqge(pr, taur, gamer, gdot,
-             gamstar, gmin, gmax, clsqr, pstar_lo, wrsq);
+      if (f_lo == 0.0_rt || f_hi == 0.0_rt) {
+        pstar = (f_lo == 0.0_rt) ? pstar_lo : pstar_hi;
+        converged = true;
+        return 0;
+      }
 
-      amrex::Real wl = 1.0_rt / std::sqrt(wlsq);
-      amrex::Real wr = 1.0_rt / std::sqrt(wrsq);
-
-      amrex::Real ustar_l = ul - (pstar_lo - pstar)*wl;
-      amrex::Real ustar_r = ur + (pstar_lo - pstar)*wr;
-
-      amrex::Real f_lo = ustar_l - ustar_r;
-
-      // hi bounds
-      wsqge(pl, taul, gamel, gdot,
-            gamstar, gmin, gmax, clsql, pstar_hi, wlsq);
-
-      wsqge(pr, taur, gamer, gdot,
-            gamstar, gmin, gmax, clsqr, pstar_hi, wrsq);
-
-      // wl = 1.0_rt / std::sqrt(wlsq);
-      // wr = 1.0_rt / std::sqrt(wrsq);
-
-      //ustar_l = ul - (pstar_hi - pstar)*wl;
-      //ustar_r = ur + (pstar_hi - pstar)*wr;
-
-      //amrex::Real f_hi = ustar_l - ustar_r;
+      // Check f_lo * f_hi < 0 without underflowing the product.
+      if (!((f_lo < 0.0_rt && f_hi > 0.0_rt) || (f_lo > 0.0_rt && f_hi < 0.0_rt))) {
+        return 0;
+      }
 
       // bisection
-      converged = false;
-      amrex::Real pstar_c = 0.0;
+      const int max_iters = riemann_constants::PSTAR_BISECT_FACTOR * lriemann_shock_maxiter;
+      for (int iter = 0; iter < max_iters; iter++) {
+        pstar = 0.5_rt * (pstar_lo + pstar_hi);
+        pstar_hist_extra[iter] = pstar;
+        const amrex::Real f_c = residual(pstar);
 
-      for (int iter = 0; iter < riemann_constants::PSTAR_BISECT_FACTOR * lriemann_shock_maxiter; iter++) {
-
-        pstar_c = 0.5_rt * (pstar_lo + pstar_hi);
-        pstar_hist_extra[iter] = pstar_c;
-
-        wsqge(pl, taul, gamel, gdot,
-              gamstar, gmin, gmax, clsql, pstar_c, wlsq);
-
-        wsqge(pr, taur, gamer, gdot,
-              gamstar, gmin, gmax, clsqr, pstar_c, wrsq);
-
-        wl = 1.0_rt / std::sqrt(wlsq);
-        wr = 1.0_rt / std::sqrt(wrsq);
-
-        ustar_l = ul - (pstar_c - pl)*wl;
-        ustar_r = ur - (pstar_c - pr)*wr;
-
-        amrex::Real f_c = ustar_l - ustar_r;
-
-        if ( 0.5_rt * std::abs(pstar_lo - pstar_hi) < lriemann_pstar_tol * pstar_c ) {
+        if (f_c == 0.0_rt || 0.5_rt * std::abs(pstar_lo - pstar_hi) < lriemann_pstar_tol * pstar) {
           converged = true;
-          break;
+          return iter + 1;
         }
 
-        if (f_lo * f_c < 0.0_rt) {
+        if ((f_lo < 0.0_rt) != (f_c < 0.0_rt)) {
           // root is in the left half
-          pstar_hi = pstar_c;
-          //f_hi = f_c;
+          pstar_hi = pstar;
         } else {
-          pstar_lo = pstar_c;
+          pstar_lo = pstar;
           f_lo = f_c;
         }
       }
 
-      pstar = pstar_c;
+      return max_iters;
     }
 
 
@@ -315,21 +292,28 @@ namespace TwoShock {
               std::cout << "aux information: " << std::endl << raux << std::endl;
 
               amrex::Error("ERROR: non-convergence in the Riemann solver");
+    #elif defined (ALLOW_GPU_PRINTF)
+              AMREX_DEVICE_PRINTF("ERROR: non-convergence in the Riemann solver\n");
     #endif
 
           } else if (riemann_cg_blend == 1) {
 
-              pstar = ql.p + ( (qr.p - ql.p) - wr * (qr.un - ql.un) ) * wl / (wl + wr);
+              // recompute the Lagrangian sound speeds, since we were using the
+              // inverses in the secant loop
+              const amrex::Real Wl = 1.0 / wl;
+              const amrex::Real Wr = 1.0 / wr;
+
+              pstar = ql.p + ( (qr.p - ql.p) - Wr * (qr.un - ql.un) ) * Wl / (Wl + Wr);
 
           } else if (riemann_cg_blend == 2) {
 
               // we don't store the history if we are in CUDA, so
               // we can't do this
     #ifndef AMREX_USE_GPU
-              // first try to find a reasonable bounds
+              // Use up to the last six secant iterates to bracket the root.
               amrex::Real pstarl = 1.e200;
               amrex::Real pstaru = -1.e200;
-              for (int n = riemann_shock_maxiter-6; n < riemann_shock_maxiter; n++) {
+              for (int n = std::max(0, riemann_shock_maxiter - 6); n < riemann_shock_maxiter; n++) {
                   pstarl = std::min(pstarl, pstar_hist[n]);
                   pstaru = std::max(pstaru, pstar_hist[n]);
               }
@@ -339,7 +323,8 @@ namespace TwoShock {
 
               amrex::GpuArray<amrex::Real, riemann_constants::PSTAR_BISECT_FACTOR * riemann_constants::HISTORY_SIZE> pstar_hist_extra;
 
-              pstar_bisection(pstarl, pstaru,
+              const int n_bisect = pstar_bisection(
+                              pstarl, pstaru,
                               ql.un, ql.p, taul, gamel, clsql,
                               qr.un, qr.p, taur, gamer, clsqr,
                               gdot, gmin, gmax,
@@ -352,9 +337,14 @@ namespace TwoShock {
                   for (int iter_l = 0; iter_l < riemann_shock_maxiter; iter_l++) {
                       std::cout << iter_l << " " << pstar_hist[iter_l] << std::endl;
                   }
-                  std::cout << "pstar extra history: " << std::endl;
-                  for (int iter_l = 0; iter_l < riemann_constants::PSTAR_BISECT_FACTOR * riemann_shock_maxiter; iter_l++) {
-                      std::cout << iter_l << " " << pstar_hist_extra[iter_l] << std::endl;
+                  if (n_bisect == 0) {
+                      std::cout << "Secant pressure bounds [" << pstarl << ", " << pstaru
+                                << "] do not bracket a root." << std::endl;
+                  } else {
+                      std::cout << "pstar extra history: " << std::endl;
+                      for (int iter_l = 0; iter_l < n_bisect; iter_l++) {
+                          std::cout << iter_l << " " << pstar_hist_extra[iter_l] << std::endl;
+                      }
                   }
 
                   std::cout << std::endl;
@@ -429,7 +419,7 @@ namespace TwoShock {
 
       amrex::Real co = std::sqrt(std::abs(gamco*po*tauo));
       co = amrex::max(raux.csmall, co);
-      amrex::Real clsq = std::pow(co*ro, 2);
+      amrex::Real clsq = amrex::Math::powi<2>(co*ro);
 
       // now that we know which state (left or right) we need to worry
       // about, get the value of gamstar and wosq across the wave we

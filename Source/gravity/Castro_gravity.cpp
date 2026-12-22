@@ -300,19 +300,32 @@ Castro::construct_new_gravity (Real time)
 void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, Real time, Real dt)
 {
 
-    amrex::ignore_unused(time);
-
     BL_PROFILE("Castro::construct_old_gravity_source()");
 
     const Real strt_time = ParallelDescriptor::second();
-
-    const MultiFab& grav_old = get_old_data(Gravity_Type);
 
     if (!do_grav) {
         return;
     }
 
-    // Gravitational source term for the time-level n data.
+    // For CTU and simplified SDC, Source_Type is evaluated at either endpoint.
+    // Gravity_Type contains full fields at both times, so FillPatch selects
+    // or interpolates the field corresponding to this source evaluation.
+    //
+    // True SDC evaluates Source_Type at each stage, before the new gravity
+    // field is available.  Gravity is constant, so use the old field at
+    // every stage.  At startup only the current field is available.
+    // TODO: When true SDC supports self-gravity, compute gravity from
+    // the density at each stage instead.
+    Real grav_time = time;
+    if (castro::time_integration_method == SpectralDeferredCorrections &&
+        state[Gravity_Type].hasOldData()) {
+        grav_time = state[Gravity_Type].prevTime();
+    }
+    MultiFab grav_at_time(grids, dmap, 3, 0);
+    AmrLevel::FillPatch(*this, grav_at_time, 0, grav_time, Gravity_Type, 0, 3);
+
+    // Full gravitational source at the requested time.
 
 #ifdef HYBRID_MOMENTUM
     GeometryData geomdata = geom.data();
@@ -328,7 +341,7 @@ void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, 
         const Box& bx = mfi.tilebox();
 
         Array4<Real const> const uold = state_in.array(mfi);
-        Array4<Real const> const grav = grav_old.array(mfi);
+        Array4<Real const> const grav = grav_at_time.const_array(mfi);
         Array4<Real> const source_arr = source.array(mfi);
 
         amrex::ParallelFor(bx,
@@ -375,8 +388,8 @@ void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, 
 
 #ifdef HYBRID_MOMENTUM
             GpuArray<Real, 3> loc;
+            position(i, j, k, geomdata, loc);
             for (int n = 0; n < 3; ++n) {
-                position(i, j, k, geomdata, loc);
                 loc[n] -= problem::center[n];
             }
 

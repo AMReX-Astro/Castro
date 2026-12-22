@@ -1,3 +1,5 @@
+#include <numbers>
+
 #ifdef SPONGE
 #include <Castro.H>
 
@@ -11,7 +13,9 @@ void
 Castro::construct_old_sponge_source(MultiFab& source, MultiFab& state_in,
                                     Real time, Real dt)
 {
-    // We do not apply any sponge at the old time.
+    // The split sponge has no explicit predictor source at either time.
+    // Its implicit damping update is kept in source_update_corrector only;
+    // it must never enter Source_Type as an instantaneous source endpoint.
 
     amrex::ignore_unused(source);
     amrex::ignore_unused(state_in);
@@ -21,7 +25,7 @@ Castro::construct_old_sponge_source(MultiFab& source, MultiFab& state_in,
 }
 
 void
-Castro::construct_new_sponge_source(MultiFab& source, MultiFab& state_old, MultiFab& state_new,
+Castro::construct_new_sponge_source(MultiFab& source, const MultiFab& state_old, MultiFab& state_new,
                                     Real time, Real dt)
 {
 
@@ -65,8 +69,8 @@ Castro::construct_new_sponge_source(MultiFab& source, MultiFab& state_old, Multi
 
 void
 Castro::apply_sponge(const Box& bx,
-                     Array4<Real const> const state_in,
-                     Array4<Real> const source,
+                     Array4<Real const> const& state_in,
+                     Array4<Real> const& source,
                      Real dt) {
 
   // alpha is a dimensionless measure of the timestep size; if
@@ -133,7 +137,7 @@ Castro::apply_sponge(const Box& bx,
       } else if (rad >= sponge_lower_radius && rad <= sponge_upper_radius) {
         sponge_factor = sponge_lower_factor +
           0.5_rt * (sponge_upper_factor - sponge_lower_factor) *
-          (1.0_rt - std::cos(M_PI * (rad - sponge_lower_radius) / delta_r));
+          (1.0_rt - std::cos(std::numbers::pi * (rad - sponge_lower_radius) / delta_r));
 
       } else {
         sponge_factor = sponge_upper_factor;
@@ -152,7 +156,7 @@ Castro::apply_sponge(const Box& bx,
       } else if (rho <= sponge_upper_density && rho >= sponge_lower_density) {
         sponge_factor = sponge_lower_factor +
           0.5_rt * (sponge_upper_factor - sponge_lower_factor) *
-          (1.0_rt - std::cos(M_PI * (rho - sponge_upper_density) / delta_rho));
+          (1.0_rt - std::cos(std::numbers::pi * (rho - sponge_upper_density) / delta_rho));
 
       } else {
         sponge_factor = sponge_upper_factor;
@@ -189,7 +193,7 @@ Castro::apply_sponge(const Box& bx,
       } else if (p <= sponge_upper_pressure && p >= sponge_lower_pressure) {
         sponge_factor = sponge_lower_factor +
           0.5_rt * (sponge_upper_factor - sponge_lower_factor) *
-          (1.0_rt - std::cos(M_PI * (p - sponge_upper_pressure) / delta_p));
+          (1.0_rt - std::cos(std::numbers::pi * (p - sponge_upper_pressure) / delta_p));
 
       } else {
         sponge_factor = sponge_upper_factor;

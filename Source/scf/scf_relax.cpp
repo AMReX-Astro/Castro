@@ -1,3 +1,5 @@
+#include <numbers>
+
 #include <Castro.H>
 #include <fundamental_constants.H>
 #include <Gravity.H>
@@ -7,6 +9,47 @@ using namespace amrex;
 
 #ifdef GRAVITY
 #ifdef ROTATION
+
+namespace scf {
+
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    Real scale_factor (int i, int j, int k,
+                       const GeometryData& geomdata,
+                       GpuArray<Real, 3> scf_r)
+    {
+        const auto *dx = geomdata.CellSize();
+
+        GpuArray<Real, 3> r = {0.0};
+        position(i, j, k, geomdata, r);
+        for (int n = 0; n < AMREX_SPACEDIM; ++n) {
+            r[n] -= problem::center[n];
+        }
+
+        // Do a trilinear interpolation to find the contribution from
+        // this grid point. Limit so that only the nearest zone centers
+        // can participate. This implies that the maximum allowable
+        // distance from the target location is 0.5 * dx.
+
+        GpuArray<Real, 3> rr = {0.0};
+
+        for (int n = 0; n < AMREX_SPACEDIM; ++n) {
+            rr[n] = std::abs(r[n] - scf_r[n]) / dx[n];
+        }
+
+        Real scale;
+
+        if (rr[0] > 1.0_rt || rr[1] > 1.0_rt || rr[2] > 1.0_rt) {
+            scale = 0.0;
+        }
+        else {
+            scale = (1.0_rt - rr[0]) * (1.0_rt - rr[1]) * (1.0_rt - rr[2]);
+        }
+
+        return scale;
+    }
+
+}
+
 void Castro::scf_relaxation() {
 
     AMREX_ASSERT(level == 0);
@@ -60,9 +103,6 @@ void
 Castro::do_hscf_solve()
 {
 
-    const int finest_level = parent->finestLevel();
-    const int n_levs = finest_level + 1;
-
     // Do the initial relaxation setup. We need to fix two points
     // to uniquely determine an equilibrium configuration for a
     // rotating star. We are provided the distance from the center,
@@ -96,7 +136,7 @@ Castro::do_hscf_solve()
 
     Real target_h_max = 0.0;
 
-    for (int lev = 0; lev <= finest_level; ++lev) {
+    for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
 
         MultiFab& state_new = getLevel(lev).get_new_data(State_Type);
 
@@ -143,11 +183,6 @@ Castro::do_hscf_solve()
 
     ParallelDescriptor::ReduceRealMax(target_h_max);
 
-    Vector< std::unique_ptr<MultiFab> > psi(n_levs);
-    Vector< std::unique_ptr<MultiFab> > enthalpy(n_levs);
-    Vector< std::unique_ptr<MultiFab> > state_vec(n_levs);
-    Vector< std::unique_ptr<MultiFab> > phi(n_levs);
-
     // Iterate until the system is relaxed by filling the level data
     // and then doing a multilevel gravity solve.
 
@@ -155,7 +190,14 @@ Castro::do_hscf_solve()
 
     while (ctr <= scf_max_iterations) {
 
-        Real time = getLevel(0).state[State_Type].curTime();
+        const Real time = getLevel(0).state[State_Type].curTime();
+        const int finest_level = parent->finestLevel();
+        const int n_levs = finest_level + 1;
+
+        Vector<std::unique_ptr<MultiFab>> psi(n_levs);
+        Vector<std::unique_ptr<MultiFab>> enthalpy(n_levs);
+        Vector<std::unique_ptr<MultiFab>> state_vec(n_levs);
+        Vector<std::unique_ptr<MultiFab>> phi(n_levs);
 
         // Construct a local MultiFab for the rotational psi.
         // This does not change over the loop iterations, but
@@ -242,65 +284,15 @@ Castro::do_hscf_solve()
                 reduce_op.eval(bx, reduce_data,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
                 {
-                    const auto *dx = geomdata.CellSize();
-                    const auto *problo = geomdata.ProbLo();
+                    Real scale_A = scf::scale_factor(i, j, k, geomdata, scf_r_A);
 
-                    // The below assumes we are rotating on the z-axis.
+                    Real dphi_A = scale_A * phi_arr(i,j,k);
+                    Real dpsi_A = scale_A * psi_arr(i,j,k);
 
-                    Real r[3] = {0.0};
+                    Real scale_B = scf::scale_factor(i, j, k, geomdata, scf_r_B);
 
-                    r[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
-#if AMREX_SPACEDIM >= 2
-                    r[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
-#endif
-#if AMREX_SPACEDIM == 3
-                    r[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
-#endif
-
-                    // Do a trilinear interpolation to find the contribution from
-                    // this grid point. Limit so that only the nearest zone centers
-                    // can participate. This implies that the maximum allowable
-                    // distance from the target location is 0.5 * dx.
-
-                    Real rr[3] = {0.0};
-
-                    rr[0] = std::abs(r[0] - scf_r_A[0]) / dx[0];
-#if AMREX_SPACEDIM >= 2
-                    rr[1] = std::abs(r[1] - scf_r_A[1]) / dx[1];
-#endif
-#if AMREX_SPACEDIM == 3
-                    rr[2] = std::abs(r[2] - scf_r_A[2]) / dx[2];
-#endif
-
-                    Real scale;
-
-                    if (rr[0] > 1.0_rt || rr[1] > 1.0_rt || rr[2] > 1.0_rt) {
-                        scale = 0.0;
-                    }
-                    else {
-                        scale = (1.0_rt - rr[0]) * (1.0_rt - rr[1]) * (1.0_rt - rr[2]);
-                    }
-
-                    Real dphi_A = scale * phi_arr(i,j,k);
-                    Real dpsi_A = scale * psi_arr(i,j,k);
-
-                    rr[0] = std::abs(r[0] - scf_r_B[0]) / dx[0];
-#if AMREX_SPACEDIM >= 2
-                    rr[1] = std::abs(r[1] - scf_r_B[1]) / dx[1];
-#endif
-#if AMREX_SPACEDIM == 3
-                    rr[2] = std::abs(r[2] - scf_r_B[2]) / dx[2];
-#endif
-
-                    if (rr[0] > 1.0_rt || rr[1] > 1.0_rt || rr[2] > 1.0_rt) {
-                        scale = 0.0;
-                    }
-                    else {
-                        scale = (1.0_rt - rr[0]) * (1.0_rt - rr[1]) * (1.0_rt - rr[2]);
-                    }
-
-                    Real dphi_B = scale * phi_arr(i,j,k);
-                    Real dpsi_B = scale * psi_arr(i,j,k);
+                    Real dphi_B = scale_B * phi_arr(i,j,k);
+                    Real dpsi_B = scale_B * psi_arr(i,j,k);
 
                     return {dphi_A, dpsi_A, dphi_B, dpsi_B};
                 });
@@ -346,7 +338,7 @@ Castro::do_hscf_solve()
 
             rotational_period = amrex::min(1.1_rt * rotational_period,
                                            amrex::max(0.9_rt * rotational_period,
-                                                      2.0_rt * M_PI / omega));
+                                                      2.0_rt * std::numbers::pi / omega));
 
         }
 
@@ -375,44 +367,15 @@ Castro::do_hscf_solve()
                 reduce_op.eval(bx, reduce_data,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
                 {
-                    const auto *dx = geomdata.CellSize();
-                    const auto *problo = geomdata.ProbLo();
                     const auto coord = geomdata.Coord();
 
-                    // The below assumes we are rotating on the z-axis.
-
                     GpuArray<Real, 3> r = {0.0};
-
-                    r[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
-#if AMREX_SPACEDIM >= 2
-                    r[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
-#endif
-#if AMREX_SPACEDIM == 3
-                    r[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
-#endif
-
-                    // Do a trilinear interpolation to find the contribution from
-                    // this grid point. Limit so that only the nearest zone centers
-                    // can participate. This implies that the maximum allowable
-                    // distance from the target location is 0.5 * dx.
-
-                    Real rr[3] = {0.0};
-
-                    rr[0] = std::abs(r[0] - scf_r_A[0]) / dx[0];
-#if AMREX_SPACEDIM >= 2
-                    rr[1] = std::abs(r[1] - scf_r_A[1]) / dx[1];
-#endif
-#if AMREX_SPACEDIM == 3
-                    rr[2] = std::abs(r[2] - scf_r_A[2]) / dx[2];
-#endif
-                    Real scale;
-
-                    if (rr[0] > 1.0_rt || rr[1] > 1.0_rt || rr[2] > 1.0_rt) {
-                        scale = 0.0;
+                    position(i, j, k, geomdata, r);
+                    for (int n = 0; n < AMREX_SPACEDIM; ++n) {
+                        r[n] -= problem::center[n];
                     }
-                    else {
-                        scale = (1.0_rt - rr[0]) * (1.0_rt - rr[1]) * (1.0_rt - rr[2]);
-                    }
+
+                    Real scale = scf::scale_factor(i, j, k, geomdata, scf_r_A);
 
                     auto omega = get_omega_vec(geomdata, j);
                     Real bernoulli_zone = scale * (phi_arr(i,j,k) + rotational_potential(r, omega, coord));
@@ -453,23 +416,17 @@ Castro::do_hscf_solve()
                 amrex::ParallelFor(bx,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
                 {
+                    const auto coord = geomdata.Coord();
+
                     // The Bernoulli equation says that energy is conserved:
                     // enthalpy + gravitational potential + rotational potential = const
                     // We already have the constant, so our goal is to construct the enthalpy field.
 
-                    const auto *dx = geomdata.CellSize();
-                    const auto *problo = geomdata.ProbLo();
-                    const auto coord = geomdata.Coord();
-
                     GpuArray<Real, 3> r = {0.0};
-
-                    r[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
-#if AMREX_SPACEDIM >= 2
-                    r[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
-#endif
-#if AMREX_SPACEDIM == 3
-                    r[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
-#endif
+                    position(i, j, k, geomdata, r);
+                    for (int n = 0; n < AMREX_SPACEDIM; ++n) {
+                        r[n] -= problem::center[n];
+                    }
 
                     auto omega = get_omega_vec(geomdata, j);
                     enthalpy_arr(i,j,k) = bernoulli - phi_arr(i,j,k) - rotational_potential(r, omega, coord);
@@ -595,34 +552,28 @@ Castro::do_hscf_solve()
 
         // Since we've changed the density distribution on the grid, regrid.
 
-        bool do_io = false;
-        if (finest_level > 0) {
-            parent->RegridOnly(time, do_io);
+        if (parent->maxLevel() > 0) {
+            parent->regrid(0, time);
         }
 
-        // Update the gravitational field -- only after we've completed cleaning up the state above.
+        // Regridding can add or remove levels and change the grid layout.
+        const int new_finest = parent->finestLevel();
+        gravity->multilevel_solve_for_new_phi(0, new_finest);
 
-        gravity->multilevel_solve_for_new_phi(0, finest_level);
-
-        // Update diagnostic quantities.
+        // Use the updated state and solved potential on uncovered cells.
 
         Real kin_eng = 0.0;
         Real pot_eng = 0.0;
         Real int_eng = 0.0;
         Real mass = 0.0;
 
-        for (int lev = 0; lev <= finest_level; ++lev) {
+        for (int lev = 0; lev <= new_finest; ++lev) {
 
-            auto geomdata = parent->Geom(lev).data();
-            const auto dx = parent->Geom(level).CellSizeArray();
-
-            Real dV = dx[0];
-#if AMREX_SPACEDIM >= 2
-            dV *= dx[1];
-#endif
-#if AMREX_SPACEDIM == 3
-            dV *= dx[2];
-#endif
+            auto& cs = getLevel(lev);
+            const auto geomdata = cs.Geom().data();
+            const auto& state_new = cs.get_new_data(State_Type);
+            const auto& phi_new = cs.get_new_data(PhiGrav_Type);
+            const MultiFab* mask = lev < new_finest ? &getLevel(lev+1).build_fine_mask() : nullptr;
 
             ReduceOps<ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum> reduce_op;
             ReduceData<Real, Real, Real, Real> reduce_data(reduce_op);
@@ -631,33 +582,29 @@ Castro::do_hscf_solve()
 #ifdef _OPENMP
 #pragma omp parallel
 #endif
-            for (MFIter mfi((*state_vec[lev]), TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            for (MFIter mfi(state_new, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
 
                 const Box& bx = mfi.tilebox();
 
-                auto state_arr = (*state_vec[lev])[mfi].array();
-                auto phi_arr = (*phi[lev])[mfi].array();
+                const auto state_arr = state_new.const_array(mfi);
+                const auto phi_arr = phi_new.const_array(mfi);
+                const auto mask_arr = mask ? mask->const_array(mfi) : Array4<const Real>{};
 
                 reduce_op.eval(bx, reduce_data,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
                 {
                     Real dM = 0.0, dK = 0.0, dU = 0.0, dE = 0.0;
 
-                    const auto* problo = geomdata.ProbLo();
-                    const auto coord = geomdata.Coord();
+                    if ((!mask_arr || mask_arr(i,j,k) > 0.0_rt) && state_arr(i,j,k,URHO) > 0.0_rt) {
+                        const auto coord = geomdata.Coord();
 
-                    GpuArray<Real, 3> r = {0.0};
+                        GpuArray<Real, 3> r = {0.0};
+                        position(i, j, k, geomdata, r);
+                        for (int n = 0; n < AMREX_SPACEDIM; ++n) {
+                            r[n] -= problem::center[n];
+                        }
 
-                    r[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
-#if AMREX_SPACEDIM >= 2
-                    r[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
-#endif
-#if AMREX_SPACEDIM == 3
-                    r[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
-#endif
-
-                    if (state_arr(i,j,k,URHO) > 0.0)
-                    {
+                        Real dV = geometry_util::volume(i, j, k, geomdata);
                         dM = state_arr(i,j,k,URHO) * dV;
 
                         auto omega = get_omega_vec(geomdata, j);

@@ -11,6 +11,8 @@
 #include <string>
 #include <ctime>
 #include <memory>
+#include <numbers>
+#include <format>
 
 #include <AMReX_Utility.H>
 #include <AMReX_CONSTANTS.H>
@@ -96,18 +98,18 @@ Vector<Real> Castro::node_weights;
 
 #ifdef GRAVITY
 // the gravity object
-Gravity*     Castro::gravity  = nullptr;
+std::unique_ptr<Gravity> Castro::gravity;
 #endif
 
 #ifdef DIFFUSION
 // the diffusion object
-Diffusion*    Castro::diffusion  = nullptr;
+std::unique_ptr<Diffusion> Castro::diffusion;
 #endif
 
 #ifdef RADIATION
 
 // the radiation object
-Radiation*   Castro::radiation = nullptr;
+std::unique_ptr<Radiation> Castro::radiation;
 #endif
 
 
@@ -159,8 +161,7 @@ Castro::variableCleanUp ()
     if (verbose > 1 && ParallelDescriptor::IOProcessor()) {
       std::cout << "Deleting gravity in variableCleanUp..." << '\n';
     }
-    delete gravity;
-    gravity = nullptr;
+    gravity.reset();
   }
 #endif
 
@@ -169,8 +170,7 @@ Castro::variableCleanUp ()
     if (verbose > 1 && ParallelDescriptor::IOProcessor()) {
       std::cout << "Deleting diffusion in variableCleanUp..." << '\n';
     }
-    delete diffusion;
-    diffusion = nullptr;
+    diffusion.reset();
   }
 #endif
 
@@ -180,8 +180,7 @@ Castro::variableCleanUp ()
       if (report && ParallelDescriptor::IOProcessor()) {
           std::cout << "Deleting radiation in variableCleanUp..." << '\n';
       }
-      delete radiation;
-      radiation = nullptr;
+      radiation.reset();
       if (report && ParallelDescriptor::IOProcessor()) {
           std::cout << "                                        done" << std::endl;
       }
@@ -189,8 +188,7 @@ Castro::variableCleanUp ()
 #endif
 
 #ifdef AMREX_PARTICLES
-  delete TracerPC;
-  TracerPC = 0;
+  TracerPC.reset();
 #endif
 
     desc_lst.clear();
@@ -220,6 +218,10 @@ Castro::read_params ()
 
     using namespace castro;
 
+    // Lagged source prediction needs both full source time levels on restart.
+    if (source_term_predictor == 1) {
+        dump_old = true;
+    }
 
     // Get boundary conditions
     Vector<int> lo_bc(AMREX_SPACEDIM), hi_bc(AMREX_SPACEDIM);
@@ -310,13 +312,13 @@ Castro::read_params ()
           amrex::Error();
         }
 
-        if ( (hi_bc[1] != amrex::PhysBCType::symmetry) && (std::abs(dgeom.ProbHi(1) - M_PI) <= 1.e-4_rt) )
+        if ( (hi_bc[1] != amrex::PhysBCType::symmetry) && (std::abs(dgeom.ProbHi(1) - std::numbers::pi) <= 1.e-4_rt) )
         {
           std::cerr << "ERROR:Castro::read_params: must set theta=pi boundary condition to Symmetry for spherical\n";
           amrex::Error();
         }
 
-        if ( (dgeom.ProbLo(1) < 0.0_rt) && (dgeom.ProbHi(1) > M_PI) )
+        if ( (dgeom.ProbLo(1) < 0.0_rt) && (dgeom.ProbHi(1) > std::numbers::pi) )
         {
           amrex::Abort("ERROR:Castro::read_params: Theta must be within [0, Pi] for spherical coordinate system in 2D");
         }
@@ -381,9 +383,9 @@ Castro::read_params ()
 #endif
 
 #ifdef TRUE_SDC
-    int max_level;
-    ppa.query("max_level", max_level);
-    if (max_level > 0) {
+    int max_level_tmp;
+    ppa.query("max_level", max_level_tmp);
+    if (max_level_tmp > 0) {
         amrex::Error("True SDC does not work with AMR.");
     }
 #endif
@@ -515,6 +517,9 @@ Castro::read_params ()
         amrex::Error();
     }
 #endif
+
+    AMREX_ALWAYS_ASSERT(rot_axis >= 1 && rot_axis <= 3);
+
 #endif
 
 #ifdef SPONGE
@@ -622,7 +627,7 @@ Castro::read_params ()
         if (ppr.countval("max_level") > 0) {
             int max_level;
             ppr.get("max_level", max_level);
-            BL_ASSERT(max_level <= MAX_LEV);
+            BL_ASSERT(max_level < MAX_LEV);
             info.SetMaxLevel(max_level);
         } else {
             // the default max_level of AMRErrorTagInfo is 1000, but make sure
@@ -693,7 +698,7 @@ Castro::Castro (Amr&            papa,
 {
     BL_PROFILE("Castro::Castro()");
 
-    MultiFab::RegionTag amrlevel_tag("AmrLevel_Level_" + std::to_string(lev));
+    MultiFab::RegionTag amrlevel_tag(std::format("AmrLevel_Level_{}", lev));
 
     buildMetrics();
 
@@ -720,7 +725,7 @@ Castro::Castro (Amr&            papa,
     if (do_grav == 1) {
       // gravity is a static object, only alloc if not already there
       if (gravity == nullptr) {
-        gravity = new Gravity(parent,parent->finestLevel(),&phys_bc, URHO);
+        gravity = std::make_unique<Gravity>(parent, parent->finestLevel(), &phys_bc, URHO);
       }
 
       // Passing numpts_1d at level 0
@@ -751,7 +756,7 @@ Castro::Castro (Amr&            papa,
 #ifdef DIFFUSION
       // diffusion is a static object, only alloc if not already there
       if (diffusion == nullptr) {
-        diffusion = new Diffusion(parent,&phys_bc);
+        diffusion = std::make_unique<Diffusion>(parent, &phys_bc);
       }
 
       diffusion->install_level(level,this,volume,area.data());
@@ -761,8 +766,8 @@ Castro::Castro (Amr&            papa,
     if (do_radiation) {
       if (radiation == nullptr) {
         // radiation is a static object, only alloc if not already there
-        radiation = new Radiation(parent, this);
-        global::the_radiation_ptr = radiation;
+        radiation = std::make_unique<Radiation>(parent, this);
+        global::the_radiation_ptr = radiation.get();
       }
       radiation->regrid(level, grids, dmap);
 
@@ -937,14 +942,15 @@ Castro::initMFs()
 
 #ifdef REACTIONS
     if (store_burn_weights) {
-#ifdef STRANG
-        // we have 2 components: first half and second half
-        burn_weights.define(grids, dmap, 2, 0);
-#endif
-#ifdef SIMPLIFIED_SDC
-        // we have a component for each sdc iteration + 1 extra for retries
-        burn_weights.define(grids, dmap, sdc_iters+1, 0);
-#endif
+        if (castro::time_integration_method == CornerTransportUpwind) {
+            // we have 2 components: first half and second half
+            burn_weights.define(grids, dmap, 2, 0);
+        }
+        else if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+            // we have a component for each sdc iteration + 1 extra for retries
+            burn_weights.define(grids, dmap, sdc_iters+1, 0);
+        }
+
         burn_weights.setVal(0.0);
     }
 #endif
@@ -1010,6 +1016,25 @@ Castro::setTimeLevel (Real time,
 }
 
 
+namespace {
+    void check_cell_spacing (const Geometry& geometry)
+    {
+        // make sure dx = dy = dz -- that's all we guarantee to support
+        const auto dx = geometry.CellSizeArray();
+        for (int dir = 1; dir < AMREX_SPACEDIM; ++dir) {
+            if (std::abs(dx[dir] - dx[0]) > 1.e-13_rt * dx[0]) {
+#ifdef MHD
+                amrex::Abort("MHD requires equal cell spacing in all directions");
+#elif AMREX_SPACEDIM == 2
+                amrex::Abort("We don't support dx != dy");
+#elif AMREX_SPACEDIM == 3
+                amrex::Abort("We don't support dx != dy != dz");
+#endif
+            }
+        }
+    }
+}
+
 void
 Castro::initData ()
 {
@@ -1018,32 +1043,18 @@ Castro::initData ()
     //
     // Loop over grids, call initialization functions
     //
-#if AMREX_SPACEDIM > 1
-    const Real* dx  = geom.CellSize();
-#endif
     MultiFab& S_new = get_new_data(State_Type);
     Real cur_time   = state[State_Type].curTime();
 
     S_new.setVal(0.);
 
+#ifdef MHD
+    check_cell_spacing(geom);
+#else
     if (! allow_non_unit_aspect_zones) {
-
-        // make sure dx = dy = dz -- that's all we guarantee to support
-#if (AMREX_SPACEDIM == 2)
-        const Real SMALL = 1.e-13;
-        if (std::abs(dx[0] - dx[1]) > SMALL*dx[0])
-          {
-            amrex::Abort("We don't support dx != dy");
-          }
-#elif (AMREX_SPACEDIM == 3)
-        const Real SMALL = 1.e-13;
-        if ( (std::abs(dx[0] - dx[1]) > SMALL*dx[0]) || (std::abs(dx[0] - dx[2]) > SMALL*dx[0]) )
-          {
-            amrex::Abort("We don't support dx != dy != dz");
-          }
-#endif
-
+        check_cell_spacing(geom);
     }
+#endif
 
     if (verbose && ParallelDescriptor::IOProcessor()) {
       std::cout << "Initializing the data at level " << level << std::endl;
@@ -1077,13 +1088,11 @@ Castro::initData ()
     React_new.setVal(0.);
 #endif
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
    if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
        MultiFab& react_src_new = get_new_data(Simplified_SDC_React_Type);
        react_src_new.setVal(0.0, react_src_new.nGrow());
    }
-#endif
 #endif
 
 #ifdef MAESTRO_INIT
@@ -1354,7 +1363,7 @@ Castro::initData ()
                eos_re_t eos_state;
                eos_state.rho = S_arr(i,j,k,URHO);
                eos_state.T = S_arr(i,j,k,UTEMP);
-               eos_state.e = S_arr(i,j,k,UEINT) * rhoInv - 0.5_rt * (u*u + v*v + w*w);
+               eos_state.e = S_arr(i,j,k,UEDEN) * rhoInv - 0.5_rt * (u*u + v*v + w*w);
                for (int n = 0; n < NumSpec; n++) {
                  eos_state.xn[n] = S_arr(i,j,k,UFS+n) * rhoInv;
                }
@@ -1482,7 +1491,7 @@ Castro::init (AmrLevel &old)
 {
     BL_PROFILE("Castro::init(old)");
 
-    auto* oldlev = (Castro*) &old;
+    auto* oldlev = dynamic_cast<Castro*>(&old);
 
     //
     // Create new grid data by fillpatching from old.
@@ -1584,6 +1593,28 @@ Castro::estTimeStep (int is_new)
 
     Real estdt = max_dt;
 
+    const MultiFab& stateMF = is_new ? get_new_data(State_Type) : get_old_data(State_Type);
+#ifdef MHD
+    const MultiFab& Bx = is_new ? get_new_data(Mag_Type_x) : get_old_data(Mag_Type_x);
+    const MultiFab& By = is_new ? get_new_data(Mag_Type_y) : get_old_data(Mag_Type_y);
+    const MultiFab& Bz = is_new ? get_new_data(Mag_Type_z) : get_old_data(Mag_Type_z);
+#endif
+#ifdef RADIATION
+    const MultiFab& radMF = is_new ? get_new_data(Rad_Type) : get_old_data(Rad_Type);
+#endif
+    const auto geomdata = geom.data();
+
+    // If we're not subcycling, we only need to do timestep estimation on leaf cells.
+
+    bool mask_covered_zones = false;
+
+    if (level < parent->finestLevel() && parent->subcyclingMode() == "None") {
+        mask_covered_zones = true;
+    }
+
+    MultiFab tmp_maskMF;
+    const MultiFab& maskMF = mask_covered_zones ? getLevel(level+1).build_fine_mask() : tmp_maskMF;
+
     std::string limiter = "castro.max_dt";
 
     // Start the hydro with the max_dt value, but divide by CFL
@@ -1599,7 +1630,7 @@ Castro::estTimeStep (int is_new)
 #ifdef RADIATION
         if (Radiation::rad_hydro_combined) {
 
-            Real lestdt_hydro = estdt_rad(is_new);
+            Real lestdt_hydro = timestep::estdt_rad(stateMF, radMF, geomdata);
             ParallelDescriptor::ReduceRealMin(lestdt_hydro);
             estdt_hydro = amrex::min(estdt_hydro, lestdt_hydro) * cfl;
             if (verbose) {
@@ -1611,9 +1642,9 @@ Castro::estTimeStep (int is_new)
 #endif
 
 #ifdef MHD
-          auto hydro_dt = estdt_mhd(is_new);
+          auto hydro_dt = timestep::estdt<timestep::mhd>(geomdata, maskMF, stateMF, Bx, By, Bz);
 #else
-          auto hydro_dt = estdt_cfl(is_new);
+          auto hydro_dt = timestep::estdt<timestep::hydro>(geomdata, maskMF, stateMF);
 #endif
 
           amrex::ParallelAllReduce::Min(hydro_dt, MPI_COMM_WORLD);
@@ -1655,7 +1686,7 @@ Castro::estTimeStep (int is_new)
 
     if (diffuse_temp)
     {
-        auto diffuse_dt = estdt_temp_diffusion(is_new);
+        auto diffuse_dt = timestep::estdt<timestep::diffusion>(geomdata, maskMF, stateMF);
         ParallelAllReduce::Min(diffuse_dt, MPI_COMM_WORLD);
         estdt_diffusion = amrex::min(estdt_diffusion, diffuse_dt.value) * cfl;
 
@@ -1691,12 +1722,12 @@ Castro::estTimeStep (int is_new)
 
         // Compute burning-limited timestep.
 
-        auto burn_dt = estdt_burning(is_new);
+        auto burn_dt = timestep::estdt<timestep::burning>(geomdata, maskMF, stateMF);
 
         ParallelAllReduce::Min(burn_dt, MPI_COMM_WORLD);
         estdt_burn = amrex::min(estdt_burn, burn_dt.value);
 
-        if (verbose && estdt_burn < max_dt) {
+        if (verbose) {
             amrex::Print() << "...estimated burning-limited timestep at level " << level << ": " << estdt_burn << std::endl;
             std::string idx_str = "(i";
 #if AMREX_SPACEDIM >= 2
@@ -1717,10 +1748,6 @@ Castro::estTimeStep (int is_new)
             estdt = estdt_burn;
         }
     }
-#endif
-
-#ifdef RADIATION
-    if (do_radiation) radiation->EstTimeStep(estdt, level);
 #endif
 
     if (verbose) {
@@ -2158,6 +2185,10 @@ Castro::post_restart ()
 {
    BL_PROFILE("Castro::post_restart()");
 
+#ifdef MHD
+   check_cell_spacing(geom);
+#endif
+
 #ifdef AMREX_PARTICLES
    ParticlePostRestart(parent->theRestartFile());
 #endif
@@ -2188,7 +2219,7 @@ Castro::post_restart ()
 
             if (moving_center == 1)
             {
-               MultiFab&  S_new = get_new_data(State_Type);
+               const MultiFab& S_new = get_new_data(State_Type);
                define_new_center(S_new,cur_time);
             }
 
@@ -2216,7 +2247,7 @@ Castro::post_restart ()
 #ifdef DIFFUSION
       // diffusion is a static object, only alloc if not already there
       if (diffusion == nullptr) {
-          diffusion = new Diffusion(parent,&phys_bc);
+          diffusion = std::make_unique<Diffusion>(parent, &phys_bc);
       }
 
       if (level == 0) {
@@ -2492,6 +2523,40 @@ Castro::post_init (Real /*stop_time*/)
        write_center();
     }
 #endif
+    // SCF relaxation may have changed the hierarchy. Initialize full sources
+    // on the current levels for checkpoints and the first fine ghost fills.
+    for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
+        auto& cs = getLevel(lev);
+        const Real time = cs.state[State_Type].curTime();
+        MultiFab filled(cs.grids, cs.dmap, NUM_STATE, NUM_GROW);
+        cs.expand_state(filled, time, NUM_GROW);
+#ifdef MHD
+        // clean_state computes magnetic energy in the fluid ghost cells.
+        // The stored face fields have no ghost cells, so fill them too.
+        auto fill_magnetic_field = [&cs, time] (int type) {
+            const auto& field = cs.get_new_data(type);
+            MultiFab b(field.boxArray(), field.DistributionMap(), 1, NUM_GROW);
+            AmrLevel::FillPatch(cs, b, NUM_GROW, time, type, 0, 1);
+            return b;
+        };
+        auto Bx = fill_magnetic_field(Mag_Type_x);
+        auto By = fill_magnetic_field(Mag_Type_y);
+        auto Bz = fill_magnetic_field(Mag_Type_z);
+#endif
+        cs.clean_state(
+#ifdef MHD
+                       Bx, By, Bz,
+#endif
+                       filled, time, NUM_GROW);
+        cs.do_sources(
+#ifdef MHD
+                      Bx, By, Bz,
+#endif
+                      cs.get_new_data(Source_Type), filled, cs.get_new_data(State_Type),
+                      time, parent->dtLevel(lev), false);
+    }
+
+
 }
 
 void
@@ -3001,7 +3066,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
             MultiFab& By_new = getLevel(lev).get_new_data(Mag_Type_y);
             MultiFab& Bz_new = getLevel(lev).get_new_data(Mag_Type_z);
 #endif
-            MultiFab& source = getLevel(lev).get_new_data(Source_Type);
+            MultiFab& source = getLevel(lev).source_update_corrector;
             Real time = getLevel(lev).state[State_Type].curTime();
             Real dt_advance_local = getLevel(lev).dt_advance; // Note that this may be shorter than the full timestep due to subcycling.
             Real dt_amr = parent->dtLevel(lev); // The full timestep expected by the Amr class.
@@ -3046,11 +3111,16 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
 
             if (getLevel(lev).apply_sources()) {
                 bool apply_sources_to_state = true;
-                getLevel(lev).do_new_sources(
+                getLevel(lev).do_sources(time, dt_advance_local, false, false);
+                getLevel(lev).do_source_corrector(
 #ifdef MHD
                                 Bx_new, By_new, Bz_new,
 #endif
-                                source, S_old, S_new, time, dt_advance_local, apply_sources_to_state);
+                                source, S_old, S_new,
+                                getLevel(lev).get_old_data(Source_Type),
+                                getLevel(lev).get_new_data(Source_Type),
+                                time, dt_advance_local, apply_sources_to_state);
+                getLevel(lev).do_sources(time, dt_advance_local, false, false);
             }
 
             if (use_retry && dt_advance_local < dt_amr && getLevel(lev).keep_prev_state) {
@@ -3117,6 +3187,16 @@ Castro::avgDown ()
       avgDown(k);
   }
 
+  // Preserve the applied correction when covered state is averaged down,
+  // so a subsequent reflux can undo the corresponding source update.
+  auto& fine = getLevel(level+1);
+  if (source_update_corrector.ok() && fine.source_update_corrector.ok() &&
+      source_update_corrector.boxArray() == grids &&
+      fine.source_update_corrector.boxArray() == fine.grids) {
+      amrex::average_down(fine.source_update_corrector, source_update_corrector,
+                          fine.geom, geom, 0, NSRC, fine_ratio);
+  }
+
 }
 
 void
@@ -3126,8 +3206,8 @@ Castro::normalize_species (MultiFab& S_new, int ng)
 
     Real lsmall_x = network_rp::small_x;
 
-    ReduceOps<ReduceOpMin, ReduceOpMax> reduce_op;
-    ReduceData<Real, Real> reduce_data(reduce_op);
+    ReduceOps<ReduceOpSum> reduce_op;
+    ReduceData<int> reduce_data(reduce_op);
     using ReduceTuple = typename decltype(reduce_data)::Type;
 
 #ifdef AMREX_USE_OMP
@@ -3143,54 +3223,53 @@ Castro::normalize_species (MultiFab& S_new, int ng)
         // then normalize them so that they sum to 1.
 
         reduce_op.eval(bx, reduce_data,
-        [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
         {
-            Real rhoX_sum = 0.0_rt;
-            Real rhoInv = 1.0_rt / u(i,j,k,URHO);
 
-            Real minX = 1.0_rt;
-            Real maxX = 0.0_rt;
+            auto U_cell = u.cellData(i, j, k);
+            Real rhoX_sum = 0.0_rt;
+            Real rho = U_cell[URHO];
+            Real rhoInv = 1.0_rt / rho;
+
+            int failed{};
 
             for (int n = 0; n < NumSpec; ++n) {
                 // Abort if X is unphysically large.
-                Real X = u(i,j,k,UFS+n) * rhoInv;
+                Real X = U_cell[UFS+n] * rhoInv;
 
                 // Only do the abort check if the density is greater than a user-defined cutoff.
-                if (u(i,j,k,URHO) >= castro::abundance_failure_rho_cutoff) {
-                    minX = amrex::min(minX, X);
-                    maxX = amrex::max(maxX, X);
-
+                if (rho >= castro::abundance_failure_rho_cutoff) {
                     if (X < -castro::abundance_failure_tolerance ||
                         X > 1.0_rt + castro::abundance_failure_tolerance) {
 #ifndef AMREX_USE_GPU
-                        std::cout << "(i, j, k) = " << i << " " << j << " " << k << " " << ", X[" << n << "] = " << X << "  (density here is: " << u(i,j,k,URHO) << ")" << std::endl;
+                        std::cout << "(i, j, k) = " << i << " " << j << " " << k << " " << ", X[" << n << "] = " << X
+                                  << "  (density here is: " << rho << ")" << std::endl;
 #elif defined(ALLOW_GPU_PRINTF)
                         AMREX_DEVICE_PRINTF("(i, j, k) = %d %d %d, X[%d] = %g  (density here is: %g)\n",
-                                            i, j, k, n, X, u(i,j,k,URHO));
+                                            i, j, k, n, X, rho);
 #endif
+                        failed = 1;
                     }
                 }
 
-                u(i,j,k,UFS+n) = amrex::max(lsmall_x * u(i,j,k,URHO), amrex::min(u(i,j,k,URHO), u(i,j,k,UFS+n)));
-                rhoX_sum += u(i,j,k,UFS+n);
+                U_cell[UFS+n] = amrex::Clamp(U_cell[UFS+n], lsmall_x * rho, rho);
+                rhoX_sum += U_cell[UFS+n];
             }
 
-            Real fac = u(i,j,k,URHO) / rhoX_sum;
+            Real fac = rho / rhoX_sum;
 
-            for (int n = 0; n < NumSpec; ++n) {
-                u(i,j,k,UFS+n) *= fac;
-            }
+            amrex::constexpr_for<0, NumSpec>([&] (auto n) {
+                U_cell[UFS+n] *= fac;
+            });
 
-            return {minX, maxX};
+            return {failed};
         });
     }
 
     ReduceTuple hv = reduce_data.value();
-    Real minX = amrex::get<0>(hv);
-    Real maxX = amrex::get<1>(hv);
+    int num_failed = amrex::get<0>(hv);
 
-    if (minX < -castro::abundance_failure_tolerance ||
-        maxX > 1.0_rt + castro::abundance_failure_tolerance) {
+    if (num_failed > 0) {
         amrex::Error("Invalid mass fraction in Castro::normalize_species()");
     }
 }
@@ -3309,17 +3388,17 @@ Castro::check_for_negative_density ()
     for (MFIter mfi(S_new, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
         const Box& bx = mfi.tilebox();
 
-        auto S_old_arr = S_old.array(mfi);
-        auto S_new_arr = S_new.array(mfi);
+        const auto S_old_arr = S_old.array(mfi);
+        const auto S_new_arr = S_new.array(mfi);
 
         reduce_op.eval(bx, reduce_data,
-        [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
         {
             int rho_check_failed = 0;
             int X_check_failed = 0;
 
-            Real rho = S_new_arr(i,j,k,URHO);
-            Real rhoInv = 1.0_rt / rho;
+            const Real rho = S_new_arr(i,j,k,URHO);
+            const Real rhoInv = 1.0_rt / rho;
 
             // Optionally, the user can ignore this if the starting
             // density is lower than a certain threshold. This is useful
@@ -3333,7 +3412,7 @@ Castro::check_for_negative_density ()
                 rho_check_failed = 1;
             }
 
-            if (S_new_arr(i,j,k,URHO) >= castro::abundance_failure_rho_cutoff) {
+            if (rho >= castro::abundance_failure_rho_cutoff) {
 
                 for (int n = 0; n < NumSpec; ++n) {
                     Real X = S_new_arr(i,j,k,UFS+n) * rhoInv;
@@ -3343,7 +3422,7 @@ Castro::check_for_negative_density ()
 #ifndef AMREX_USE_GPU
                         std::cout << "Invalid X[" << n << "] = " << X << " in zone "
                                   << i << ", " << j << ", " << k
-                                  << " with density = " << rho << "\n";
+                                  << " with density = " << rho << std::endl;
 #elif defined(ALLOW_GPU_PRINTF)
                         AMREX_DEVICE_PRINTF("Invalid X[%d] = %g in zone (%d,%d,%d) with density = %g\n",
                                             n, X, i, j, k, rho);
@@ -3367,17 +3446,17 @@ Castro::check_for_negative_density ()
     int rho_check_failed = amrex::get<0>(hv);
     int X_check_failed = amrex::get<1>(hv);
 
-    ParallelDescriptor::ReduceIntMax(rho_check_failed);
-    ParallelDescriptor::ReduceIntMax(X_check_failed);
+    int fails[] = {rho_check_failed, X_check_failed};
+    ParallelDescriptor::ReduceIntMax(fails, 2);
 
     advance_status status {};
 
-    if (rho_check_failed == 1) {
+    if (fails[0] == 1) {
         status.success = false;
         status.reason = "invalid density";
     }
 
-    if (X_check_failed == 1) {
+    if (fails[1] == 1) {
         status.success = false;
         status.reason = "invalid X";
     }
@@ -3459,8 +3538,8 @@ Castro::allocOldData ()
 {
     BL_PROFILE("Castro::allocOldData");
 
-    MultiFab::RegionTag amrlevel_tag("AmrLevel_Level_" + std::to_string(level));
-    MultiFab::RegionTag statedata_tag("StateData_Level_" + std::to_string(level));
+    MultiFab::RegionTag amrlevel_tag(std::format("AmrLevel_Level_{}", level));
+    MultiFab::RegionTag statedata_tag(std::format("StateData_Level_{}", level));
     for (int k = 0; k < num_state_type; k++) {
         state[k].allocOldData();
     }
@@ -3497,9 +3576,9 @@ Castro::errorEst (TagBoxArray& tags,
     for (const auto & etag : error_tags) {
         std::unique_ptr<MultiFab> mf;
         if (! etag.Field().empty()) {
-            mf = derive(etag.Field(), time, etag.NGrow());
+            mf = derive(etag.Field(), ltime, etag.NGrow());
         }
-        etag(tags, mf.get(), TagBox::CLEAR, TagBox::SET, time, level, geom);
+        etag(tags, mf.get(), TagBox::CLEAR, TagBox::SET, ltime, level, geom);
     }
 
     // Now we'll tag any user-specified zones using the full state array.
@@ -3689,6 +3768,14 @@ Castro::derive (const std::string& name,
 
     BL_PROFILE("Castro::derive()");
 
+#ifdef MHD
+    if (name == "eint_E" || name == "Div_B") {
+        auto mf = std::make_unique<MultiFab>(grids, dmap, 1, ngrow);
+        derive(name, time, *mf, 0);
+        return mf;
+    }
+#endif
+
 #ifdef AMREX_PARTICLES
   return ParticleDerive(name,time,ngrow);
 #else
@@ -3705,7 +3792,67 @@ Castro::derive (const std::string& name,
 
     BL_PROFILE("Castro::derive()");
 
+#ifdef MHD
+    if (name == "Div_B") {
+        // Keep each magnetic component on its own face-centered grid.
+        const int ngrow = mf.nGrowVect().max();
+        const auto Bx = AmrLevel::derive("b_x", time, ngrow);
+        const auto By = AmrLevel::derive("b_y", time, ngrow);
+        const auto Bz = AmrLevel::derive("b_z", time, ngrow);
+        const auto dx = geom.CellSizeArray();
+
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (Gpu::notInLaunchRegion())
+#endif
+        for (MFIter mfi(mf, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const auto divb = mf.array(mfi);
+            const auto bx = Bx->const_array(mfi);
+            const auto by = By->const_array(mfi);
+            const auto bz = Bz->const_array(mfi);
+            amrex::ParallelFor(mfi.growntilebox(),
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            {
+                divb(i,j,k,dcomp) = (bx(i+1,j,k) - bx(i,j,k)) / dx[0] +
+                                    (by(i,j+1,k) - by(i,j,k)) / dx[1] +
+                                    (bz(i,j,k+1) - bz(i,j,k)) / dx[2];
+            });
+        }
+        return;
+    }
+#endif
+
     AmrLevel::derive(name,time,mf,dcomp);
+
+#ifdef MHD
+    if (name == "eint_E") {
+        // AMReX packs the inputs of a derive into a single MultiFab.
+        // The three face fields have different centerings, so use their
+        // cell-centered derives to remove magnetic energy after ca_dereint1.
+        const int ngrow = mf.nGrowVect().max();
+        const auto rho = AmrLevel::derive("density", time, ngrow);
+        const auto Bx = AmrLevel::derive("B_x", time, ngrow);
+        const auto By = AmrLevel::derive("B_y", time, ngrow);
+        const auto Bz = AmrLevel::derive("B_z", time, ngrow);
+
+#ifdef AMREX_USE_OMP
+#pragma omp parallel if (Gpu::notInLaunchRegion())
+#endif
+        for (MFIter mfi(mf, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const auto e = mf.array(mfi);
+            const auto dens = rho->const_array(mfi);
+            const auto bx = Bx->const_array(mfi);
+            const auto by = By->const_array(mfi);
+            const auto bz = Bz->const_array(mfi);
+            amrex::ParallelFor(mfi.growntilebox(),
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            {
+                e(i,j,k,dcomp) -= 0.5_rt * (bx(i,j,k)*bx(i,j,k) +
+                                           by(i,j,k)*by(i,j,k) +
+                                           bz(i,j,k)*bz(i,j,k)) / dens(i,j,k);
+            });
+        }
+    }
+#endif
 }
 
 void
@@ -3725,9 +3872,9 @@ Castro::extern_init ()
 void
 Castro::reset_internal_energy(const Box& bx,
 #ifdef MHD
-                              Array4<Real> const Bx, Array4<Real> const By, Array4<Real> const Bz,
+                              Array4<Real> const& Bx, Array4<Real> const& By, Array4<Real> const& Bz,
 #endif
-                              Array4<Real> const u)
+                              Array4<Real> const& u)
 {
     BL_PROFILE("Castro::reset_internal_energy(Fab)");
 
@@ -3737,53 +3884,56 @@ Castro::reset_internal_energy(const Box& bx,
     amrex::ParallelFor(bx,
     [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
-        Real rhoInv = 1.0_rt / u(i,j,k,URHO);
-        Real Up = u(i,j,k,UMX) * rhoInv;
-        Real Vp = u(i,j,k,UMY) * rhoInv;
-        Real Wp = u(i,j,k,UMZ) * rhoInv;
-        Real ke = 0.5_rt * (Up * Up + Vp * Vp + Wp * Wp);
+
+        auto U_cell = u.cellData(i, j, k);
+
+        const Real rhoInv = 1.0_rt / U_cell[URHO];
+        const Real Up = U_cell[UMX] * rhoInv;
+        const Real Vp = U_cell[UMY] * rhoInv;
+        const Real Wp = U_cell[UMZ] * rhoInv;
+        const Real ke = 0.5_rt * (Up * Up + Vp * Vp + Wp * Wp);
 
         eos_re_t eos_state;
 
-        eos_state.rho = u(i,j,k,URHO);
+        eos_state.rho = U_cell[URHO];
         eos_state.T   = lsmall_temp;
         for (int n = 0; n < NumSpec; ++n) {
-            eos_state.xn[n] = u(i,j,k,UFS+n) * rhoInv;
+            eos_state.xn[n] = U_cell[UFS+n] * rhoInv;
         }
 #if NAUX_NET > 0
         for (int n = 0; n < NumAux; ++n) {
-            eos_state.aux[n] = u(i,j,k,UFX+n) * rhoInv;
+            eos_state.aux[n] = U_cell[UFX+n] * rhoInv;
         }
 #endif
 
         eos(eos_input_rt, eos_state);
 
-        Real small_e = eos_state.e;
+        const Real small_e = eos_state.e;
 
 #ifdef MHD
-        Real bx_cell_c = 0.5_rt * (Bx(i,j,k) + Bx(i+1,j,k));
-        Real by_cell_c = 0.5_rt * (By(i,j,k) + By(i,j+1,k));
-        Real bz_cell_c = 0.5_rt * (Bz(i,j,k) + Bz(i,j,k+1));
+        const Real bx_cell_c = 0.5_rt * (Bx(i,j,k) + Bx(i+1,j,k));
+        const Real by_cell_c = 0.5_rt * (By(i,j,k) + By(i,j+1,k));
+        const Real bz_cell_c = 0.5_rt * (Bz(i,j,k) + Bz(i,j,k+1));
 
-        Real B_ener = 0.5_rt * (bx_cell_c*bx_cell_c +
-                                by_cell_c*by_cell_c +
-                                bz_cell_c*bz_cell_c);
+        const Real B_ener = 0.5_rt * (bx_cell_c*bx_cell_c +
+                                      by_cell_c*by_cell_c +
+                                      bz_cell_c*bz_cell_c);
 #else
-        Real B_ener = 0.0_rt;
+        const Real B_ener = 0.0_rt;
 #endif
 
         // Ensure the internal energy is at least as large as this minimum
         // from the EOS; the same holds true for the total energy.
 
-        u(i,j,k,UEINT) = amrex::max(u(i,j,k,UEINT), u(i,j,k,URHO) * small_e);
-        u(i,j,k,UEDEN) = amrex::max(u(i,j,k,UEDEN), u(i,j,k,URHO) * (small_e + ke) + B_ener);
+        U_cell[UEINT] = amrex::max(U_cell[UEINT], U_cell[URHO] * small_e);
+        U_cell[UEDEN] = amrex::max(U_cell[UEDEN], U_cell[URHO] * (small_e + ke) + B_ener);
 
         // Apply the dual energy criterion: get e from E if (E - K) > eta * E.
 
-        Real rho_eint = u(i,j,k,UEDEN) - u(i,j,k,URHO) * ke - B_ener;
+        const Real rho_eint = U_cell[UEDEN] - U_cell[URHO] * ke - B_ener;
 
-        if (rho_eint > ldual_energy_eta2 * u(i,j,k,UEDEN)) {
-            u(i,j,k,UEINT) = rho_eint;
+        if (rho_eint > ldual_energy_eta2 * U_cell[UEDEN]) {
+            U_cell[UEINT] = rho_eint;
         }
     });
 }
@@ -4071,27 +4221,22 @@ Castro::computeTemp(
           }
 #endif
 
-          eos(eos_input_re, eos_state);
+          if (castro::clamp_ambient_temp &&
+              eos_state.rho <= castro::ambient_safety_factor * ambient::ambient_state[URHO]) {
+              // Evaluate the ambient temperature at the local density and composition.
+              eos_state.T = ambient::ambient_state[UTEMP];
+              eos(eos_input_rt, eos_state);
+
+              u(i,j,k,UEINT) = u(i,j,k,URHO) * eos_state.e;
+              u(i,j,k,UEDEN) = u(i,j,k,UEINT) + 0.5_rt * rhoInv * (u(i,j,k,UMX) * u(i,j,k,UMX) +
+                                                                   u(i,j,k,UMY) * u(i,j,k,UMY) +
+                                                                   u(i,j,k,UMZ) * u(i,j,k,UMZ));
+          } else {
+              eos(eos_input_re, eos_state);
+          }
 
           u(i,j,k,UTEMP) = eos_state.T;
-
       });
-
-      if (clamp_ambient_temp == 1) {
-          amrex::ParallelFor(bx,
-          [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
-          {
-              Real rhoInv = 1.0_rt / u(i,j,k,URHO);
-
-              if (u(i,j,k,URHO) <= castro::ambient_safety_factor * ambient::ambient_state[URHO]) {
-                  u(i,j,k,UTEMP) = ambient::ambient_state[UTEMP];
-                  u(i,j,k,UEINT) = ambient::ambient_state[UEINT] * (u(i,j,k,URHO) * rhoInv);
-                  u(i,j,k,UEDEN) = u(i,j,k,UEINT) + 0.5_rt * rhoInv * (u(i,j,k,UMX) * u(i,j,k,UMX) +
-                                                                       u(i,j,k,UMY) * u(i,j,k,UMY) +
-                                                                       u(i,j,k,UMZ) * u(i,j,k,UMZ));
-              }
-          });
-      }
   }
 
 #ifdef TRUE_SDC
@@ -4146,73 +4291,39 @@ Castro::computeTemp(
 
 
 void
-Castro::create_source_corrector()
+Castro::create_source_predictor(Real dt)
 {
-
-    BL_PROFILE("Castro::create_source_corrector()");
-
-    if (time_integration_method == CornerTransportUpwind && source_term_predictor == 1) {
-
-        // Optionally predict the source terms to t + dt/2,
-        // which is the time-level n+1/2 value, To do this we use a
-        // lagged predictor estimate: dS/dt_n = (S_n - S_{n-1}) / dt, so
-        // S_{n+1/2} = S_n + (dt / 2) * dS/dt_n. We'll add the S_n
-        // terms later; now we add the second term. We defer the
-        // multiplication by dt / 2 until the actual advance, since
-        // we may be subcycling and thus not know yet what the
-        // advance timestep is.
-
-        // Note that since for dS/dt we want (S^{n+1} - S^{n}) / dt,
-        // we only need to take twice the new-time source term from the
-        // last timestep, since in the predictor-corrector approach,
-        // the new-time source term is 1/2 * S^{n+1} - 1/2 * S^{n}.
-        // This is untrue in general for the non-momentum sources,
-        // so for safety we'll only apply it to the momentum sources.
-
-        // Even though we're calculating this predictor from the last
-        // timestep, we've already done the swap, so the "new" data
-        // from the last timestep is currently residing in the "old"
-        // StateData. (As a corollary, this operation must be done
-        // prior to updating any of the source StateData.) Since the
-        // dt comes from the last timestep, which is no longer equal
-        // to the difference between prevTime and curTime, we rely
-        // on our recording of the last dt from the previous advance.
-
-        const Real time = get_state_data(Source_Type).prevTime();
-
-        AmrLevel::FillPatch(*this, source_corrector, NUM_GROW_SRC, time, Source_Type, UMX, 3, UMX);
-
-        source_corrector.mult(2.0 / lastDt, NUM_GROW_SRC);
-
+    BL_PROFILE("Castro::create_source_predictor()");
+    source_predictor.setVal(0.0_rt, source_predictor.nGrow());
+    if (!source_term_predictor || !state[Source_Type].hasOldData()) {
+        return;
     }
-    else if (time_integration_method == SimplifiedSpectralDeferredCorrections && source_term_predictor == 1) {
-
-        // If we're doing simplified SDC, our approach depends on
-        // iteration.  For the first iteration, we use the corrector
-        // from the previous timestep, which when combined with the
-        // old source, will give us a prediction of the time-centered
-        // source term.  For later iterations, we use the previous
-        // iteration's corrector.  Note that we swap time-levels
-        // before the start of the step, so for iteration 0 we access
-        // the previous step's corrector as the old data.  But there
-        // is no swap between iterations, so for later iterations, we
-        // use the new timelevel.
-
-        if (sdc_iteration == 0) {
-            const Real time = get_state_data(Source_Type).prevTime();
-
-            AmrLevel::FillPatch(*this, source_corrector, NUM_GROW_SRC, time, Source_Type, 0, NSRC);
-
-        } else {
-            const Real time = get_state_data(Source_Type).curTime();
-
-            AmrLevel::FillPatch(*this, source_corrector, NUM_GROW_SRC, time, Source_Type, 0, NSRC);
-        }
-
+    const Real old_time = state[Source_Type].prevTime();
+    const Real new_time = state[Source_Type].curTime();
+    const Real history_dt = new_time - old_time;
+    if (history_dt <= 0.0_rt) {
+        return;
     }
 
+    const bool ctu = time_integration_method == CornerTransportUpwind;
+    if (!ctu && time_integration_method != SimplifiedSpectralDeferredCorrections) {
+        return;
+    }
+    const int start = ctu ? UMX : 0;
+    const int count = ctu ? 3 : NSRC;
+    MultiFab old_full(grids, dmap, count, NUM_GROW_SRC);
+    MultiFab new_full(grids, dmap, count, NUM_GROW_SRC);
+    AmrLevel::FillPatch(*this, old_full, NUM_GROW_SRC, old_time, Source_Type, start, count);
+    AmrLevel::FillPatch(*this, new_full, NUM_GROW_SRC, new_time, Source_Type, start, count);
+
+    // CTU traces a source derivative, multiplied by dt/2 in src_to_prim.
+    // Simplified SDC traces the midpoint increment itself. On later SDC
+    // iterations these endpoints are the preceding iteration's full sources.
+    // Use their actual time interval, including changes caused by retries.
+    const Real factor = ctu ? 1.0_rt/history_dt : 0.5_rt*dt/history_dt;
+    MultiFab::LinComb(source_predictor, factor, new_full, 0,
+                      -factor, old_full, 0, start, count, NUM_GROW_SRC);
 }
-
 
 
 void
@@ -4221,8 +4332,8 @@ Castro::swap_state_time_levels(const Real dt)
 
     BL_PROFILE("Castro::swap_state_time_levels()");
 
-    MultiFab::RegionTag statedata_tag("StateData_Level_" + std::to_string(level));
-    MultiFab::RegionTag amrlevel_tag("AmrLevel_Level_" + std::to_string(level));
+    MultiFab::RegionTag statedata_tag(std::format("StateData_Level_{}", level));
+    MultiFab::RegionTag amrlevel_tag(std::format("AmrLevel_Level_{}", level));
 
     for (int k = 0; k < num_state_type; k++) {
 
@@ -4233,14 +4344,12 @@ Castro::swap_state_time_levels(const Real dt)
         // this because we never need the old data, so we
         // don't want to allocate memory for it.
 
-#ifdef SIMPLIFIED_SDC
 #ifdef REACTIONS
         if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
             if (k == Simplified_SDC_React_Type) {
                 state[k].swapTimeLevels(0.0);
             }
         }
-#endif
 #endif
 
 #ifdef TRUE_SDC
@@ -4308,12 +4417,19 @@ Castro::define_new_center(const MultiFab& S, Real time)
     // Define a cube 3-on-a-side around the point with the maximum density
     FillPatch(*this,mf,0,time,State_Type,URHO,1);
 
+#if AMREX_SPACEDIM >= 2
     int mi[3] = {0};
     for (int i = 0; i < AMREX_SPACEDIM; i++) {
       mi[i] = max_index[i];
     }
+#endif
 
-    // Find the position of the "center" by interpolating from data at cell centers
+    // Find the position of the "center" by interpolating from data at
+    // cell centers We only define a single 3x3 (or 3x3x3) box around
+    // max_index above, so this MultiFab should have a single local
+    // FAB.
+    AMREX_ALWAYS_ASSERT(mf.local_size() == 1);
+
     for (MFIter mfi(mf); mfi.isValid(); ++mfi)
     {
 

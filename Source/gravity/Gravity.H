@@ -305,8 +305,8 @@ public:
 #if AMREX_SPACEDIM == 3
                       amrex::Array4<amrex::Real> const& ecz,
 #endif
-                      amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> dx,
-                      amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> problo,
+                      const amrex::GpuArray<amrex::Real, AMREX_SPACEDIM>& dx,
+                      const amrex::GpuArray<amrex::Real, AMREX_SPACEDIM>& problo,
                       int coord_type);
 
 ///
@@ -362,10 +362,10 @@ public:
 /// @param level        Level index
 ///
   void compute_radial_mass(const amrex::Box& bx,
-                           amrex::Array4<amrex::Real const> const u,
+                           amrex::Array4<amrex::Real const> const& u,
                            RealVector& radial_mass,
-                           RealVector& radial_vol,
 #ifdef GR_GRAV
+                           RealVector& radial_vol,
                            RealVector& radial_pres,
 #endif
                            int n1d, int level) const;
@@ -463,8 +463,8 @@ public:
   amrex::Vector< RealVector > radial_grav_old;
   amrex::Vector< RealVector > radial_grav_new;
   amrex::Vector< RealVector > radial_mass;
-  amrex::Vector< RealVector > radial_vol;
 #ifdef GR_GRAV
+  amrex::Vector< RealVector > radial_vol;
   amrex::Vector< RealVector > radial_pres;
 #endif
   static int   stencil_type;
@@ -481,22 +481,6 @@ public:
 /// @param coeffs   Vector of MultiFabs
 ///
   void applyMetricTerms(int level,amrex::MultiFab& Rhs, const amrex::Vector<amrex::MultiFab*>& coeffs) const;
-
-///
-///
-///
-/// @param level    Index of level
-/// @param cc       Cell-centered data
-///
-  void unweight_cc(int level,amrex::MultiFab& cc) const;
-
-///
-///
-///
-/// @param level    Index of level
-/// @param edges    Edge-based data
-///
-  void unweight_edges(int level, const amrex::Vector<amrex::MultiFab*>& edges) const;
 #endif
 
 ///

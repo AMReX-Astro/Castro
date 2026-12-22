@@ -70,8 +70,9 @@ in the inputs file. Reactions are enabled by setting::
 
     castro.do_react = 1
 
-(Note: turning reactions off for problems where they're not required can help improve
-the efficiency).
+Set ``castro.do_react = 0`` to disable burning. In true SDC, this also
+sets the instantaneous reaction rates to zero while retaining the
+nonreactive terms in each correction sweep.
 
 It is possible to set the maximum and minimum temperature and density for allowing
 reactions to occur in a zone using the parameters:
@@ -93,15 +94,16 @@ compiled with::
 
 in the ``GNUmakefile``.  This will allocate storage for a shock flag in the conserved
 state array.  This flag is computed via a multidimensional shock detection algorithm
-described in :cite:`doubledet2024`.  A zone is tagged as a shock if the following
+described in :cite:`doubledet2024`.  A test problem demonstrating the effect of
+this flag is also shown in :cite:`brady:2025`.
+
+A zone is tagged as a shock if the following
 conditions are true:
 
 .. math::
 
-   \begin{align*}
    \nabla \cdot \ub &< 0 \\
    \frac{|(\nabla p - \rho {\bf g}) \cdot \ub|}{p |\ub_\mathrm{cell}|} &> f_\mathrm{shock}
-   \end{align*}
 
 This requires that there is compression and that the pressure jump (excluding
 the part of the pressure that balances gravity) is large.  The runtime parameter
@@ -355,5 +357,3 @@ In ``Castro_react.cpp``, the flow is:
     * $U(\mu_p) = \mathtt{burn\_state.mu\_p}$
 
     * $U(\mu_n) = \mathtt{burn\_state.mu\_n}$
-
-

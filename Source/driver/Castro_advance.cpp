@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <climits>
+#include <format>
 
 #include <problem_initialize_state_data.H>
 
@@ -48,7 +49,7 @@ Castro::advance (Real time,
 
     wall_time_start = ParallelDescriptor::second();
 
-    MultiFab::RegionTag amrlevel_tag("AmrLevel_Level_" + std::to_string(level));
+    MultiFab::RegionTag amrlevel_tag(std::format("AmrLevel_Level_{}", level));
 
     Real dt_new = dt;
 
@@ -58,6 +59,13 @@ Castro::advance (Real time,
         max_level_to_advance = parent->finestLevel();
     }
 
+    // Capture every level's previous full-source history before any level
+    // swaps it. This matters when several levels advance without subcycling.
+    for (int lev = level; lev <= max_level_to_advance; ++lev) {
+        auto& cs = getLevel(lev);
+        cs.source_predictor.define(cs.grids, cs.dmap, NSRC, NUM_GROW_SRC);
+        cs.create_source_predictor(dt);
+    }
     for (int lev = level; lev <= max_level_to_advance; ++lev) {
         getLevel(lev).initialize_advance(time, dt, amr_iteration);
     }
@@ -190,23 +198,17 @@ Castro::initialize_do_advance (Real time, Real dt)
     Sborder.setVal(0.0, USHK, 1, Sborder.nGrow());
 #endif
 
-    // Create any correctors to the source term data. This must be done
-    // before the source term data is overwritten below. Note: we do
-    // not create the corrector source if we're currently retrying the
-    // step; we will already have done it, and aside from avoiding
-    // duplicate work, we have already lost the data needed to do this
-    // calculation since we overwrote the data from the previous step.
-
-    if (castro::time_integration_method == CornerTransportUpwind ||
-        castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
-        if (!in_retry) {
-            create_source_corrector();
-        }
+    // The first predictor was prepared before swapping the previous
+    // timestep's source endpoints. Later simplified-SDC iterations use the
+    // preceding iteration's full old/new sources, before overwriting them.
+    if (time_integration_method == SimplifiedSpectralDeferredCorrections &&
+        sdc_iteration > 0 && !in_retry) {
+        create_source_predictor(dt);
     }
 
     // Check for NaN's.
 
-    MultiFab& S_old = get_old_data(State_Type);
+    const MultiFab& S_old = get_old_data(State_Type);
 
     check_for_nan(S_old);
 
@@ -264,7 +266,7 @@ Castro::finalize_do_advance (Real time, Real dt)
 
     // Check if this timestep violated our stability criteria. Our idea is,
     // if the timestep created a velocity v and sound speed at the new time
-    // such that (v+c) * dt / dx < CFL / change_max, where CFL is the user's
+    // such that (v+c) * dt / dx > CFL * change_max, where CFL is the user's
     // chosen timestep constraint and change_max is the factor that determines
     // how much the timestep can change during an advance, consider the advance
     // to have failed. This prevents the timestep from shrinking too much,
@@ -383,10 +385,9 @@ Castro::initialize_advance(Real time, Real dt, int amr_iteration)
     }
 #endif
 
-    // This array holds the source term corrector.
-
-    source_corrector.define(grids, dmap, NSRC, NUM_GROW_SRC);
-    source_corrector.setVal(0.0, NUM_GROW_SRC);
+    // Keep predictor history separate from the applied update correction.
+    source_update_corrector.define(grids, dmap, NSRC, 0);
+    source_update_corrector.setVal(0.0_rt);
 
     // Swap the new data from the last timestep into the old state data.
 
@@ -630,7 +631,8 @@ Castro::finalize_advance()
     lamborder.clear();
 #endif
 
-    source_corrector.clear();
+    source_predictor.clear();
+    // source_update_corrector must survive until post_timestep reflux.
 
     if (!keep_prev_state) {
         amrex::FillNull(prev_state);
@@ -648,7 +650,12 @@ Castro::finalize_advance()
     }
 #endif
 
-    // Record how many zones we have advanced.
+    // Each level is finalized separately, even when advanced together.
+    // Count only this level's zones in the cumulative performance statistic.
+
+    num_zones_advanced += static_cast<Real>(grids.numPts()) / static_cast<Real>(getLevel(0).grids.numPts());
+
+    // For the per-advance timing report, count all levels advanced together.
 
     int max_level_to_advance = level;
 
@@ -661,8 +668,6 @@ Castro::finalize_advance()
     for (int lev = level; lev <= max_level_to_advance; ++lev) {
         num_pts_advanced += getLevel(lev).grids.numPts();
     }
-
-    num_zones_advanced += static_cast<Real>(num_pts_advanced) / static_cast<Real>(getLevel(0).grids.numPts());
 
     Real wall_time = ParallelDescriptor::second() - wall_time_start;
 

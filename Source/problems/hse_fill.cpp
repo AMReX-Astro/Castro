@@ -989,7 +989,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                        0.5_rt * (adv(i,j,kk,UMX) * adv(i,j,kk,UMX) +
                                  adv(i,j,kk,UMY) * adv(i,j,kk,UMY) +
                                  adv(i,j,kk,UMZ) * adv(i,j,kk,UMZ)) / dens_zone;
-                   adv(i,j,k,UTEMP) = temp_zone;
+                   adv(i,j,kk,UTEMP) = temp_zone;
                    for (int n = 0; n < NumSpec; n++) {
                        adv(i,j,kk,UFS+n) = dens_zone * X_zone[n];
                    }
@@ -1015,14 +1015,188 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
     if (bcr[URHO].hi(2) == amrex::BCType::ext_dir && hi[2] > domhi[2]) {
 
         if (zr_ext_bc_type == EXT_HSE) {
-#ifndef AMREX_USE_GPU
-            amrex::Error("ERROR: HSE boundaries not implemented for +Z");
+
+            Box gbx(IntVect(AMREX_D_DECL(lo[0], lo[1], domhi[2]+1)),
+                    IntVect(AMREX_D_DECL(hi[0], hi[1], domhi[2]+1)));
+
+            amrex::ParallelFor(gbx,
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            {
+
+                // Each thread integrates one column outward through all ghost cells.
+                amrex::ignore_unused(k);
+
+                Real dens_below = adv(i,j,domhi[2],URHO);
+                Real temp_below = adv(i,j,domhi[2],UTEMP);
+                Real X_zone[NumSpec];
+                for (int n = 0; n < NumSpec; n++) {
+                    X_zone[n] = adv(i,j,domhi[2],UFS+n) / dens_below;
+                }
+#if NAUX_NET > 0
+                Real aux_zone[NumAux];
+                for (int n = 0; n < NumAux; n++) {
+                    aux_zone[n] = adv(i,j,domhi[2],UFX+n) / dens_below;
+                }
 #endif
+
+                // keep track of the density at the base of the domain
+
+                Real dens_base = dens_below;
+
+                // get pressure in this zone (the initial below zone)
+
+                eos_rep_t eos_state;
+                eos_state.rho = dens_below;
+                eos_state.T = temp_below;
+                for (int n = 0; n < NumSpec; n++) {
+                    eos_state.xn[n] = X_zone[n];
+                }
+#if NAUX_NET > 0
+                for (int n = 0; n < NumAux; n++) {
+                    eos_state.aux[n] = aux_zone[n];
+                }
+#endif
+
+                eos(eos_input_rt, eos_state);
+
+                Real pres_below = eos_state.p;
+
+                for (int kk = domhi[2]+1; kk <= adv_hi[2]; kk++) {
+
+                    // HSE integration to get density, pressure
+
+                    // initial guesses
+                    Real dens_zone = dens_below;
+
+                    // Extrapolate temperature or use the prescribed or boundary value.
+
+                    Real temp_zone;
+                    if (hse_interp_temp == 1) {
+                        temp_zone = 2*adv(i,j,kk-1,UTEMP) - adv(i,j,kk-2,UTEMP);
+                    } else {
+                        if (hse_fixed_temp > 0.0_rt) {
+                            temp_zone = hse_fixed_temp;
+                        } else {
+                            temp_zone = temp_below;
+                        }
+                    }
+
+                    [[maybe_unused]] bool converged_hse = false;
+
+                    Real p_want;
+                    Real drho;
+
+                    for (int iter = 0; iter < hse::MAX_ITER; iter++) {
+
+                        // pressure needed from HSE
+                        p_want = pres_below +
+                            dx[2] * 0.5_rt * (dens_zone + dens_below) * gravity::const_grav;
+
+                        // pressure from EOS
+
+                        eos_state.rho = dens_zone;
+                        eos_state.T = temp_zone;
+                        // xn is already set above
+
+                        eos(eos_input_rt, eos_state);
+
+                        Real pres_zone = eos_state.p;
+                        Real dpdr = eos_state.dpdr;
+
+                        // Newton-Raphson - we want to zero A = p_want - p(rho)
+                        Real A = p_want - pres_zone;
+                        drho = A / (dpdr - 0.5_rt * dx[2] * gravity::const_grav);
+
+                        dens_zone = amrex::max(0.9_rt*dens_zone,
+                                               amrex::min(dens_zone + drho, 1.1_rt*dens_zone));
+
+                        // convergence?
+
+                        if (std::abs(drho) < hse::TOL * dens_zone) {
+                            converged_hse = true;
+                            break;
+                        }
+
+                    }
+
+#ifndef AMREX_USE_GPU
+                   if (! converged_hse) {
+                       std::cout << "i, j, kk, domhi[2]: " << i << " " << j << " " << kk << " " << domhi[2] << std::endl;
+                       std::cout << "p_want:    " << p_want << std::endl;
+                       std::cout << "dens_zone: " << dens_zone << std::endl;
+                       std::cout << "temp_zone: " << temp_zone << std::endl;
+                       std::cout << "drho:      " << drho << std::endl;
+                       std::cout << std::endl;
+                       std::cout << "column info: " << std::endl;
+                       std::cout << "   dens: " << adv(i,j,kk,URHO) << std::endl;
+                       std::cout << "   temp: " << adv(i,j,kk,UTEMP) << std::endl;
+                       amrex::Error("ERROR in bc_ext_fill_nd: failure to converge in +Z BC");
+                   }
+#endif
+
+                   // velocity
+
+                   if (hse_zero_vels == 1) {
+
+                       adv(i,j,kk,UMX) = 0.0_rt;
+                       adv(i,j,kk,UMY) = 0.0_rt;
+                       adv(i,j,kk,UMZ) = 0.0_rt;
+
+                   } else {
+
+                       if (hse_reflect_vels == 1) {
+                           // reflect normal, zero gradient for transverse
+                           // note: we need to match the corresponding
+                           // zone on the other side of the interface
+                           int koff = kk-domhi[2]-1;
+                           adv(i,j,kk,UMZ) = -dens_zone * (adv(i,j,domhi[2]-koff,UMZ) / adv(i,j,domhi[2]-koff,URHO));
+
+                           adv(i,j,kk,UMX) = dens_zone * (adv(i,j,domhi[2],UMX) / dens_base);
+                           adv(i,j,kk,UMY) = dens_zone * (adv(i,j,domhi[2],UMY) / dens_base);
+                       } else {
+                           // zero gradient
+                           adv(i,j,kk,UMX) = dens_zone * (adv(i,j,domhi[2],UMX) / dens_base);
+                           adv(i,j,kk,UMY) = dens_zone * (adv(i,j,domhi[2],UMY) / dens_base);
+                           adv(i,j,kk,UMZ) = dens_zone * (adv(i,j,domhi[2],UMZ) / dens_base);
+                       }
+                   }
+
+                   eos_state.rho = dens_zone;
+                   eos_state.T = temp_zone;
+
+                   eos(eos_input_rt, eos_state);
+
+                   Real pres_zone = eos_state.p;
+                   Real eint = eos_state.e;
+
+                   // store the final state
+
+                   adv(i,j,kk,URHO) = dens_zone;
+                   adv(i,j,kk,UEINT) = dens_zone * eint;
+                   adv(i,j,kk,UEDEN) = dens_zone * eint +
+                       0.5_rt * (adv(i,j,kk,UMX) * adv(i,j,kk,UMX) +
+                                 adv(i,j,kk,UMY) * adv(i,j,kk,UMY) +
+                                 adv(i,j,kk,UMZ) * adv(i,j,kk,UMZ)) / dens_zone;
+                   adv(i,j,kk,UTEMP) = temp_zone;
+                   for (int n = 0; n < NumSpec; n++) {
+                       adv(i,j,kk,UFS+n) = dens_zone * X_zone[n];
+                   }
+#if NAUX_NET > 0
+                   for (int n = 0; n < NumAux; n++) {
+                       adv(i,j,kk,UFX+n) = dens_zone * aux_zone[n];
+                   }
+#endif
+
+                   // for the next zone
+
+                   dens_below = dens_zone;
+                   pres_below = pres_zone;
+
+                }
+            });
         }
+
     }
 #endif
 
 }
-
-
-

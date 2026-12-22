@@ -50,7 +50,7 @@ extern "C"
       });
     }
 
-    void ca_dereint1(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/,
+    void ca_dereint1(const Box& bx, FArrayBox& derfab, int dcomp, int /*ncomp*/,
                      const FArrayBox& datfab, const Geometry& /*geom*/,
                      Real /*time*/, const int* /*bcrec*/, int /*level*/)
     {
@@ -67,7 +67,8 @@ extern "C"
         Real uy = dat(i,j,k,UMY)*rhoInv;
         Real uz = dat(i,j,k,UMZ)*rhoInv;
 
-        der(i,j,k,0) = dat(i,j,k,UEDEN)*rhoInv -
+        // In MHD, Castro::derive also subtracts the specific magnetic energy.
+        der(i,j,k,dcomp) = dat(i,j,k,UEDEN)*rhoInv -
           0.5_rt * (ux*ux + uy*uy + uz*uz);
       });
     }
@@ -1039,17 +1040,17 @@ extern "C"
           // 2D spherical -- the coordinate ordering is r, theta, phi
           // Ignore d/dphi for azimuthal symmetry
 
-          Real r = (static_cast<Real>(i) + 0.5_rt)*dx[0] + problo[0];
+          Real rc  = (static_cast<Real>(i) + 0.5_rt)*dx[0] + problo[0];
           Real rm1 = (static_cast<Real>(i) - 0.5_rt)*dx[0] + problo[0];
           Real rp1 = (static_cast<Real>(i) + 1.5_rt)*dx[0] + problo[0];
 
-          Real sinc = std::sin((static_cast<Real>(j) + 0.5_rt)*dx[1] + problo[1]);
+          Real sinc  = std::sin((static_cast<Real>(j) + 0.5_rt)*dx[1] + problo[1]);
           Real sinm1 = std::sin((static_cast<Real>(j) - 0.5_rt)*dx[1] + problo[1]);
           Real sinp1 = std::sin((static_cast<Real>(j) + 1.5_rt)*dx[1] + problo[1]);
 
           // d (sin(theta) v_phi)/dtheta
-          Real sinvphi_theta = 0.5_rt * (sinp1 * dat(i+1,j,k,3) / dat(i+1,j,k,0) -
-                                         sinm1 * dat(i-1,j,k,3) / dat(i-1,j,k,0)) / dx[1];
+          Real sinvphi_theta = 0.5_rt * (sinp1 * dat(i,j+1,k,3) / dat(i,j+1,k,0) -
+                                         sinm1 * dat(i,j-1,k,3) / dat(i,j-1,k,0)) / dx[1];
 
           // d (r v_phi)/dr
           Real rvphi_r = 0.5_rt * (rp1 * dat(i+1,j,k,3) / dat(i+1,j,k,0) -
@@ -1057,15 +1058,15 @@ extern "C"
 
           // d (r v_theta)/dr
           Real rvtheta_r = 0.5_rt * (rp1 * dat(i+1,j,k,2) / dat(i+1,j,k,0) -
-                                   rm1 * dat(i-1,j,k,2) / dat(i-1,j,k,0)) / dx[0];
+                                     rm1 * dat(i-1,j,k,2) / dat(i-1,j,k,0)) / dx[0];
 
           // dv_r/dtheta
-          Real vr_theta = 0.5_rt * (dat(i+1,j,k,1) / dat(i+1,j,k,0) -
-                                    dat(i-1,j,k,1) / dat(i-1,j,k,0)) / dx[1];
+          Real vr_theta = 0.5_rt * (dat(i,j+1,k,1) / dat(i,j+1,k,0) -
+                                    dat(i,j-1,k,1) / dat(i,j-1,k,0)) / dx[1];
 
           der(i,j,k,0) = std::sqrt((sinvphi_theta/sinc)*(sinvphi_theta/sinc) +
                                    (rvtheta_r - vr_theta)*(rvtheta_r - vr_theta) +
-                                   (rvphi_r*rvphi_r)) / r;
+                                   (rvphi_r*rvphi_r)) / rc;
 #else
           // 1-d spherical -- we don't really have a vorticity in this case
           der(i,j,k,0) = 0.0;
@@ -1219,34 +1220,6 @@ extern "C"
       der(i,j,k,0) = 0.5_rt * (dat(i,j,k,0) + dat(i,j,k+1,0));
     });
 
-  }
-
-  void ca_derdivb(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/,
-                  const FArrayBox& datfab, const Geometry& geom,
-                  Real /*time*/, const int* /*bcrec*/, int /*level*/)
-  {
-
-    auto const dat = datfab.array();
-    auto const der = derfab.array();
-
-    auto dx = geom.CellSizeArray();
-
-    amrex::ParallelFor(bx,
-    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
-    {
-      Real dBx = dat(i+1,j,k,0) - dat(i,j,k,0);
-      der(i,j,k,0) = dBx / dx[0];
-
-#if AMREX_SPACEDIM >= 2
-      Real dBy = dat(i,j+1,k,1) - dat(i,j,k,1);
-      der(i,j,k,0) += dBy / dx[1];
-#endif
-
-#if AMREX_SPACEDIM == 3
-      Real dBz = dat(i,j,k+1,2) - dat(i,j,k,2);
-      der(i,j,k,0) += dBz / dx[2];
-#endif
-    });
   }
 
 #endif

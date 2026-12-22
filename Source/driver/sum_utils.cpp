@@ -1,5 +1,7 @@
 #include <iomanip>
 
+#include <numbers>
+
 #include <Castro.H>
 #include <Castro_util.H>
 
@@ -329,6 +331,8 @@ Castro::gwstrain (Real time,
         return;
     }
 
+    constexpr amrex::Real c_light_4 = amrex::Math::powi<4>(C::c_light);
+
     GeometryData geomdata = geom.data();
 
     MultiFab& S_new = get_new_data(State_Type);
@@ -465,11 +469,11 @@ Castro::gwstrain (Real time,
                 // We also need to then divide by the volume by 2*pi since
                 // it has already been integrated out.
 
-                dM /= (2.0_rt * M_PI);
+                dM /= (2.0_rt * std::numbers::pi);
 
-                dQtt(0,0) += dM * (2.0_rt * M_PI) * (inertial_vel[1] * inertial_vel[1] + pos[1] * inertial_g[1]);
-                dQtt(1,1) += dM * M_PI * (inertial_vel[0] * inertial_vel[0] + pos[0] * g[0]);
-                dQtt(2,2) += dM * M_PI * (inertial_vel[0] * inertial_vel[0] + pos[0] * g[0]);
+                dQtt(0,0) += dM * (2.0_rt * std::numbers::pi) * (inertial_vel[1] * inertial_vel[1] + pos[1] * inertial_g[1]);
+                dQtt(1,1) += dM * std::numbers::pi * (inertial_vel[0] * inertial_vel[0] + pos[0] * g[0]);
+                dQtt(2,2) += dM * std::numbers::pi * (inertial_vel[0] * inertial_vel[0] + pos[0] * g[0]);
 
             }
 
@@ -477,13 +481,14 @@ Castro::gwstrain (Real time,
             // The operator is defined in Equation 6.7 of Blanchet et al. (1990):
             // STF(A^{ij}) = 1/2 A^{ij} + 1/2 A^{ji} - 1/3 delta^{ij} sum_{k} A^{kk}.
 
+            const Real trace_third = (dQtt(0,0) + dQtt(1,1) + dQtt(2,2)) / 3.0_rt;
             Array2D<Real, 0, 2, 0, 2> dQ;
 
             for (int l = 0; l < 3; ++l) {
                 for (int m = 0; m < 3; ++m) {
                     dQ(l,m) = 0.5_rt * dQtt(l,m) + 0.5_rt * dQtt(m,l);
                     if (l == m) {
-                        dQ(l,m) -= (1.0_rt / 3.0_rt) * dQtt(m,m);
+                        dQ(l,m) -= trace_third;
                     }
                 }
             }
@@ -536,7 +541,7 @@ Castro::gwstrain (Real time,
 
         Real r = std::sqrt(dist[0] * dist[0] + dist[1] * dist[1] + dist[2] * dist[2]);
 
-        Real n[3] = {dist[0] / r, dist[1] / r, dist[2] / r};
+        const Real n[3] = {dist[0] / r, dist[1] / r, dist[2] / r};
 
         // Projection operator onto the unit vector n.
 
@@ -572,7 +577,7 @@ Castro::gwstrain (Real time,
 
         for (int j = 0; j < 3; ++j) {   // NOLINT(modernize-loop-convert)
             for (int i = 0; i < 3; ++i) {
-                h[j][i] *= 2.0_rt * C::Gconst / (std::pow(C::c_light, 4) * r);
+                h[j][i] *= 2.0_rt * C::Gconst / (c_light_4 * r);
             }
         }
 

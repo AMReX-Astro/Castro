@@ -16,6 +16,7 @@ Checks: >
        -cppcoreguidelines-non-private-member-variables-in-classes,
        -cppcoreguidelines-owning-memory,
        -cppcoreguidelines-pro-*,
+       -cppcoreguidelines-use-enum-class,
      misc-*,
        -misc-const-correctness,
        -misc-include-cleaner,
@@ -25,10 +26,10 @@ Checks: >
        -misc-redundant-expression,
      modernize-*,
        -modernize-avoid-c-arrays,
+       -modernize-use-designated-initializers,
        -modernize-use-trailing-return-type,
      performance-*,
        -performance-avoid-endl,
-       -performance-enum-size,
      portability-*,
      readability-*,
        -readability-avoid-const-params-in-decls,
@@ -51,3 +52,5 @@ Checks: >
      openmp-*
 
 HeaderFilterRegex: '(/Source/*/|/Util/model_parser|^\./|^tmp_build_dir/castro_sources/*/).*\.H$'
+
+HeaderFileExtensions: ['', "H", 'h', 'hh', 'hpp', 'hxx']
