@@ -81,13 +81,13 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
             amrex::Abort("Binary SCF requires a rotating 3D Cartesian model");
         }
 
-        // The initial stars lie along a coordinate axis through the barycentre.
+        // The initial stars lie along a coordinate axis through the barycenter.
         // Either density peak identifies that axis, even for equal masses.
         const auto peak = initial_state.maxIndex(URHO);
         Real distance = 0.0_rt;
         for (int d = 0; d < AMREX_SPACEDIM; ++d) {
             if (problem::center[d] != 0.5_rt * (geom.ProbLo(d) + geom.ProbHi(d))) {
-                amrex::Abort("Binary SCF requires a domain centered on the barycentre");
+                amrex::Abort("Binary SCF requires a domain centered on the barycenter");
             }
             const Real delta = std::abs(geom.CellCenter(peak[d], d) - problem::center[d]);
             if (delta > distance) {
@@ -255,7 +255,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
 
         }
 
-        // At fixed period the barycentre fixes the two offsets for a
+        // At fixed period the barycenter fixes the two offsets for a
         // trial separation. A plane halfway between them partitions the grid.
         const auto previous_acceleration = acceleration;
         Real split = 0.0_rt;
@@ -355,7 +355,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
                 bernoulli = -0.5_rt * potential_depth;
             }
 
-            Real star_norm, star_peak, volume, edge;
+            Real star_norm, star_peak, star_volume, edge;
             int mass_iter = 0;
 
             // Solve M(C) at fixed potential before updating gravity. The scratch
@@ -365,7 +365,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
                 Real trial_mass = 0.0_rt;
                 Real derivative = 0.0_rt;
                 Real moment = 0.0_rt, first = 0.0_rt, second = 0.0_rt;
-                star_norm = star_peak = volume = edge = 0.0_rt;
+                star_norm = star_peak = star_volume = edge = 0.0_rt;
 
                 // Finally, update the density using the enthalpy field.
 
@@ -484,7 +484,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
                     trial_mass += amrex::get<1>(hv);
                     derivative += amrex::get<2>(hv);
                     star_peak = amrex::max(star_peak, amrex::get<3>(hv));
-                    volume += amrex::get<4>(hv);
+                    star_volume += amrex::get<4>(hv);
                     edge = amrex::max(edge, amrex::get<5>(hv));
                     moment += amrex::get<6>(hv);
                     first += amrex::get<7>(hv);
@@ -507,7 +507,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
                     amrex::Abort("SCF mass constraint failed to converge");
                 }
                 // Constrain both mass and first moment. A linear term in H
-                // holds the star at its trial centre during relaxation.
+                // holds the star at its trial center during relaxation.
                 Real step = (star_mass - trial_mass) / derivative;
                 if (pair) {
                     const Real inertia = second - first * first / derivative;
@@ -524,11 +524,11 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
 
             ParallelDescriptor::ReduceRealMax(star_peak);
             ParallelDescriptor::ReduceRealMax(star_norm);
-            ParallelDescriptor::ReduceRealSum(volume);
+            ParallelDescriptor::ReduceRealSum(star_volume);
             ParallelDescriptor::ReduceRealMax(edge);
             Linf_norm = std::max(Linf_norm, star_norm / star_peak);
             peak_density = std::max(peak_density, star_peak);
-            stellar_volume += volume;
+            stellar_volume += star_volume;
             edge_fraction = std::max(edge_fraction, edge / cutoff);
             constants[star] = bernoulli;
             acceleration[star] = accel;
@@ -536,7 +536,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
 
         // For an isolated sphere H = 0 at C = -GM/R. This locates
         // the surface without rounding its volume to whole cells.
-        const Real radius = do_rotation ? std::cbrt(3.0_rt * stellar_volume / (4.0_rt * std::numbers::pi_v<Real>))
+        const Real stellar_radius = do_rotation ? std::cbrt(3.0_rt * stellar_volume / (4.0_rt * std::numbers::pi_v<Real>))
                                         : -C::Gconst * target_mass / constants[0];
 
 
@@ -694,7 +694,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
                 std::cout << "   Relative acceleration correction: " << force_error << std::endl;
             } else {
                 std::cout << (do_rotation ? "   Volume-equivalent radius (cm): " : "   Spherical radius (cm): ")
-                          << radius << std::endl;
+                          << stellar_radius << std::endl;
             }
             std::cout << "   Peak density: " << peak_density << std::endl;
             if (input_period > 0.0_rt) {
@@ -731,7 +731,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
             }
 
 #if __has_include(<problem_scf_check.H>)
-            problem_scf_check(*this, new_finest, radius, mass, peak_density,
+            problem_scf_check(*this, new_finest, stellar_radius, mass, peak_density,
                               input_period, kin_eng, pot_eng, virial_error);
 #endif
             return separation;

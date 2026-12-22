@@ -15,7 +15,7 @@ inline void problem_scf_check (Castro& star, int finest, Real /*radius*/, Real /
 
     const int axis = problem::axis_1 - 1;
     const Real omega2 = get_omega() * get_omega();
-    Real barycentre = 0.0_rt;
+    Real barycenter = 0.0_rt;
     Real separation = 0.0_rt;
 
     for (int n = 0; n < 2; ++n) {
@@ -56,19 +56,19 @@ inline void problem_scf_check (Castro& star, int finest, Real /*radius*/, Real /
 
         const Real x = totals[1] / totals[0];
         const Real force_error = std::abs(1.0_rt + totals[2] / (omega2 * totals[1]));
-        Print() << "Star " << n+1 << " centre (cm) = " << x << " relative force error = " << force_error << "\n";
+        Print() << "Star " << n+1 << " center (cm) = " << x << " relative force error = " << force_error << "\n";
         if (!(force_error < tol)) {
             amrex::Abort("SCF binary failed the orbital force check");
         }
-        barycentre += totals[1];
+        barycenter += totals[1];
         separation += n == 0 ? -x : x;
     }
 
     const Real total = problem::mass_P + problem::mass_S;
     const Real kepler = std::cbrt(C::Gconst * total / omega2);
-    if (!(std::abs(barycentre / total) < castro::scf_relax_tol * separation &&
+    if (!(std::abs(barycenter / total) < castro::scf_relax_tol * separation &&
           std::abs(separation / kepler - 1.0_rt) < tol)) {
-        amrex::Abort("SCF binary failed the barycentre or separation check");
+        amrex::Abort("SCF binary failed the barycenter or separation check");
     }
 }
 #endif

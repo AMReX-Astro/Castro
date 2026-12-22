@@ -47,3 +47,4 @@ TRUE_SDC
 WIN32
 _OPENMP
 __cplusplus
+__has_include

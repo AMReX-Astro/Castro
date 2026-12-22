@@ -143,12 +143,12 @@ and the period in seconds. For example::
    castro.rotational_period = 80.0
 
 The period takes precedence over ``problem.roche_radius_factor``. Use a
-3D Cartesian domain centered on the barycentre, zero orbital phase and
+3D Cartesian domain centered on the barycenter, zero orbital phase and
 eccentricity, and disable dynamical relaxation. Each star must have uniform
 composition (no envelope), and both share ``problem.stellar_temp``.
 The problem constructs two spherical initial models and calls
 ``scf_relaxation({mass_P, mass_S})`` with both masses in grams. The first
-star lies on the negative side of the barycentre. The problem uses the
+star lies on the negative side of the barycenter. The problem uses the
 returned separation in cm to update the stellar positions and Roche radii.
 
 SCF infers the separation axis from the location of the initial density
@@ -157,7 +157,7 @@ positions predicted by Kepler's law. SCF samples the common temperature
 from the first core and the composition from each core.
 
 The initial separation follows Kepler's law. At each trial separation,
-the barycentre determines both stellar positions. For each star SCF adds
+the barycenter determines both stellar positions. For each star SCF adds
 a temporary linear term :math:`b_i (x-x_i)` to the Bernoulli solution.
 It adjusts the Bernoulli constant and :math:`b_i` together to enforce the
 component mass and zero first moment about :math:`x_i`. Once the density
@@ -169,6 +169,6 @@ boundary. Contact and mass transfer are outside this model.
 
 Build and run ``./Castro3d.gnu.ex inputs`` in ``Exec/scf_tests/binary``
 with a serial GNU build. The C++ test uses the wdmerger stellar masks
-and final gravity field to check the component masses, barycentre and
+and final gravity field to check the component masses, barycenter and
 orbital force balance. It also checks the virial error and compares the
 separation with Kepler's law for this detached pair.
