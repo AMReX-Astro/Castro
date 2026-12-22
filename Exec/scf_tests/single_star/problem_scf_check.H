@@ -13,10 +13,9 @@ namespace {
         Real mass;
     };
 
-    spherical_model scf_reference ()
+    spherical_model scf_reference (Real rho_c)
     {
         constexpr Real pi = std::numbers::pi_v<Real>;
-        const Real rho_c = castro::scf_maximum_density;
 
         eos_t state;
         state.T = problem::temperature;
@@ -68,7 +67,7 @@ namespace {
     }
 
     void problem_scf_check (Castro& star, int finest, Real radius, Real mass,
-                            Real period, Real kinetic, Real binding, Real virial)
+                            Real peak_density, Real period, Real kinetic, Real binding, Real virial)
     {
         if (!problem::check_scf_solution) {
             return;
@@ -79,27 +78,36 @@ namespace {
             amrex::Abort("SCF equilibrium failed the virial check");
         }
 
-        if (castro::scf_initial_polar_radius < castro::scf_initial_equatorial_radius) {
+        if (castro::scf_mass > 0.0_rt &&
+            !(std::abs(mass / (castro::scf_mass * C::M_solar) - 1.0_rt) < castro::scf_relax_tol)) {
+            amrex::Abort("SCF missed the requested stellar mass");
+        }
+
+        if (period == 0.0_rt && kinetic != 0.0_rt) {
+            amrex::Abort("Stationary SCF model has nonzero rotational kinetic energy");
+        }
+
+        if (period > 0.0_rt) {
             Real rho_phi = 0.0_rt;
             for (int lev = 0; lev <= finest; ++lev) {
                 auto& level = star.getLevel(lev);
                 rho_phi += level.volProductSum(level.get_new_data(State_Type),
                                                level.get_new_data(PhiGrav_Type), URHO, 0);
             }
-            if (!(period > 0.0_rt && kinetic > 0.0_rt &&
+            if (!(period == castro::rotational_period && kinetic > 0.0_rt &&
                   std::abs(rho_phi / (2.0_rt * binding) - 1.0_rt) < 1.e-7_rt)) {
                 amrex::Abort("SCF rotating equilibrium failed the energy check");
             }
             return;
         }
 
-        const auto ref = scf_reference();
+        const auto ref = scf_reference(peak_density);
         const Real radius_error = std::abs(radius / ref.radius - 1.0_rt);
         const Real mass_error = std::abs(mass / ref.mass - 1.0_rt);
         Print() << "   Reference radius (cm): " << ref.radius << "\n"
                 << "   Reference mass (solar masses): " << ref.mass / C::M_solar << "\n"
                 << "   Relative radius error: " << radius_error << "\n"
-                << "   Relative mass error: " << mass_error << "\n";
+                << "   Relative reference mass error: " << mass_error << "\n";
         if (!(radius_error < tol && mass_error < tol)) {
             amrex::Abort("SCF radius or mass differs from the spherical reference by more than 1%");
         }
