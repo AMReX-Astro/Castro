@@ -2,16 +2,10 @@
 
 ## Unreleased
 
-  * Initialize detached white dwarf binaries in wdmerger with SCF at fixed
-    component masses and orbital period, with optional dynamical relaxation
-    during evolution (#3498).
-
-  * Pass one or two target masses in grams to `scf_relaxation({mass, ...})`.
-    SCF samples the temperature and composition from the initial stellar cores.
-    The single-star test uses `problem.mass` in solar masses and, for
-    rotating stars, `castro.rotational_period` in seconds. Remove the peak density
-    and radius inputs and correct the isothermal EOS inversion and
-    rotational energy diagnostic (#3496, #3498).
+  * Initialize single stars and detached white dwarf binaries with SCF
+    using stellar masses and an optional rotation period for single stars
+    or a fixed orbital period for binaries. Correct the isothermal
+    equilibrium calculation and rotational energy diagnostic (#3496, #3498).
 
   * Prevent out-of-bounds writes in regular and small plotfiles when
     particle counts are requested with tracer particles disabled
