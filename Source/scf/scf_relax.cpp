@@ -215,6 +215,7 @@ Castro::do_hscf_solve()
     // and then doing a multilevel gravity solve.
 
     Real radius = scf_equatorial_radius;
+    Real previous_scale = 0.0_rt;
     int ctr = 1;
 
     while (ctr <= scf_max_iterations) {
@@ -342,6 +343,7 @@ Castro::do_hscf_solve()
         // For rigid rotation psi_A = -R_A^2/2 and psi_B = 0.
         // Equal radii specify a non-rotating star.
 
+        const Real old_period = rotational_period;
         if (ratio == 1.0_rt) {
 
             rotational_period = 0.0;
@@ -417,12 +419,10 @@ Castro::do_hscf_solve()
         }
 
         Real actual_h_max = 0.0;
-        Real actual_rho_max = 0.0;
 
         for (int lev = 0; lev <= finest_level; ++lev) {
 
             actual_h_max = std::max(actual_h_max, enthalpy[lev]->max(0));
-            actual_rho_max = std::max(actual_rho_max, state_vec[lev]->max(URHO));
 
         }
 
@@ -511,15 +511,7 @@ Castro::do_hscf_solve()
 
                         // Convergence test
 
-                        // Zones only participate in this test if they have a density
-                        // that is above a certain fraction of the peak, to avoid
-                        // oscillations in low density zones stalling convergence.
-
-                        Real drho = std::abs(state_arr(i,j,k,URHO) - old_rho) / old_rho;
-
-                        if (state_arr(i,j,k,URHO) / actual_rho_max > 1.0e-3_rt) {
-                            norm = drho;
-                        }
+                        norm = std::abs(eos_state.rho - old_rho) / castro::scf_maximum_density;
                     }
 
                     return {norm};
@@ -648,7 +640,11 @@ Castro::do_hscf_solve()
 
         int is_relaxed = 0;
 
-        if (Linf_norm < scf_relax_tol) {
+        const Real scale = target_h_max / actual_h_max;
+        const Real period_change = ratio == 1.0_rt ? 0.0_rt : std::abs(old_period / rotational_period - 1.0_rt);
+
+        if (Linf_norm < scf_relax_tol && period_change < scf_relax_tol &&
+            std::abs(scale - 1.0_rt) < scf_relax_tol) {
             is_relaxed = 1;
         }
 
@@ -658,7 +654,9 @@ Castro::do_hscf_solve()
 
             std::cout << std::endl << std::endl;
             std::cout << "   Relaxation iterations completed: " << ctr << std::endl;
-            std::cout << "   L-infinity norm of residual (relative to old state): " << Linf_norm << std::endl;
+            std::cout << "   Maximum density change / peak density: " << Linf_norm << std::endl;
+            std::cout << "   Enthalpy scale: " << scale << std::endl;
+            std::cout << "   Equatorial radius (cm): " << radius << std::endl;
             std::cout << "   Rotational period (s): " << rotational_period << std::endl;
             std::cout << "   Kinetic energy: " << kin_eng << std::endl;
             std::cout << "   Potential energy: " << pot_eng << std::endl;
@@ -675,13 +673,27 @@ Castro::do_hscf_solve()
         }
 
         if (is_relaxed == 1) {
-            break;
+            return;
+        }
+
+        // At fixed shape and central density the potential scales as R^2.
+        // Wait until the change in the scale estimate is small compared
+        // with the correction. Repeated corrections while the density is
+        // still responding to the previous radius can overshoot the box.
+        constexpr Real settling_fraction = 0.1_rt;
+        if (previous_scale > 0.0_rt &&
+            std::abs(scale - previous_scale) < settling_fraction * std::abs(scale - 1.0_rt)) {
+            radius *= std::sqrt(scale);
+            previous_scale = 0.0_rt;
+        } else {
+            previous_scale = scale;
         }
 
         ctr++;
 
     }
 
+    amrex::Abort("SCF failed to converge within castro.scf_max_iterations");
 }
 #endif
 #endif
