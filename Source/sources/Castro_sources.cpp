@@ -105,7 +105,8 @@ Castro::do_sources(
 #ifdef MHD
                 MultiFab& Bx, MultiFab& By, MultiFab& Bz,
 #endif
-                MultiFab& source, MultiFab& state_old, MultiFab& state_new, Real time, Real dt, bool apply_to_state)
+                MultiFab& source, MultiFab& state_old, MultiFab& state_new, Real time, Real dt,
+                bool apply_to_state, bool fill_ghost)
 {
 
     BL_PROFILE("Castro::do_sources()");
@@ -133,11 +134,8 @@ Castro::do_sources(
                      state_new, time, 0);
     }
 
-    // Fill the ghost cells (but only for CTU; the time would not be correct for true SDC, so
-    // the FillPatch is handled separately in the SDC advance).
-
-    if (castro::time_integration_method == CornerTransportUpwind ||
-        castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+    // True SDC fills its own ghosts at the appropriate node time.
+    if (fill_ghost) {
         AmrLevel::FillPatch(*this, source, source.nGrow(), time, Source_Type, 0, NSRC);
     }
 
@@ -184,12 +182,15 @@ Castro::do_sources (Real time, Real dt, bool old_time, bool apply_to_state)
     MultiFab& Bz_old = old_time ? get_old_data(Mag_Type_z) : get_new_data(Mag_Type_z);
 #endif
 
+    // Tracing and shock detection read old-time ghosts. The corrector uses
+    // only valid cells, and fine levels and the predictor fill their own ghosts.
+    const bool fill_ghost = old_time;
     do_sources(
 #ifdef MHD
                    Bx_old, By_old, Bz_old,
 #endif
                    source, state_in, S_new, time, dt,
-                   apply_to_state);
+                   apply_to_state, fill_ghost);
 
     return status;
 }
