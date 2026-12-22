@@ -1,4 +1,3 @@
 ambient_dens          real    1.e-8_rt    y
 temperature           real    1.e7_rt     y
-check_scf_solution   bool    false       y
 initial_radius        real    1.e9_rt     y

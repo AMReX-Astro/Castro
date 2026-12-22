@@ -69,10 +69,6 @@ namespace {
     void problem_scf_check (Castro& star, int finest, Real radius, Real mass,
                             Real peak_density, Real period, Real kinetic, Real binding, Real virial)
     {
-        if (!problem::check_scf_solution) {
-            return;
-        }
-
         constexpr Real tol = 0.01_rt;
         if (!(binding < 0.0_rt && virial < tol)) {
             amrex::Abort("SCF equilibrium failed the virial check");

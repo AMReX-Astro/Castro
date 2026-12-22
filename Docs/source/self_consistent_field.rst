@@ -190,9 +190,8 @@ and the absolute deviation of the scale factor from unity.
 Checking a single star
 ----------------------
 
-In ``Exec/scf_tests/single_star``, set ``problem.check_scf_solution=1`` to
-check the converged model in C++. The ``inputs_helm_nonrotating.test``
-case enables this check. For a spherical Helmholtz model the test integrates
+The ``Exec/scf_tests/single_star`` problem automatically checks each
+converged model. For a spherical Helmholtz model the test integrates
 hydrostatic balance using the EOS pressure derivative at fixed temperature.
 For an index-one polytrope it uses the analytic Lane-Emden mass and radius.
 The relative errors in mass and radius and the virial error must each be
