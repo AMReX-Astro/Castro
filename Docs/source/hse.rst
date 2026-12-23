@@ -121,7 +121,7 @@ HSE
 For hydrostatic boundary conditions, we follow the method from
 :cite:`ppm-hse`.  Essentially, this starts with the last
 zone inside of the boundary and integrates HSE into the ghost cells,
-keeping the density either constant or extrapolating it.  Together
+holding the temperature fixed or extrapolating it.  Together
 the discretized HSE equation and the EOS yield the density and pressure
 in the ghost cells.
 
@@ -132,6 +132,14 @@ in the ghost cells.
 To enable this, we set the appropriate boundary's ``xl_ext_bc_type``, ``xr_ext_bc_type``,
 ``yl_ext_bc_type``, ``yr_ext_bc_type``, ``zl_ext_bc_type``,
 ``zr_ext_bc_type`` to ``1``.
+
+For example, to use an HSE boundary at the upper :math:`z` face with
+periodic :math:`x` and :math:`y` boundaries, set
+
+.. code-block:: ini
+
+   castro.hi_bc = 0 0 1
+   castro.zr_ext_bc_type = 1
 
 We then control the behavior via the following options.
 
