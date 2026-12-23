@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Specialize CTU transverse corrections on castro.transverse_use_eos
+    so the default kernels omit the EOS calculation. (PR number pending.)
+
   * Combine mass, momentum, center-of-mass and energy sums in one pass
     per level and batch species mass diagnostics (PR number pending).
 
