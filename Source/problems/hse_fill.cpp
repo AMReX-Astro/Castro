@@ -1,4 +1,5 @@
 #include <AMReX_BLFort.H>
+#include <AMReX_GpuBuffer.H>
 #include <Castro.H>
 #include <runtime_parameters.H>
 #include <ext_bc_types.H>
@@ -30,6 +31,26 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     auto dx = geom.CellSizeArray();
 
+#ifdef AMREX_USE_GPU
+    // Share one failure flag across the HSE faces of this box.  Most
+    // fills need no HSE integration, so allocate it on the first launch.
+    enum : int { success, xlo, xhi, ylo, yhi, zlo, zhi };
+    Gpu::Buffer<int> failure;
+
+    // On the first call, initialize the flag to success and queue the
+    // copy on the same stream as the HSE kernels.  Each subsequent
+    // call returns the same device pointer without resetting the flag.
+    // Atomic::CAS lets only the first failing column replace success
+    // with its face identifier.
+    auto failure_flag = [&failure] () {
+        if (failure.empty()) {
+            failure.push_back(success);
+            return failure.copyToDeviceAsync();
+        }
+        return failure.data();
+    };
+#endif
+
     //
     // x boundaries
     //
@@ -47,6 +68,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
             Box gbx(IntVect(AMREX_D_DECL(domlo[0]-1, lo[1], lo[2])),
                     IntVect(AMREX_D_DECL(domlo[0]-1, hi[1], hi[2])));
 
+#ifdef AMREX_USE_GPU
+            auto* failed_face = failure_flag();
+#endif
             amrex::ParallelFor(gbx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
@@ -112,7 +136,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         }
                     }
 
-                    [[maybe_unused]] bool converged_hse = false;
+                    bool converged_hse = false;
 
                     Real p_want;
                     Real drho;
@@ -151,8 +175,10 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                     }
 
-#ifndef AMREX_USE_GPU
-                    if (! converged_hse) {
+                    if (!converged_hse) {
+#ifdef AMREX_USE_GPU
+                        Gpu::Atomic::CAS<int>(failed_face, success, xlo);
+#else
                         std::cout << "ii, j, k, domlo[0]: " << ii << " " << j << " " << k << " " << domlo[0] << std::endl;
                         std::cout << "p_want:    " << p_want << std::endl;
                         std::cout << "dens_zone: " << dens_zone << std::endl;
@@ -163,8 +189,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         std::cout << "   dens: " << adv(ii,j,k,URHO) << std::endl;
                         std::cout << "   temp: " << adv(ii,j,k,UTEMP) << std::endl;
                         amrex::Error("ERROR in bc_ext_fill_nd: failure to converge in -X BC");
-                   }
 #endif
+                        return;
+                    }
 
                    // velocity
 
@@ -243,6 +270,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
             Box gbx(IntVect(AMREX_D_DECL(domhi[0]+1, lo[1], lo[2])),
                     IntVect(AMREX_D_DECL(domhi[0]+1, hi[1], hi[2])));
 
+#ifdef AMREX_USE_GPU
+            auto* failed_face = failure_flag();
+#endif
             amrex::ParallelFor(gbx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
@@ -304,7 +334,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         }
                     }
 
-                    [[maybe_unused]] bool converged_hse = false;
+                    bool converged_hse = false;
 
                     Real p_want;
                     Real drho;
@@ -342,8 +372,10 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                     }
 
-#ifndef AMREX_USE_GPU
-                   if (! converged_hse) {
+                   if (!converged_hse) {
+#ifdef AMREX_USE_GPU
+                       Gpu::Atomic::CAS<int>(failed_face, success, xhi);
+#else
                        std::cout << "ii, j, k, domhi[0]: " << ii << " " << j << " " << k << " " << domhi[0] << std::endl;
                        std::cout << "p_want:    " << p_want << std::endl;
                        std::cout << "dens_zone: " << dens_zone << std::endl;
@@ -354,8 +386,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                        std::cout << "   dens: " << adv(ii,j,k,URHO) << std::endl;
                        std::cout << "   temp: " << adv(ii,j,k,UTEMP) << std::endl;
                        amrex::Error("ERROR in bc_ext_fill_nd: failure to converge in +X BC");
-                   }
 #endif
+                       return;
+                   }
 
                    // velocity
 
@@ -439,6 +472,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
             Box gbx(IntVect(AMREX_D_DECL(lo[0], domlo[1]-1, lo[2])),
                     IntVect(AMREX_D_DECL(hi[0], domlo[1]-1, hi[2])));
 
+#ifdef AMREX_USE_GPU
+            auto* failed_face = failure_flag();
+#endif
             amrex::ParallelFor(gbx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
@@ -501,7 +537,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         }
                     }
 
-                    [[maybe_unused]] bool converged_hse = false;
+                    bool converged_hse = false;
 
                     Real p_want;
                     Real drho;
@@ -540,8 +576,10 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                     }
 
-#ifndef AMREX_USE_GPU
-                   if (! converged_hse) {
+                   if (!converged_hse) {
+#ifdef AMREX_USE_GPU
+                       Gpu::Atomic::CAS<int>(failed_face, success, ylo);
+#else
                        std::cout << "i, jj, k, domlo[1]: " << i << " " << jj << " " << k << " " << domlo[1] << std::endl;
                        std::cout << "p_want:    " << p_want << std::endl;
                        std::cout << "dens_zone: " << dens_zone << std::endl;
@@ -552,8 +590,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                        std::cout << "   dens: " << adv(i,jj,k,URHO) << std::endl;
                        std::cout << "   temp: " << adv(i,jj,k,UTEMP) << std::endl;
                        amrex::Error("ERROR in bc_ext_fill_nd: failure to converge in -Y BC");
-                   }
 #endif
+                       return;
+                   }
 
                    // velocity
 
@@ -633,6 +672,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
             Box gbx(IntVect(AMREX_D_DECL(lo[0], domhi[1]+1, lo[2])),
                     IntVect(AMREX_D_DECL(hi[0], domhi[1]+1, hi[2])));
 
+#ifdef AMREX_USE_GPU
+            auto* failed_face = failure_flag();
+#endif
             amrex::ParallelFor(gbx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
@@ -694,7 +736,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         }
                     }
 
-                    [[maybe_unused]] bool converged_hse = false;
+                    bool converged_hse = false;
 
                     Real p_want;
                     Real drho;
@@ -732,8 +774,10 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                     }
 
-#ifndef AMREX_USE_GPU
-                   if (! converged_hse) {
+                   if (!converged_hse) {
+#ifdef AMREX_USE_GPU
+                       Gpu::Atomic::CAS<int>(failed_face, success, yhi);
+#else
                        std::cout << "i, jj, k, domhi[1]: " << i << " " << jj << " " << k << " " << domhi[1] << std::endl;
                        std::cout << "p_want:    " << p_want << std::endl;
                        std::cout << "dens_zone: " << dens_zone << std::endl;
@@ -744,8 +788,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                        std::cout << "   dens: " << adv(i,jj,k,URHO) << std::endl;
                        std::cout << "   temp: " << adv(i,jj,k,UTEMP) << std::endl;
                        amrex::Error("ERROR in bc_ext_fill_nd: failure to converge in +Y BC");
-                   }
 #endif
+                       return;
+                   }
 
                    // velocity
 
@@ -828,6 +873,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
             Box gbx(IntVect(AMREX_D_DECL(lo[0], lo[1], domlo[2]-1)),
                     IntVect(AMREX_D_DECL(hi[0], hi[1], domlo[2]-1)));
 
+#ifdef AMREX_USE_GPU
+            auto* failed_face = failure_flag();
+#endif
             amrex::ParallelFor(gbx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
@@ -890,7 +938,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         }
                     }
 
-                    [[maybe_unused]] bool converged_hse = false;
+                    bool converged_hse = false;
 
                     Real p_want;
                     Real drho;
@@ -929,8 +977,10 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                     }
 
-#ifndef AMREX_USE_GPU
-                   if (! converged_hse) {
+                   if (!converged_hse) {
+#ifdef AMREX_USE_GPU
+                       Gpu::Atomic::CAS<int>(failed_face, success, zlo);
+#else
                        std::cout << "i, j, kk, domlo[2]: " << i << " " << j << " " << kk << " " << domlo[2] << std::endl;
                        std::cout << "p_want:    " << p_want << std::endl;
                        std::cout << "dens_zone: " << dens_zone << std::endl;
@@ -941,8 +991,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                        std::cout << "   dens: " << adv(i,j,kk,URHO) << std::endl;
                        std::cout << "   temp: " << adv(i,j,kk,UTEMP) << std::endl;
                        amrex::Error("ERROR in bc_ext_fill_nd: failure to converge in -Z BC");
-                   }
 #endif
+                       return;
+                   }
 
                    // velocity
 
@@ -1019,6 +1070,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
             Box gbx(IntVect(AMREX_D_DECL(lo[0], lo[1], domhi[2]+1)),
                     IntVect(AMREX_D_DECL(hi[0], hi[1], domhi[2]+1)));
 
+#ifdef AMREX_USE_GPU
+            auto* failed_face = failure_flag();
+#endif
             amrex::ParallelFor(gbx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
@@ -1081,7 +1135,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         }
                     }
 
-                    [[maybe_unused]] bool converged_hse = false;
+                    bool converged_hse = false;
 
                     Real p_want;
                     Real drho;
@@ -1119,8 +1173,10 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                     }
 
-#ifndef AMREX_USE_GPU
-                   if (! converged_hse) {
+                   if (!converged_hse) {
+#ifdef AMREX_USE_GPU
+                       Gpu::Atomic::CAS<int>(failed_face, success, zhi);
+#else
                        std::cout << "i, j, kk, domhi[2]: " << i << " " << j << " " << kk << " " << domhi[2] << std::endl;
                        std::cout << "p_want:    " << p_want << std::endl;
                        std::cout << "dens_zone: " << dens_zone << std::endl;
@@ -1131,8 +1187,9 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                        std::cout << "   dens: " << adv(i,j,kk,URHO) << std::endl;
                        std::cout << "   temp: " << adv(i,j,kk,UTEMP) << std::endl;
                        amrex::Error("ERROR in bc_ext_fill_nd: failure to converge in +Z BC");
-                   }
 #endif
+                       return;
+                   }
 
                    // velocity
 
@@ -1199,4 +1256,18 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
     }
 #endif
 
+#ifdef AMREX_USE_GPU
+    // An empty buffer means no HSE kernel ran for this box.  Otherwise,
+    // copyToHost() waits for all the face kernels on this stream and
+    // returns the flag on the host.  The face names follow the enum
+    // order above, with index 0 reserved for success.
+    if (!failure.empty()) {
+        const int face = *failure.copyToHost();
+        if (face != success) {
+            constexpr const char* names[] = {"", "-X", "+X", "-Y", "+Y", "-Z", "+Z"};
+            amrex::Error(std::string("ERROR in bc_ext_fill_nd: failure to converge in ") +
+                         names[face] + " BC");
+        }
+    }
+#endif
 }
