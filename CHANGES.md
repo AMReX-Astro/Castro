@@ -5,6 +5,9 @@
   * Combine mass, momentum, center-of-mass and energy sums in one pass
     per level and batch species mass diagnostics (PR number pending).
 
+  * Skip redundant new-time source ghost fills during CTU and simplified
+    SDC advances (follow-up to #3487, PR number pending).
+
   * Implement the +z hydrostatic boundary condition on CPUs and GPUs
     (#3228, PR number pending).
 

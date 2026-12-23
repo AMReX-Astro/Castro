@@ -38,6 +38,7 @@
 /// @param dt       the timestep to advance (e.g., go from time to
 ///                    time + dt)
 /// @param apply_to_state   whether to apply the source to state_new
+/// @param fill_ghost   fill source ghost cells for tracing or shock detection
 ///
     void do_sources(
 #ifdef MHD
@@ -47,7 +48,8 @@
 #endif
                         amrex::MultiFab& source,
                         amrex::MultiFab& state_old, amrex::MultiFab& state_new,
-                        amrex::Real time, amrex::Real dt, bool apply_to_state = true);
+                        amrex::Real time, amrex::Real dt, bool apply_to_state = true,
+                        bool fill_ghost = false);
 
 
 ///
