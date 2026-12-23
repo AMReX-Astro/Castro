@@ -97,6 +97,9 @@ problems are:
    * ``BrioWu``: the Brio Wu shock tube problem as described in :cite:`briowu`.  This is a standard
      test problem used in many MHD code papers (e.g. :cite:`athena`).
 
+   * ``CircularAlfven`` evolves a finite-amplitude, circularly polarized Alfvén
+     wave for one period to measure convergence :cite:`GS2008`.
+
    * ``DaiWoodward``: a shock tube problem described in :cite:`Dai_1998`
 
    * ``FastRarefaction``: a shock tube problem dominated by kinetic energy, as described in :cite:`miniati_martin`

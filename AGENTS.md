@@ -159,8 +159,10 @@ Full parameter reference: https://amrex-astro.github.io/Castro/docs/inputs.html
 
 1. Confirm you are on a task-specific branch that tracks `development` cleanly.
 2. Identify the physics module (`Source/<module>/`) and a representative problem (`Exec/`) before writing any code.
-3. Build with: `cd Exec/<group>/<problem> && make -j4` using the correct `DIM`, `COMP`, and `USE_*` flags. Run `make clean` first if the existing executable is significantly older than recent source changes.
-4. Use `amrex::Real`, `amrex::ParallelFor`, and named state indices — not raw types or loops.
-5. Update `Make.package` when adding new source files.
-6. Update `CHANGES.md` and relevant `Docs/source/` RST files when the change is user-visible.
-7. Capture unresolved work and test commands in `agent-notes/` so future agents can pick up where you left off.
+3. Build with: `cd Exec/<group>/<problem> && make -j4 TEST=TRUE` using the correct `DIM`, `COMP`, and `USE_*` flags. Run `make clean` first if the existing executable is significantly older than recent source changes.
+4. Run add tests with `amrex.fpe_trap_invalid=1` to catch floating point exceptions
+5. Use `amrex::Real`, `amrex::ParallelFor`, and named state indices — not raw types or loops.
+6. Update `Make.package` when adding new source files.
+7. Update `CHANGES.md` and relevant `Docs/source/` RST files when the change is user-visible.  Use an ``Unreleased``
+   section for changes since the last release (tag)
+8. Capture unresolved work and test commands in `agent-notes/` so future agents can pick up where you left off.

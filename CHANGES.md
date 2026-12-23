@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+  * Combine mass, momentum, center-of-mass and energy sums in one pass
+    per level and batch species mass diagnostics (PR number pending).
+
+  * Skip redundant new-time source ghost fills during CTU and simplified
+    SDC advances (follow-up to #3487, PR number pending).
+
+  * Implement the +z hydrostatic boundary condition on CPUs and GPUs
+    (#3228, PR number pending).
+
+  * Skip timestamp setup when tracer particles are disabled and compute
+    tracer velocities without modifying the FillPatch density
+    (#3225, #3226, PR number pending).
+
+  * Prevent out-of-bounds writes in regular and small plotfiles when
+    particle counts are requested with tracer particles disabled
+    (#3241, PR number pending).
+
+  * Correct the plus polarization of gravitational-wave strain by removing
+    the full quadrupole trace (#3237, PR number pending).
+
+  * Follow AMR level changes during SCF relaxation and use the newly solved
+    gravitational potential for energy and virial diagnostics
+    (#3254, #3255, PR number pending).
+
+  * Fill magnetic ghost cells before computing initial MHD sources to
+    prevent out-of-bounds reads introduced by #3487. (PR number pending.)
+
+  * Fix a regression from #3487 that caused true SDC stages to read
+    uninitialized new-time gravity. (PR number pending.)
+
+  * Store full sources at both time levels for consistent AMR interpolation;
+    separate source update corrections and lagged prediction, preserving
+    source history in predictor checkpoints (format version 13).
+    (PR number pending.)
+
+  * Fix double-counting of pressure work in the MHD predictor by using
+    HLLD face states for the internal energy update (issue #3450).
+
 ## 26.12
 
   * some makefile / build system fixes (#3423)

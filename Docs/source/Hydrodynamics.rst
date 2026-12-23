@@ -1012,16 +1012,16 @@ parameters apply:
    Glaz, & Ferguson manuscript (it also appears in :cite:`pember:1996`),
    as described in the original Castro paper :cite:`castro_I`.
 
-   The Colella & Glaz solver is iterative, and two runtime parameters are used
+   The Colella & Glaz solver is iterative, and three runtime parameters are used
    to control its behavior:
 
-   -  ``castro.cg_maxiter`` : number of iterations for CG algorithm
+   -  ``castro.riemann_shock_maxiter`` : number of iterations for CG algorithm
       (Integer; default: 12)
 
-   -  ``castro.cg_tol`` : tolerance for CG solver when solving
+   -  ``castro.riemann_pstar_tol`` : tolerance for CG solver when solving
       for the “star” state (Real; default: 1.0e-5)
 
-   -  ``castro.cg_blend`` : this controls what happens if the root
+   -  ``castro.riemann_cg_blend`` : this controls what happens if the root
       finding in the CG solver fails. There is a nonlinear equation to find
       the pressure in the *star* region from the jump conditions for a
       shock (this is the two-shock approximation—the left and right states
@@ -1037,9 +1037,11 @@ parameters apply:
          through on the remainder of the Riemann solve. This is almost like
          dropping down to the CGF solver. The p-star used is very approximate.
 
-      -  2 : switch to bisection and do an additional cg_maxiter
-         iterations to find the root. Sometimes this can work where the
-         secant method fails.
+      -  2 : on CPU builds, use the pressure range of the last six secant
+         iterates (all five when ``castro.riemann_shock_maxiter = 5``).
+         If an endpoint is the root, use it directly. Otherwise the residuals
+         must have opposite signs or the solver reports an error. Bisection
+         takes at most ``5 * castro.riemann_shock_maxiter`` iterations.
 
 -  ``castro.hybrid_riemann`` : switch to an HLL Riemann solver when we are
    in a zone with a shock (0 or 1; default 0)
