@@ -580,17 +580,19 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
             } // end do_hydro
 
 #ifdef DIFFUSION
-            // add a diffusive flux
-            cond.resize(obx, 1);
-            auto cond_arr = cond.array();
+            // Thermal diffusion can run independently of hydrodynamics.
+            if (diffuse_temp) {
+                cond.resize(obx, 1);
+                auto cond_arr = cond.array();
 
-            fill_temp_cond(obx, Sborder.array(mfi), cond_arr);
+                fill_temp_cond(obx, Sborder.array(mfi), cond_arr);
 
-            const Box& nbx = amrex::surroundingNodes(bx, idir);
+                const Box& nbx = amrex::surroundingNodes(bx, idir);
 
-            mol_diffusive_flux(nbx, idir,
-                               uin_arr, cond_arr,
-                               flux[idir].array());
+                mol_diffusive_flux(nbx, idir,
+                                   uin_arr, cond_arr,
+                                   flux[idir].array());
+            }
 #endif
 
           } // end idir loop

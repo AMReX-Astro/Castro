@@ -132,9 +132,8 @@ Castro::do_advance_sdc (Real time,
                     }
 
                 } else {
-                    // there is a ghost cell fill hidden in diffusion, so we need
-                    // to pass in the time associate with Sborder
-                    do_sources(old_source, Sborder, Sborder, cur_time, dt, apply_sources_to_state);
+                    // Sborder was filled at cur_time, but represents the state at node_time.
+                    do_sources(old_source, Sborder, Sborder, node_time, dt, apply_sources_to_state);
                 }
 
                 // note: we don't need a FillPatch on the sources, since they

@@ -2,16 +2,29 @@
 
 ## Unreleased
 
-  * Initialize single stars and detached, corotating stellar systems with
-    SCF using masses measured from the initial model and a specified
-    rotation period. Correct the isothermal
-    equilibrium calculation and rotational energy diagnostic (#3496, #3498).
+  * Initialize single stars and detached, corotating systems with SCF
+    using masses measured from the initial model and a specified rotation
+    period. Correct the isothermal equilibrium calculation and rotational
+    energy diagnostic (#3496, #3498).
+
+  * Combine mass, momentum, center-of-mass and energy sums in one pass
+    per level and batch species mass diagnostics (PR number pending).
+
+  * Skip redundant new-time source ghost fills during CTU and simplified
+    SDC advances (follow-up to #3487, PR number pending).
+
+  * Implement the +z hydrostatic boundary condition on CPUs and GPUs
+    (#3228, PR number pending).
+
+  * Skip timestamp setup when tracer particles are disabled and compute
+    tracer velocities without modifying the FillPatch density
+    (#3225, #3226, PR number pending).
 
   * Prevent out-of-bounds writes in regular and small plotfiles when
     particle counts are requested with tracer particles disabled
     (#3241, PR number pending).
 
-* Correct the plus polarization of gravitational-wave strain by removing
+  * Correct the plus polarization of gravitational-wave strain by removing
     the full quadrupole trace (#3237, PR number pending).
 
   * Follow AMR level changes during SCF relaxation and use the newly solved
