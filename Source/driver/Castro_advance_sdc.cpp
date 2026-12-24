@@ -76,15 +76,24 @@ Castro::do_advance_sdc (Real time,
         // work for multilevel.
         MultiFab::Copy(S_new, *(k_new[m]), 0, 0, S_new.nComp(), 0);
         clean_state(S_new, cur_time, 0);
-        expand_state(Sborder, cur_time, NUM_GROW);
 
+        const bool skip_initial_node = (m == 0 && sdc_iteration > 0);
+        if (do_hydro && !skip_initial_node) {
+            check_for_cfl_violation(S_new, dt);
+        }
+
+        expand_state(Sborder, cur_time, NUM_GROW);
 
         // the next chunk of code constructs the advective term for the
         // current node, m.  First we get the sources, then full hydro
         // source term from the MOL driver.  Note, for m = 0, we only have
         // to do all of this the first iteration, since that state never
         // changes
-        if (!(sdc_iteration > 0 && m == 0) &&
+        //
+        // The CFL check above uses the cleaned state at each updated
+        // node, including the final node of the last iteration, where
+        // we skip the advective term because the step is complete.
+        if (!skip_initial_node &&
             !(sdc_iteration == sdc_order+sdc_extra-1 && m == SDC_NODES-1)) {
 
             // Construct the "old-time" sources from Sborder.  Since we are
@@ -155,11 +164,6 @@ Castro::do_advance_sdc (Real time,
                 cons_to_prim_fourth(time);
             } else {
                 cons_to_prim(time);
-            }
-
-            if (do_hydro) {
-                // Check for CFL violations.
-                check_for_cfl_violation(S_old, dt);
             }
 
             // construct the update for the current stage -- this fills
