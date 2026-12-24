@@ -27,12 +27,11 @@ namespace scf {
         bool converged{};
     };
 
-    using LevelData = Vector<std::unique_ptr<MultiFab>>;
+    using LevelData = Vector<MultiFab>;
 
     struct Star {
         Real target_mass{};
         Real center{};
-        Real cutoff{};
         Real bernoulli{};
         Real acceleration{};
         Real previous_acceleration{};
@@ -117,16 +116,25 @@ namespace scf {
         }
     }
 
+    /// Position relative to the origin of the rotating frame.
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    GpuArray<Real, 3> relative_position (int i, int j, int k, const GeometryData& geomdata)
+    {
+        GpuArray<Real, 3> r{};
+        position(i, j, k, geomdata, r);
+        for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+            r[d] -= problem::center[d];
+        }
+        return r;
+    }
+
     /// Store the negative effective potential inside the star's cutoff.
-    Real effective_potential (Castro& base, const LevelData& state_vec, LevelData& neg_phi_eff,
+    Real effective_potential (Castro& base, const LevelData& rho_old, LevelData& neg_phi_eff,
                               int axis, Real offset, Real cutoff)
     {
-        const int finest_level = static_cast<int>(state_vec.size()) - 1;
-        for (int lev = 0; lev <= finest_level; ++lev) {
+        for (int lev = 0; lev < rho_old.size(); ++lev) {
 
             auto geomdata = base.getLevel(lev).Geom().data();
-
-            neg_phi_eff[lev]->setVal(0.0);
 
             const auto& phi = base.getLevel(lev).get_new_data(PhiGrav_Type);
 #ifdef _OPENMP
@@ -136,8 +144,8 @@ namespace scf {
 
                 const Box& bx = mfi.tilebox();
 
-                auto state_arr = (*state_vec[lev]).const_array(mfi);
-                auto neg_phi_eff_arr = (*neg_phi_eff[lev])[mfi].array();
+                const auto rho = rho_old[lev].const_array(mfi);
+                const auto neg_phi_eff_arr = neg_phi_eff[lev].array(mfi);
                 auto phi_arr = phi.const_array(mfi);
 
                 amrex::ParallelFor(bx,
@@ -145,21 +153,14 @@ namespace scf {
                 {
                     const auto coord = geomdata.Coord();
 
-                    // The Bernoulli equation says that energy is conserved:
-                    // enthalpy + gravitational potential + rotational potential = const
-
-                    GpuArray<Real, 3> r = {0.0};
-                    position(i, j, k, geomdata, r);
-                    for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-                        r[n] -= problem::center[n];
-                    }
+                    auto r = relative_position(i, j, k, geomdata);
 
                     auto omega = get_omega_vec(geomdata, j);
                     // Beyond the star the centrifugal term can make H positive again.
                     const Real phi_rot = do_rotation ? rotational_potential(r, omega, coord) : 0.0_rt;
                     r[axis] -= offset;
                     const Real r2 = r[0]*r[0] + r[1]*r[1] + r[2]*r[2];
-                    if (state_arr(i,j,k,URHO) == 0.0_rt || r2 > cutoff * cutoff) {
+                    if (rho(i,j,k) == 0.0_rt || r2 > cutoff * cutoff) {
                         neg_phi_eff_arr(i,j,k) = std::numeric_limits<Real>::lowest();
                         return;
                     }
@@ -171,12 +172,9 @@ namespace scf {
 
         }
 
-        Real potential_depth = 0.0;
-
-        for (int lev = 0; lev <= finest_level; ++lev) {
-
-            potential_depth = std::max(potential_depth, neg_phi_eff[lev]->max(0));
-
+        Real potential_depth = 0.0_rt;
+        for (const auto& phi : neg_phi_eff) {
+            potential_depth = std::max(potential_depth, phi.max(0));
         }
 
         if (!(potential_depth > 0.0_rt)) {
@@ -186,10 +184,9 @@ namespace scf {
     }
 
     /// Evaluate the density, mass, first moment and their derivatives at fixed potential.
-    void evaluate_trial (Castro& base, const LevelData& state_vec, const LevelData& neg_phi_eff,
+    void evaluate_trial (Castro& base, const LevelData& rho_old, const LevelData& neg_phi_eff,
                          Vector<Star>& stars, int star, int axis)
     {
-        const int finest_level = static_cast<int>(state_vec.size()) - 1;
         auto& component = stars[star];
         const Real offset = component.center;
         const bool pair = stars.size() == 2;
@@ -217,10 +214,10 @@ namespace scf {
         component.volume = 0.0_rt;
         component.edge = 0.0_rt;
 
-        for (int lev = 0; lev <= finest_level; ++lev) {
+        for (int lev = 0; lev < rho_old.size(); ++lev) {
 
             const auto geomdata = base.getLevel(lev).Geom().data();
-            const auto& initial = base.getLevel(lev).get_new_data(State_Type);
+            auto& state = base.getLevel(lev).get_new_data(State_Type);
             ReduceOps<ReduceOpMax, ReduceOpSum, ReduceOpSum, ReduceOpMax, ReduceOpSum, ReduceOpMax,
                       ReduceOpSum, ReduceOpSum, ReduceOpSum> reduce_op;
             ReduceData<Real, Real, Real, Real, Real, Real, Real, Real, Real> reduce_data(reduce_op);
@@ -229,13 +226,13 @@ namespace scf {
 #ifdef _OPENMP
 #pragma omp parallel
 #endif
-            for (MFIter mfi((*state_vec[lev]), TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            for (MFIter mfi(state, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
 
                 const Box& bx = mfi.tilebox();
 
-                auto neg_phi_eff_arr = (*neg_phi_eff[lev])[mfi].array();
-                auto state_arr = (*state_vec[lev])[mfi].array();
-                const auto old_state = initial.const_array(mfi);
+                const auto neg_phi_eff_arr = neg_phi_eff[lev].const_array(mfi);
+                const auto state_arr = state.array(mfi);
+                const auto old_density = rho_old[lev].const_array(mfi);
 
                 reduce_op.eval(bx, reduce_data,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
@@ -243,19 +240,14 @@ namespace scf {
                     Real norm = 0.0;
                     Real dm = 0.0_rt, dmdc = 0.0_rt, rho = 0.0_rt, dv = 0.0_rt, extent = 0.0_rt;
 
-                    GpuArray<Real, 3> r{};
-                    position(i, j, k, geomdata, r);
-                    for (int d = 0; d < AMREX_SPACEDIM; ++d) {
-                        r[d] -= problem::center[d];
-                    }
+                    auto r = relative_position(i, j, k, geomdata);
                     const bool belongs = !pair || (r[axis] > split) == (star == 1);
                     r[axis] -= offset;
                     const Real x = r[axis];
 
                     // Masked coarse cells will be filled by averaging down.
-                    if (belongs && state_arr(i,j,k,URHO) > 0.0) {
-
-                        Real old_rho = old_state(i,j,k,URHO);
+                    const Real old_rho = old_density(i,j,k);
+                    if (belongs && old_rho > 0.0_rt) {
 
                         const Real H = bernoulli + neg_phi_eff_arr(i,j,k) + accel * x;
 
@@ -370,7 +362,7 @@ namespace scf {
     }
 
     /// Solve the stellar constraints while the gravitational potential stays fixed.
-    void solve_bernoulli (Castro& base, const LevelData& state_vec, const LevelData& neg_phi_eff,
+    void solve_bernoulli (Castro& base, const LevelData& rho_old, const LevelData& neg_phi_eff,
                           Vector<Star>& stars, int star, int axis,
                           Real potential_depth, bool first_iteration)
     {
@@ -384,7 +376,7 @@ namespace scf {
         }
 
         for (int iter = 1; ; ++iter) {
-            evaluate_trial(base, state_vec, neg_phi_eff, stars, star, axis);
+            evaluate_trial(base, rho_old, neg_phi_eff, stars, star, axis);
             if (std::abs(component.mass / component.target_mass - 1.0_rt) < 0.1_rt * scf_relax_tol &&
                 (!pair || std::abs(component.moment) < 1.e-5_rt * scf_relax_tol * component.target_mass * separation(stars))) {
                 ParallelDescriptor::ReduceRealMax(component.peak);
@@ -454,11 +446,7 @@ namespace scf {
                     if ((!mask_arr || mask_arr(i,j,k) > 0.0_rt) && state_arr(i,j,k,URHO) > 0.0_rt) {
                         const auto coord = geomdata.Coord();
 
-                        GpuArray<Real, 3> r = {0.0};
-                        position(i, j, k, geomdata, r);
-                        for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-                            r[n] -= problem::center[n];
-                        }
+                        auto r = relative_position(i, j, k, geomdata);
 
                         Real dV = geometry_util::volume(i, j, k, geomdata);
                         dM = (state_arr(i,j,k,URHO) - rho_surface) * dV;
@@ -597,15 +585,22 @@ namespace scf {
         return axis;
     }
 
-    /// Limit the integration to the central potential well.
-    Real radial_limit (const Geometry& geom, Real corotation)
+    /// Keep the integration inside the domain, corotation and the binary midpoint.
+    Real radial_limit (const Geometry& geom, const Vector<Star>& stars, int star, int axis)
     {
-        Real limit = corotation;
+        Real limit = corotation_radius(stars);
+        if (stars.size() == 2) {
+            limit = std::min(limit, 0.5_rt * separation(stars));
+        }
         for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+            const Real x = problem::center[d] + (d == axis ? stars[star].center : 0.0_rt);
             if (!(geom.IsRZ() && d == 0)) {
-                limit = std::min(limit, problem::center[d] - geom.ProbLo(d));
+                limit = std::min(limit, x - geom.ProbLo(d));
             }
-            limit = std::min(limit, geom.ProbHi(d) - problem::center[d]);
+            limit = std::min(limit, geom.ProbHi(d) - x);
+        }
+        if (!(limit > 0.0_rt)) {
+            amrex::Abort("SCF stellar center lies outside the domain. Enlarge the domain.");
         }
         return limit;
     }
@@ -614,50 +609,27 @@ namespace scf {
     void solve_density (Castro& base, int finest_level, Vector<Star>& stars,
                         int axis, bool first_iteration)
     {
-        const bool pair = stars.size() == 2;
-        const Real limit = radial_limit(base.Geom(), corotation_radius(stars));
-        const int n_levs = finest_level + 1;
-
-        LevelData neg_phi_eff(n_levs);
-        LevelData state_vec(n_levs);
-
-        // Mask covered cells in the scratch state used for the inner EOS iterations.
+        // The potential stays fixed during the Bernoulli solve. Update the state
+        // in place, retaining the old density for the convergence test.
+        LevelData rho_old(finest_level + 1);
+        LevelData neg_phi_eff(finest_level + 1);
         for (int lev = 0; lev <= finest_level; ++lev) {
             const auto& state = base.getLevel(lev).get_new_data(State_Type);
-            neg_phi_eff[lev] = std::make_unique<MultiFab>(state.boxArray(), state.DistributionMap(), 1, 0);
-            state_vec[lev] = std::make_unique<MultiFab>(state.boxArray(), state.DistributionMap(), NUM_STATE, 0);
-            MultiFab::Copy(*state_vec[lev], state, 0, 0, NUM_STATE, 0);
-
+            rho_old[lev].define(state.boxArray(), state.DistributionMap(), 1, 0);
+            neg_phi_eff[lev].define(state.boxArray(), state.DistributionMap(), 1, 0);
+            MultiFab::Copy(rho_old[lev], state, URHO, 0, 1, 0);
             if (lev < finest_level) {
-                const MultiFab& mask = base.getLevel(lev+1).build_fine_mask();
-
-                for (int n = 0; n < NUM_STATE; ++n) {
-                    MultiFab::Multiply(*state_vec[lev], mask, 0, n, 1, 0);
-                }
+                const auto& mask = base.getLevel(lev+1).build_fine_mask();
+                MultiFab::Multiply(rho_old[lev], mask, 0, 0, 1, 0);
             }
         }
 
-        const auto& geom = base.Geom();
         for (int star = 0; star < stars.size(); ++star) {
-            auto& component = stars[star];
-            component.cutoff = limit;
-            if (pair) {
-                const Real x = problem::center[axis] + component.center;
-                component.cutoff = std::min({0.5_rt * separation(stars), limit, geom.ProbHi(axis) - x, x - geom.ProbLo(axis)});
-                if (!(component.cutoff > 0.0_rt)) {
-                    amrex::Abort("SCF binary lies outside the domain. Enlarge the domain to contain both stars.");
-                }
-            }
-
-            const Real depth = effective_potential(base, state_vec, neg_phi_eff, axis,
-                                                   component.center, component.cutoff);
-            solve_bernoulli(base, state_vec, neg_phi_eff, stars, star, axis,
+            const Real cutoff = radial_limit(base.Geom(), stars, star, axis);
+            const Real depth = effective_potential(base, rho_old, neg_phi_eff, axis,
+                                                   stars[star].center, cutoff);
+            solve_bernoulli(base, rho_old, neg_phi_eff, stars, star, axis,
                             depth, first_iteration);
-        }
-
-        // Replace the old density only after measuring the change for both stars.
-        for (int lev = 0; lev <= finest_level; ++lev) {
-            MultiFab::Copy(base.getLevel(lev).get_new_data(State_Type), *state_vec[lev], 0, 0, NUM_STATE, 0);
         }
 
         for (int lev = finest_level-1; lev >= 0; --lev) {
@@ -666,16 +638,16 @@ namespace scf {
     }
 
     /// Reject a converged model truncated by the integration boundary.
-    void check_surface (const Vector<Star>& stars)
+    void check_surface (const Geometry& geom, const Vector<Star>& stars, int axis)
     {
         for (int n = 0; n < stars.size(); ++n) {
-            const auto& component = stars[n];
-            if (component.edge >= component.cutoff) {
+            const Real cutoff = radial_limit(geom, stars, n, axis);
+            if (stars[n].edge >= cutoff) {
                 std::ostringstream msg;
-                msg << "SCF star " << n+1 << " reaches its cutoff at " << component.cutoff << " cm. ";
-                if (stars.size() == 2 && component.cutoff == 0.5_rt * separation(stars)) {
+                msg << "SCF star " << n+1 << " reaches its cutoff at " << cutoff << " cm. ";
+                if (stars.size() == 2 && cutoff == 0.5_rt * separation(stars)) {
                     msg << "Detached stars must fit inside half the separation. Try a longer orbital period.";
-                } else if (component.cutoff == corotation_radius(stars)) {
+                } else if (cutoff == corotation_radius(stars)) {
                     msg << "The star reaches corotation. Try a longer rotation period.";
                 } else {
                     msg << "Enlarge the computational domain.";
@@ -776,7 +748,7 @@ namespace scf {
 
         if (density_error < scf_relax_tol && mass_error < scf_relax_tol &&
             force_error < scf_relax_tol && force_change < scf_relax_tol) {
-            check_surface(stars);
+            check_surface(base.Geom(), stars, axis);
             update_gravity(base, grav, finest);
 #if __has_include(<problem_scf_check.H>)
             problem_scf_check(base, finest, radius, mass, peak_density,
