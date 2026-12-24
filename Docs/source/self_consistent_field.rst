@@ -2,149 +2,137 @@
 Self-Consistent Field Initialization
 ************************************
 
-Introduction
+Castro's self-consistent field (SCF) method constructs a star at rest or
+a detached stellar system in rigid rotation
+(:cite:`hachisu:1986a,hachisu:1986b`). The problem supplies initial
+density profiles. Castro holds the stellar masses and rotation period
+fixed while solving for the density distribution and gravitational
+potential together. The stellar shapes, central densities and orbital
+separations follow from the solution.
+
+Enabling SCF
 ============
 
-The Hachisu self-consistent field (SCF) method is a way to generate
-equilibrium rotating (or non-rotating) initial configurations. It can
-generate single or multiple star systems. The SCF method was originally
-developed in the 1960s, but it was a variant proposed by Hachisu in 1986
-(:cite:`hachisu:1986a,hachisu:1986b`) that ended up becoming the
-most popular technique. The SCF method was originally developed
-for rapidly rotating single stars, but was soon extended to apply
-to rotating binary systems, and it has been applied to construct
-initial conditions by several groups studying binary white dwarf
-or neutron star systems using several types of rotation laws
-(:cite:`newtohline:1997,swc:2000,motl:2002,dsouza:2006,motl:2007,even:2009,kadam:2018,yoshida:2018`).
-It has also been used for constructing toroidal configurations
-(:cite:`kim:2016`).
-The technique assumes a uniform temperature and composition (more generally,
-a barotropic equation of state), self-gravitation represented by the
-Poisson equation, and a well-defined rotation law (often rigid-body rotation).
-The user is required to specify three quantities: the maximum density of
-the equilibrium star(s), and two points on the stellar surface. For a
-single star this is usually a point on the equator and a point on a pole.
-For a detached binary system this corresponds to the inner and outer points
-of the teardrop-shape configuration along the axis joining the binary.
+Build with ``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``. For a rotating model,
+set the period in seconds. For example::
 
-At present we only support generating a single star using the Hachisu
-SCF method, but we plan to extend this in a later release to rotating
-toroidal configurations and binary star systems.
+   castro.do_grav = 1
+   gravity.gravity_type = PoissonGrav
+   castro.do_scf_initial_model = 1
+   castro.do_rotation = 1
+   castro.rotational_period = 50.0
 
-We note that while the Hachisu SCF method iteratively solves the
-integral form of the Euler equations (essentially, it solves the Bernoulli
-equation from classical fluid dynamics), other approaches have been used
-in the literature. Usually these directly solve the coupled Poisson and
-Bernoulli equations rather than relying on indirect iterative coupling
-between them. See, for example, :cite:`eriguchi:1985,fujisawa:2015` and
-:cite:`clement:1974,aksenov:1994`. These alternative methods are generally
-more powerful and promise faster convergence, but are also more difficult
-to implement. See also :cite:`jackson:2005` for yet another approach.
+For a nonrotating star, set ``castro.do_rotation = 0`` and omit the period.
+Castro runs SCF before ``problem_post_init()``, so problem diagnostics see
+the relaxed state. No problem-specific solver call is needed.
 
+Initial model requirements
+==========================
 
+* Embed the stars in a uniform, positive-density ambient medium. On the
+  averaged-down base grid, face-connected cells above the minimum density
+  form one region. Resolve each core and the ambient gaps on that grid.
+  Castro conserves each region's initial mass above ambient, including
+  refined cells. Normalize the initial profiles on the mesh if precise
+  target masses are required.
+* Use a common temperature and uniform composition within each star.
+  SCF samples the temperature at the center of the first region and the
+  composition at the center of each region on the base grid. It does
+  not preserve temperature or composition gradients.
+  The equation of state must support inversion from temperature and
+  specific Gibbs free energy. A cold, constant-entropy equation of state
+  can use temperature and specific enthalpy instead.
+* A single star can use axisymmetric R-Z or 3D Cartesian geometry.
+  Multiple stars require a 3D Cartesian domain centered on the barycenter
+  and a common orbital period. The orbital solver supports up to eight
+  regions. Leave room for each star inside the domain and within half
+  the distance to its nearest neighbor.
 
-Usage and Code Parameters
-=========================
-
-To use the SCF initialization technique, you must compile with
-``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``, and enable the method
-with ``castro.do_scf_initial_model`` = ``1``. You are responsible
-for initializing the grid with an initial guess at the mass distribution.
-This guess does not need to be accurate -- for example, just initializing
-with a uniform spherical mass distribution should be sufficient.
-(See ``Exec/scf_tests/single_star``.) However, it is important that
-the grid is isothermal and has a uniform composition. This temperature
-and composition will be retained for the final equilibrium configuration.
-
-Several code parameters are available for controlling problem initialization
-with SCF:
-
-- ``castro.scf_maximum_density``: the target maximum density on the domain
-- ``castro.scf_equatorial_radius``: the target equatorial radius of the star
-- ``castro.scf_polar_radius``: the target polar radius of the star
-- ``castro.scf_relax_tol``: tolerance required for SCF convergence
-
-The first three options are required and must be set. One limitation of this
-method is that (to our knowledge) there is no known way to specify more natural
-parameters such as the total mass of the star.
-
-
-Single Star Algorithm
+Equilibrium equations
 =====================
 
-The Bernoulli equation tells us
+In a frame rotating with angular velocity :math:`\Omega`, a fluid at
+rest satisfies
 
 .. math::
-   \Phi + \phi + H = \mathrm{constant}
 
-where :math:`\Phi` is the gravitational potential, :math:`\phi` is the
-rotational potential (:math:`\phi = -\omega^2 R^2` for rigid-body rotation,
-where :math:`R` is the radius in the equatorial plane), and :math:`H` is the
-enthalpy.
+   \frac{\nabla P}{\rho} = -\nabla\Phi_{\rm eff}, \qquad
+   \Phi_{\rm eff} = \Phi - \frac{1}{2}\Omega^2 R^2, \qquad
+   \nabla^2\Phi = 4\pi G\rho,
 
-We denote the prescribed maximum density as :math:`\rho_0` and the equatorial
-and polar radii as :math:`r_A` and :math:`r_B` respectively (the A and B indices
-are chosen to be consistent with Hachisu). At these radii the enthalpy should
-vanish, so we have:
+where :math:`R` is the distance to the rotation axis. Integrating the
+force balance gives one Bernoulli constant :math:`C_i` per star,
 
 .. math::
-   C = \Phi_A + \phi_A
+
+   H + \Phi_{\rm eff} = C_i, \qquad
+   H(P) = \int_{P_{\rm amb}}^P \frac{dP'}{\rho(P')}.
+
+The surface is where :math:`H=0`. Each region has a barotrope, a relation
+between pressure and density along which :math:`dH=dP/\rho`.
+At fixed temperature and composition,
+the specific Gibbs free energy :math:`g=h-Ts` satisfies
+:math:`dg=dP/\rho`. Thus :math:`H=g-g_{\rm amb}`, and the equation of state
+recovers the density from :math:`(T,g_{\rm amb}+H)`. For a cold equation of state
+with constant entropy, :math:`H=h-h_{\rm amb}` also holds.
+
+At fixed potential, Castro adjusts :math:`C_i` to recover each star's
+initial mass above ambient. For multiple stars, a temporary acceleration
+:math:`\mathbf{b}_i` holds each center in place while the density adjusts.
+With :math:`\mathbf{x}` the displacement from that center in the orbital plane,
+the constraints are
 
 .. math::
-   C = \Phi_B + \phi_B
 
-Note that :math:`C = C_A = C_B` is constant everywhere on the body.
-
-Then, given the value of a Bernoulli constant, we can invert the Bernoulli equation to
-obtain the enthalpy:
+   H_i = C_i - \Phi_{\rm eff} + \mathbf{b}_i\cdot\mathbf{x}, \qquad
+   dm = (\rho-\rho_{\rm amb})\,dV,
 
 .. math::
-   H = C - \Phi - \phi
 
-Given an enthalpy, we can call the equation of state given the enthalpy (and
-composition and temperature) as an input to obtain the density. (Note that
-this inversion generally requires a Newton-Raphson iteration in realistic
-equations of state.)
+   \int_{V_i} dm = M_i, \qquad
+   \int_{V_i} \mathbf{x}\,dm = 0.
 
-.. math::
-   \rho = \rho(T, H, X)
+The Newton update uses :math:`d\rho/dC_i=d\rho/dH`. Along the prescribed
+isotherm this derivative is :math:`\rho/(\partial P/\partial\rho)_{T,X}`.
+For a single star only the mass constraint is needed and :math:`\mathbf{b}_i=0`.
+Castro solves Poisson's equation again with the updated density. For
+multiple stars, it adjusts the centers to eliminate the relative
+accelerations :math:`\mathbf{a}_i=\langle\mathbf{b}\rangle_M-\mathbf{b}_i`,
+where the mean is weighted by stellar mass.
+This determines the orbit at the prescribed period.
 
-As one more housekeeping item, we'll notate the rotational potential as
+For an isolated nonrotating sphere, the surface condition gives the
+radius :math:`R=-GM/C` when the potential vanishes at infinity. For a
+rotating star Castro reports the radius of a sphere with the same
+volume as the cells with positive enthalpy.
 
-.. math::
-   \phi = \omega^2 \psi
+Convergence and diagnostics
+===========================
 
-where :math:`\psi = -R^2` for rigid body rotation.
+Each star's relative mass error and maximum density change divided by
+its peak density must fall below ``castro.scf_relax_tol``. For multiple stars,
+the magnitude of :math:`\mathbf{a}_i` and its change between iterations must also
+fall below this tolerance after division by :math:`\Omega^2|\mathbf{r}_i|`, where
+:math:`\mathbf{r}_i` is the center relative to the barycenter. ``castro.scf_max_iterations``
+limits the number of iterations.
 
-The above ingredients are all that is needed to construct the algorithm for
-obtaining an equilibrium rotating single star. Given an initial density distribution,
-:math:`\rho^n`, gravitational field, :math:`\Phi^n`, and rotational field,
-:math:`\phi^n`, we first calculate an updated guess for the rotation frequency
-:math:`\omega`:
-
-.. math::
-   \omega^{n+1} = \sqrt{\frac{\Phi_B^n - \Phi_A^n}{\psi_A^n - \psi_B^n}}
-
-which simply involves finding :math:`\Phi` and :math:`\psi` at these vanishing points.
-
-With the updated rotation frequency, we can reconstruct the rotational potential
-:math:`\phi`, and then update the enthalpy everywhere on the domain as:
-
-.. math::
-   H^{n+1} = C - \Phi - \Phi_R
-
-However, we want to guarantee that the maximum density on the domain is fixed. Given
-that this maximum density corresponds to a maximum enthalpy,
+After each gravity solve, Castro also reports the Bernoulli residual
+and virial error. Both use the updated potential and exclude the
+temporary accelerations.
 
 .. math::
-   H_0 = H(\rho_0, T, X)
 
-we can rescale all of the updated enthalpies such that the maximum is fixed:
+   \epsilon_H = \frac{1}{|W|}\sum_i
+     \int_{V_i} |H + \Phi_{\rm eff} - C_i|\,dm, \qquad
+   \epsilon_{\rm vir} = \frac{|2K+W+3\Pi|}{|W|}.
 
-.. math::
-   H^{n+1} \rightarrow H^{n+1} \left( \frac{H_0}{H^{n+1}_{\mathrm{max}}} \right)
+Here :math:`K` is rotational kinetic energy, :math:`W` is gravitational
+binding energy, and :math:`\Pi` is the volume integral of pressure above
+ambient. These diagnostics measure equilibrium independently of the
+iteration stopping criteria. Convergence does not guarantee dynamical
+stability.
 
-and then invert the EOS to obtain :math:`\rho^{n+1}`. Given the new density
-distribution, we can then update the gravitational potential, :math:`\Phi^{n+1}`,
-by solving the Poisson equation. This procedure is iterated until no zone
-changes its density by more than a factor of ``castro.scf_relax_tol``.
+See the `Exec/scf_tests README
+<https://github.com/AMReX-Astro/Castro/blob/main/Exec/scf_tests/README.md>`_
+for example inputs, build commands, and tests of how closely the models
+remain at rest during evolution.

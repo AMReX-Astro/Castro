@@ -2467,22 +2467,15 @@ Castro::post_init (Real /*stop_time*/)
     }
 #endif
 
-// Allow the user to define their own post_init functions.
-
-#ifdef DO_PROBLEM_POST_INIT
-
-    problem_post_init();
-
-#endif
-
-    // If we're doing SCF initialization, do it here.
-
-#ifdef GRAVITY
-#ifdef ROTATION
+#if defined(GRAVITY) && defined(ROTATION)
     if (do_scf_initial_model) {
         scf_relaxation();
     }
 #endif
+
+    // Problem diagnostics should see the fully initialized model.
+#ifdef DO_PROBLEM_POST_INIT
+    problem_post_init();
 #endif
 
         int nstep = parent->levelSteps(0);

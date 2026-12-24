@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+  * Initialize single stars and detached, corotating systems with SCF
+    using masses measured from the initial model and a specified rotation
+    period. Correct the isothermal equilibrium calculation and rotational
+    energy diagnostic (#3496, #3498).
+
   * Combine mass, momentum, center-of-mass and energy sums in one pass
     per level and batch species mass diagnostics (PR number pending).
 
