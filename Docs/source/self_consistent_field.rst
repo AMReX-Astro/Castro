@@ -116,6 +116,18 @@ Only uncovered cells contribute. Relaxation stops when both the maximum
 density change divided by the peak density and the relative mass error
 are below the requested tolerance.
 
+After each Poisson solve, Castro reports a dimensionless Bernoulli
+residual. For gravitational binding energy :math:`W`, this is
+
+.. math::
+   \epsilon_H = \frac{1}{|W|} \sum_i
+   \int_{V_i} |H + \Phi + \phi - C_i|\,(\rho-\rho_{\rm amb})\,dV.
+
+The integral uses the updated potential and excludes the temporary
+accelerations used to hold the centers fixed. It measures how closely the
+fluid satisfies the equilibrium equation, independently of the stopping
+criteria. Weighting by mass gives tenuous surface layers little influence.
+
 For a stationary, isolated sphere the surface condition gives
 :math:`R=-GM/C`, with the potential set to zero at infinity. For a
 rotating model the reported radius is that of a sphere with the volume

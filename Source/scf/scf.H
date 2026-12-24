@@ -26,12 +26,5 @@ namespace scf {
         }
         return nearest;
     }
-
-    /// Move the centers by one Newton step at fixed angular velocity.
-    void update_centers (const amrex::Vector<amrex::Real>& masses, Centers& centers,
-                         const Centers& acceleration);
-
-    /// Point-mass equilibrium relative to the barycenter, with masses in grams.
-    Centers initial_centers (const amrex::Vector<amrex::Real>& masses, int first_axis);
 }
 #endif

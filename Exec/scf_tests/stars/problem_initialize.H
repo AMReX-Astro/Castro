@@ -4,6 +4,7 @@
 #include <AMReX_ParmParse.H>
 #include <fundamental_constants.H>
 #include <stellar_data.H>
+#include <scf_orbit.H>
 
 AMREX_INLINE
 void problem_initialize ()

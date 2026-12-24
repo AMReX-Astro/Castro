@@ -1,18 +1,20 @@
-#include <Castro.H>
+#ifndef CASTRO_SCF_ORBIT_H
+#define CASTRO_SCF_ORBIT_H
+
+#include <scf.H>
 #include <AMReX_LUSolver.H>
 #include <Rotation.H>
 #include <fundamental_constants.H>
-#include <scf.H>
-
 #include <limits>
 #include <numbers>
 #include <numeric>
 
-using namespace amrex;
-
 namespace scf {
 
-    void update_centers (const Vector<Real>& masses, Centers& centers, const Centers& acceleration)
+    using namespace amrex;
+
+    /// Move the centers by one Newton step at fixed angular velocity.
+    inline void update_centers (const Vector<Real>& masses, Centers& centers, const Centers& acceleration)
     {
         // Linearize gravity plus centrifugal acceleration in the orbital plane.
         // Divide by omega^2 so the Jacobian is dimensionless.
@@ -82,7 +84,8 @@ namespace scf {
         }
     }
 
-    Centers initial_centers (const Vector<Real>& masses, int first_axis)
+    /// Point-mass equilibrium relative to the barycenter, with masses in grams.
+    inline Centers initial_centers (const Vector<Real>& masses, int first_axis)
     {
         if (masses.empty() || masses.size() > max_stars) {
             amrex::Abort("SCF requires between 1 and " + std::to_string(max_stars) + " masses");
@@ -144,4 +147,6 @@ namespace scf {
         amrex::Abort("SCF could not find a point-mass equilibrium for this mass ordering");
         return centers;
     }
-}
+
+} // namespace scf
+#endif
