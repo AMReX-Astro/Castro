@@ -2,10 +2,36 @@
 
 ## Unreleased
 
-
   * use current-iteration fluxes for simplified-SDC immediate AMR reflux,
     and preserve accepted flux totals across retry subcycles for CTU and
     simplified SDC with or without AMR level subcycling (PR pending)
+
+  * Check the CFL condition using each updated true SDC node, including
+    the final state of the step (#3400, PR number pending).
+
+  * Combine mass, momentum, center-of-mass and energy sums in one pass
+    per level and batch species mass diagnostics (PR number pending).
+
+  * Skip redundant new-time source ghost fills during CTU and simplified
+    SDC advances (follow-up to #3487, PR number pending).
+
+  * Implement the +z hydrostatic boundary condition on CPUs and GPUs
+    (#3228, PR number pending).
+
+  * Skip timestamp setup when tracer particles are disabled and compute
+    tracer velocities without modifying the FillPatch density
+    (#3225, #3226, PR number pending).
+
+  * Prevent out-of-bounds writes in regular and small plotfiles when
+    particle counts are requested with tracer particles disabled
+    (#3241, PR number pending).
+
+  * Correct the plus polarization of gravitational-wave strain by removing
+    the full quadrupole trace (#3237, PR number pending).
+
+  * Follow AMR level changes during SCF relaxation and use the newly solved
+    gravitational potential for energy and virial diagnostics
+    (#3254, #3255, PR number pending).
 
   * Fill magnetic ghost cells before computing initial MHD sources to
     prevent out-of-bounds reads introduced by #3487. (PR number pending.)

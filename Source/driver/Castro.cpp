@@ -2140,7 +2140,7 @@ Castro::post_timestep (int iteration_local)
     // Check to see if the user-supplied stopping criterion has been met.
 
     if (!castro::stopping_criterion_field.empty() && level == 0) {
-        Real max_field_val = std::numeric_limits<Real>::min();
+        Real max_field_val = std::numeric_limits<Real>::lowest();
 
         for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
             auto mf = getLevel(lev).derive(castro::stopping_criterion_field, state[State_Type].curTime(), 0);
@@ -2523,8 +2523,9 @@ Castro::post_init (Real /*stop_time*/)
        write_center();
     }
 #endif
-    // Initial checkpoints and first fine ghost fills also need full sources.
-    for (int lev = 0; lev <= finest_level; ++lev) {
+    // SCF relaxation may have changed the hierarchy. Initialize full sources
+    // on the current levels for checkpoints and the first fine ghost fills.
+    for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
         auto& cs = getLevel(lev);
         const Real time = cs.state[State_Type].curTime();
         MultiFab filled(cs.grids, cs.dmap, NUM_STATE, NUM_GROW);

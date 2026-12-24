@@ -1029,34 +1029,24 @@ Castro::plotFileOutput(const std::string& dir,
       }
     }
 
-    int num_derive = 0;
-    std::list<std::string> derive_names;
-    const std::list<DeriveRec>& dlist = derive_lst.dlist();
-
-    for (const auto & dd : dlist) {
-
-        if ((parent->isDerivePlotVar(dd.name()) && is_small == 0) ||
-            (parent->isDeriveSmallPlotVar(dd.name()) && is_small == 1))
-        {
-#ifdef AMREX_PARTICLES
-            if (dd.name() == "particle_count" ||
-                dd.name() == "total_particle_count")
-            {
-                if (Castro::theTracerPC())
-                {
-                    derive_names.push_back(dd.name());
-                    num_derive = num_derive + dd.numDerive();
-                }
-            } else
-#endif
-            {
-               derive_names.push_back(dd.name());
-               num_derive = num_derive + dd.numDerive();
-            }
+    // Use the same derived fields for the component count, header, and data.
+    int n_data_items = static_cast<int>(plot_var_map.size());
+    std::vector<const DeriveRec*> plot_derives;
+    for (const auto& dd : derive_lst.dlist()) {
+        const bool selected = is_small ? parent->isDeriveSmallPlotVar(dd.name())
+                                       : parent->isDerivePlotVar(dd.name());
+        if (!selected) {
+            continue;
         }
+#ifdef AMREX_PARTICLES
+        if (!Castro::theTracerPC() &&
+            (dd.name() == "particle_count" || dd.name() == "total_particle_count")) {
+            continue;
+        }
+#endif
+        plot_derives.push_back(&dd);
+        n_data_items += dd.numDerive();
     }
-
-    int n_data_items = static_cast<int>(plot_var_map.size()) + num_derive;
 
 #ifdef RADIATION
     if (Radiation::nplotvar > 0) n_data_items += Radiation::nplotvar;
@@ -1093,9 +1083,7 @@ Castro::plotFileOutput(const std::string& dir,
             os << desc_lst[typ].name(comp) << '\n';
         }
 
-        for (const auto &name : derive_names)
-        {
-            const DeriveRec* rec = derive_lst.get(name);
+        for (const auto* rec : plot_derives) {
             if (rec->numDerive() > 1) {
                 for (int i = 0; i < rec->numDerive(); ++i) {
                     os << std::format("{}_{}\n", rec->variableName(0), i);
@@ -1239,18 +1227,10 @@ Castro::plotFileOutput(const std::string& dir,
     //
     // Cull data from derived variables.
     //
-    if (!dlist.empty())
-    {
-        for (const auto & dd : dlist) {
-
-            if ((parent->isDerivePlotVar(dd.name()) && is_small == 0) ||
-                (parent->isDeriveSmallPlotVar(dd.name()) && is_small == 1)) {
-
-                auto derive_dat = derive(dd.variableName(0), cur_time, nGrow);
-                MultiFab::Copy(plotMF, *derive_dat, 0, cnt, dd.numDerive(), nGrow);
-                cnt = cnt + dd.numDerive();
-            }
-        }
+    for (const auto* rec : plot_derives) {
+        auto derive_dat = derive(rec->variableName(0), cur_time, nGrow);
+        MultiFab::Copy(plotMF, *derive_dat, 0, cnt, rec->numDerive(), nGrow);
+        cnt += rec->numDerive();
     }
 
 #ifdef RADIATION

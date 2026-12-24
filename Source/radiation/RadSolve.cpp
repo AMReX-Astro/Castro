@@ -668,6 +668,8 @@ void RadSolve::levelFluxFaceToCenter(int level, const Array<MultiFab, AMREX_SPAC
                 Real r_left, s_left;
                 edge_center_metric(i, j, k, idim, geomdata, r_left, s_left);
 
+                // Only the radial direction (idim == 0) needs a second
+                // metric, so r_right is evaluated at i+1.
                 Real r_right, s_right;
                 edge_center_metric(i+1, j, k, idim, geomdata, r_right, s_right);
 
@@ -675,9 +677,12 @@ void RadSolve::levelFluxFaceToCenter(int level, const Array<MultiFab, AMREX_SPAC
                     t(i,j,k,it) = (f(i,j,k) / (r_left + 1.e-50_rt) + f(i+1,j,k) / r_right) * 0.5_rt;
                 }
                 else if (idim == 1) {
+                    // In R-Z, both axial faces have the same cell-centered
+                    // radius. In Cartesian geometry the metric is unity.
                     t(i,j,k,it) = (f(i,j,k) / r_left + f(i,j+1,k) / r_left) * 0.5_rt;
                 }
                 else {
+                    // The third direction exists only in Cartesian geometry.
                     t(i,j,k,it) = (f(i,j,k) + f(i,j,k+1)) * 0.5_rt;
                 }
             });

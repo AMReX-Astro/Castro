@@ -737,6 +737,10 @@ The update through all time nodes for a single iteration is done by
 
      * ``clean_state`` on ``S_new``
 
+     * With hydrodynamics enabled, check the CFL condition using
+       ``S_new``, including at the final node of the last iteration.
+       The initial node stays fixed, so we check it only once per step.
+
      * Fill ``Sborder`` using ``S_new``
 
    * Construct the hydro sources and advective term
