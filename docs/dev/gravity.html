@@ -175,6 +175,9 @@ Again, these are only relevant if <code class="docutils literal notranslate"><sp
 <span class="pre">TRUE</span></code> in the <code class="docutils literal notranslate"><span class="pre">GNUmakefile</span></code> and <code class="docutils literal notranslate"><span class="pre">castro.do_grav</span></code> = 1 in the inputs
 file. If both of these are set then the user is required to specify
 the gravity type in the inputs file or the program will abort.</p>
+<p>True SDC (both second and fourth order) uses the same gravitational
+field at every time node.  When gravity is enabled, true SDC therefore
+requires <code class="docutils literal notranslate"><span class="pre">gravity.gravity_type</span> <span class="pre">=</span> <span class="pre">ConstantGrav</span></code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>make sure you have set the <code class="docutils literal notranslate"><span class="pre">problem::center[]</span></code> variable
