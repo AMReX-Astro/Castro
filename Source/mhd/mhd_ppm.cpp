@@ -1,4 +1,5 @@
 #include <Castro.H>
+#include <Castro_util.H>
 
 #include <ppm.H>
 
@@ -327,10 +328,10 @@ Castro::ppm_mhd(const Box& bx,
     }
 
 
-    // species
-    for (int n = 0; n < NumSpec; n++) {
+    // passive scalars
+    for (int n = 0; n < npassive; n++) {
 
-      int v = QFS+n;
+      const int iq = qpassmap(n);
 
       Real Ips;
       Real Ims;
@@ -347,18 +348,18 @@ Castro::ppm_mhd(const Box& bx,
         un = q_arr(i,j,k,QW);
       }
 
-      load_stencil(q_arr, idir, i, j, k, v, s);
+      load_stencil(q_arr, idir, i, j, k, iq, s);
       ppm_reconstruct(s, flat, sm, sp);
       ppm_int_profile_single(sm, sp, s[i0], un, dtdx, Ips, Ims);
 
       if (idir == 0) {
-        qleft(i+1,j,k,QFS+n) = Ips;
+        qleft(i+1,j,k,iq) = Ips;
       } else if (idir == 1) {
-        qleft(i,j+1,k,QFS+n) = Ips;
+        qleft(i,j+1,k,iq) = Ips;
       } else {
-        qleft(i,j,k+1,QFS+n) = Ips;
+        qleft(i,j,k+1,iq) = Ips;
       }
-      qright(i,j,k,QFS+n) = Ims;
+      qright(i,j,k,iq) = Ims;
     }
 
     // rho e
