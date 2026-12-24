@@ -5,10 +5,10 @@
 using namespace amrex;
 
 AMREX_GPU_MANAGED int problem::nstars;
-AMREX_GPU_MANAGED amrex::Real problem::mass[scf::max_stars];
+AMREX_GPU_MANAGED amrex::Real* problem::mass;
 AMREX_GPU_MANAGED amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> problem::base_dx{};
-AMREX_GPU_MANAGED amrex::Real problem::scale[scf::max_stars];
-AMREX_GPU_MANAGED scf::Centers problem::initial_centers;
+AMREX_GPU_MANAGED amrex::Real* problem::scale;
+AMREX_GPU_MANAGED scf::Position* problem::initial_centers;
 
 namespace {
 
@@ -71,12 +71,12 @@ namespace {
     }
 
     /// Integrate the net force in the rotating frame independently of the SCF corrections.
-    void check_orbits (Castro& base, int finest, const scf::Centers& centers, Real tol)
+    void check_orbits (Castro& base, int finest, const scf::Position* centers, Real tol)
     {
         const Real omega2 = amrex::Math::powi<2>(get_omega());
         const int axis = castro::rot_axis - 1;
         const int count = problem::nstars;
-        GpuArray<bool, scf::max_stars> matched{};
+        Vector<int> matched(count, 0);
         for (int n = 0; n < count; ++n) {
             ReduceOps<ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum> sums;
             ReduceData<Real, Real, Real, Real> data(sums);
@@ -147,7 +147,8 @@ void Castro::problem_post_init()
     }
 
     if (problem::nstars > 1) {
-        check_orbits(*this, finest, scf::region_centers(regions), tol);
+        const auto centers = scf::region_centers(regions);
+        check_orbits(*this, finest, centers.data(), tol);
         return;
     }
 

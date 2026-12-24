@@ -14,7 +14,21 @@ void problem_initialize ()
     for (auto& mass : masses) {
         mass *= C::M_solar;
     }
-    problem::initial_centers = scf::initial_centers(masses, castro::rot_axis == 1 ? 1 : 0);
+    // Keep the seed arrays alive for grid initialization and release them
+    // before AMReX tears down the managed arena.
+    static scf::Centers centers;
+    static amrex::Gpu::ManagedVector<Real> mass_data, scale_data;
+    centers = scf::initial_centers(masses, castro::rot_axis == 1 ? 1 : 0);
+    mass_data.resize(masses.size());
+    scale_data.resize(masses.size());
+    amrex::ExecOnFinalize([] {
+        centers = scf::Centers{};
+        mass_data = amrex::Gpu::ManagedVector<Real>{};
+        scale_data = amrex::Gpu::ManagedVector<Real>{};
+    });
+    problem::initial_centers = centers.data();
+    problem::mass = mass_data.data();
+    problem::scale = scale_data.data();
     problem::nstars = static_cast<int>(masses.size());
     for (int n = 0; n < problem::nstars; ++n) {
         problem::mass[n] = masses[n];

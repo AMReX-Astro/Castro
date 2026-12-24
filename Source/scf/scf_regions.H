@@ -26,7 +26,7 @@ namespace scf {
     /// Capture just the stellar positions in device kernels.
     inline auto region_centers (const Vector<Region>& regions)
     {
-        Centers centers{};
+        Centers centers(regions.size());
         for (int n = 0; n < regions.size(); ++n) {
             centers[n] = regions[n].center;
         }
@@ -121,9 +121,7 @@ namespace scf {
 
         int count = 0;
         while (labels.max(0) > 0) {
-            if (++count > max_stars) {
-                amrex::Abort("SCF found more disconnected regions than SCF_MAX_STARS");
-            }
+            ++count;
             const IntVect seed = labels.maxIndex(0);
             labels.setVal(-count, Box(seed, seed), 0);
 

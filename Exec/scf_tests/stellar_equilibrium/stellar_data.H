@@ -5,9 +5,9 @@
 
 namespace problem {
     extern AMREX_GPU_MANAGED int nstars;
-    extern AMREX_GPU_MANAGED amrex::Real mass[scf::max_stars];
+    extern AMREX_GPU_MANAGED amrex::Real* mass;
     extern AMREX_GPU_MANAGED amrex::GpuArray<amrex::Real, AMREX_SPACEDIM> base_dx;
-    extern AMREX_GPU_MANAGED amrex::Real scale[scf::max_stars];
-    extern AMREX_GPU_MANAGED scf::Centers initial_centers;
+    extern AMREX_GPU_MANAGED amrex::Real* scale;
+    extern AMREX_GPU_MANAGED scf::Position* initial_centers;
 }
 #endif

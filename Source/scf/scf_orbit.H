@@ -2,6 +2,7 @@
 #define CASTRO_SCF_ORBIT_H
 
 #include <scf.H>
+#include <AMReX_ConstexprFor.H>
 #include <AMReX_LUSolver.H>
 #include <Rotation.H>
 #include <fundamental_constants.H>
@@ -13,8 +14,22 @@ namespace scf {
 
     using namespace amrex;
 
+    namespace orbit {
+        constexpr int max_regions = 8;
+    }
+
+    /// The fixed-size LU factorization is only needed for multiple regions.
+    inline void check_orbit_size (int count)
+    {
+        if (count > orbit::max_regions) {
+            amrex::Abort("SCF orbital solve supports at most " + std::to_string(orbit::max_regions) +
+                         " regions, got " + std::to_string(count));
+        }
+    }
+
     /// Move the centers by one Newton step at fixed angular velocity.
-    inline void update_centers (const Vector<Real>& masses, Centers& centers, const Centers& acceleration)
+    template <int N>
+    inline void update_centers_impl (const Vector<Real>& masses, Centers& centers, const Centers& acceleration)
     {
         // Linearize gravity plus centrifugal acceleration in the orbital plane.
         // Divide by omega^2 so the Jacobian is dimensionless.
@@ -23,8 +38,8 @@ namespace scf {
         const Real total = std::accumulate(masses.begin(), masses.end(), 0.0_rt);
         const Real length = std::cbrt(C::Gconst * total / omega2);
 
-        // Unused rows retain the identity with zero right-hand side.
-        constexpr int angle = 2 * max_stars;
+        // Two planar coordinates per region and one orientation constraint.
+        constexpr int angle = 2 * N;
         Array2D<Real, 0, angle, 0, angle, Order::C> jac{};
         Real rhs[angle + 1]{};
         Real delta[angle + 1]{};
@@ -32,7 +47,7 @@ namespace scf {
             jac(k,k) = 1.0_rt;
         }
 
-        for (int i = 0; i < masses.size(); ++i) {
+        for (int i = 0; i < N; ++i) {
             for (int d = 0; d < 2; ++d) {
                 const int k = 2*i + d;
                 rhs[k] = -acceleration[i][axes[d]] / omega2;
@@ -44,7 +59,7 @@ namespace scf {
                 jac(angle,k) = (masses[i] / total) * jac(k,angle);
             }
 
-            for (int j = 0; j < masses.size(); ++j) {
+            for (int j = 0; j < N; ++j) {
                 if (i == j) {
                     continue;
                 }
@@ -69,13 +84,13 @@ namespace scf {
         solve(delta, rhs);
 
         Position barycenter{};
-        for (int i = 0; i < masses.size(); ++i) {
+        for (int i = 0; i < N; ++i) {
             for (int d = 0; d < 2; ++d) {
                 centers[i][axes[d]] += delta[2*i+d];
             }
             barycenter += centers[i] * (masses[i] / total);
         }
-        for (int i = 0; i < masses.size(); ++i) {
+        for (int i = 0; i < N; ++i) {
             centers[i] -= barycenter;
             const Real radius = centers[i].vectorLength();
             if (!(radius > 0.0_rt) || !std::isfinite(radius)) {
@@ -84,18 +99,31 @@ namespace scf {
         }
     }
 
+    /// Instantiate only the orbital matrix sizes supported by the LU solve.
+    inline void update_centers (const Vector<Real>& masses, Centers& centers, const Centers& acceleration)
+    {
+        const int count = static_cast<int>(masses.size());
+        check_orbit_size(count);
+        amrex::constexpr_for<2, orbit::max_regions + 1>([&] (auto n) {
+            if (count == n) {
+                update_centers_impl<n>(masses, centers, acceleration);
+            }
+        });
+    }
+
     /// Point-mass equilibrium relative to the barycenter, with masses in grams.
     inline Centers initial_centers (const Vector<Real>& masses, int first_axis)
     {
-        if (masses.empty() || masses.size() > max_stars) {
-            amrex::Abort("SCF requires between 1 and " + std::to_string(max_stars) + " masses");
+        if (masses.empty()) {
+            amrex::Abort("SCF requires at least one mass");
         }
+        check_orbit_size(static_cast<int>(masses.size()));
         for (Real mass : masses) {
             if (!(mass > 0.0_rt) || !std::isfinite(mass)) {
                 amrex::Abort("SCF requires positive finite masses in grams");
             }
         }
-        Centers centers{};
+        Centers centers(masses.size(), Position{});
         if (masses.size() == 1) {
             return centers;
         }
@@ -122,8 +150,8 @@ namespace scf {
         }
 
         // Solve g_i + omega^2 r_i = 0 for the initial point masses.
+        Centers acceleration(masses.size());
         for (int iter = 0; iter < 30; ++iter) {
-            Centers acceleration{};
             Real error = 0.0_rt;
             for (int i = 0; i < masses.size(); ++i) {
                 acceleration[i] = centers[i] * omega2;

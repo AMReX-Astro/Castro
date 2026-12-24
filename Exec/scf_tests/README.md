@@ -57,10 +57,10 @@ central densities, shapes and radii.
 
 All stars share one period and rotate synchronously in a plane through
 the barycenter. This excludes hierarchical systems with different orbital
-periods. Use a centered 3D Cartesian domain. The build parameter
-`SCF_MAX_STARS` sets the capacity of the orbital matrix and the array
-of positions captured by GPU kernels. It defaults to 8. Rebuild after
-changing it.
+periods. Use a centered 3D Cartesian domain. The orbital solver
+supports two through eight stars. For $N$ stars it solves a
+$(2N+1) \times (2N+1)$ system for the planar displacements and a
+constraint that fixes the orientation. A single star skips this solve.
 
 ### Initial positions and checks for multiple stars
 

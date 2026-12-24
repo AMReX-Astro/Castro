@@ -41,8 +41,9 @@ Initial model requirements
   can use temperature and specific enthalpy instead.
 * A single star can use axisymmetric R-Z or 3D Cartesian geometry.
   Multiple stars require a 3D Cartesian domain centered on the barycenter
-  and a common orbital period. Leave room for each star inside the domain
-  and within half the distance to its nearest neighbor.
+  and a common orbital period. The orbital solver supports up to eight
+  regions. Leave room for each star inside the domain and within half
+  the distance to its nearest neighbor.
 
 Equilibrium equations
 =====================

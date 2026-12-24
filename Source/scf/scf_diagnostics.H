@@ -22,7 +22,8 @@ namespace scf {
     /// region constraints or advancing the iteration. Count uncovered cells once.
     inline Equilibrium measure_equilibrium (Castro& base, int finest, const Vector<Region>& regions)
     {
-        const auto centers = region_centers(regions);
+        const auto positions = region_centers(regions);
+        const auto* centers = positions.data();
         const int count = static_cast<int>(regions.size());
         Equilibrium model{};
         model.component_masses.resize(count);

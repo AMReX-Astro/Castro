@@ -27,10 +27,9 @@ namespace scf::fixed_point {
 
     /// Evaluate the density, mass, first moment and their derivatives at fixed potential.
     inline void evaluate_trial (Castro& base, const LevelData& rho_old, const LevelData& neg_phi_eff,
-                                Vector<Region>& regions, Correction& correction, int region)
+                                Vector<Region>& regions, const Position* centers, Correction& correction, int region)
     {
         auto& component = regions[region];
-        const auto centers = region_centers(regions);
         const int count = static_cast<int>(regions.size());
         const int axis_x = count > 1 ? rot_axis % 3 : 0;
         const int axis_y = count > 1 ? (rot_axis + 1) % 3 : 1;
@@ -161,7 +160,7 @@ namespace scf::fixed_point {
 
     /// Solve the stellar constraints while the gravitational potential stays fixed.
     inline void solve_bernoulli (Castro& base, const LevelData& rho_old, const LevelData& neg_phi_eff,
-                                 Vector<Region>& regions, Correction& correction, int region,
+                                 Vector<Region>& regions, const Position* centers, Correction& correction, int region,
                                  Real potential_depth, bool first_iteration)
     {
         auto& component = regions[region];
@@ -174,7 +173,7 @@ namespace scf::fixed_point {
         }
 
         for (int iter = 1; ; ++iter) {
-            evaluate_trial(base, rho_old, neg_phi_eff, regions, correction, region);
+            evaluate_trial(base, rho_old, neg_phi_eff, regions, centers, correction, region);
             if (std::abs(correction.mass / component.target_mass - 1.0_rt) < 0.1_rt * scf_relax_tol &&
                 (!multiple || correction.moment.vectorLength() < 1.e-5_rt * scf_relax_tol * moment_scale)) {
                 ParallelDescriptor::ReduceRealMax(correction.peak);
@@ -218,11 +217,12 @@ namespace scf::fixed_point {
             }
         }
 
+        const auto centers = region_centers(regions);
         for (int region = 0; region < regions.size(); ++region) {
             const Real cutoff = radial_limit(base.Geom(), regions, region);
             const Real depth = effective_potential(base, rho_old, neg_phi_eff,
                                                    regions[region].center, cutoff);
-            solve_bernoulli(base, rho_old, neg_phi_eff, regions, corrections[region], region,
+            solve_bernoulli(base, rho_old, neg_phi_eff, regions, centers.data(), corrections[region], region,
                             depth, first_iteration);
         }
 
@@ -235,7 +235,7 @@ namespace scf::fixed_point {
     /// The physical residual has the opposite sign from the centering term.
     inline Centers orbital_residual (const Vector<Region>& regions, const Vector<Correction>& corrections)
     {
-        Centers residual{};
+        Centers residual(regions.size());
         Position mean{};
         Real total = 0.0_rt;
         for (int n = 0; n < regions.size(); ++n) {
@@ -346,6 +346,7 @@ namespace scf::fixed_point {
     /// and surface extents for the driver to check on the final hierarchy.
     inline void solve (Castro& base, Amr& hierarchy, Gravity& grav, Vector<Region>& regions)
     {
+        check_orbit_size(static_cast<int>(regions.size()));
         Vector<Correction> corrections(regions.size());
         const Real time = base.get_state_data(State_Type).curTime();
         for (int iter = 1; ; ++iter) {

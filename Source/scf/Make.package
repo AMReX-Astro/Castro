@@ -1,8 +1,6 @@
 
 ifeq ($(USE_GRAV),TRUE)
 ifeq ($(USE_ROTATION),TRUE)
-  SCF_MAX_STARS ?= 8
-  DEFINES += -DSCF_MAX_STARS=$(SCF_MAX_STARS)
   CEXE_headers += scf.H scf_eos.H scf_regions.H scf_gravity.H scf_diagnostics.H scf_orbit.H scf_fixed_point.H
   CEXE_sources += scf_relax.cpp
 endif
