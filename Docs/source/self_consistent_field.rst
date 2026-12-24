@@ -168,12 +168,15 @@ from the first core and the composition from each core.
 
 The initial separation follows Kepler's law. At each trial separation,
 the barycenter determines both stellar positions. For each star SCF adds
-a temporary linear term :math:`b_i (x-x_i)` to the Bernoulli solution.
+a temporary linear term :math:`b_i x` to the Bernoulli solution. Here
+:math:`x` is the displacement from that star's center projected along
+the outward direction from the barycenter.
 It adjusts the Bernoulli constant and :math:`b_i` together to enforce the
-component mass and zero first moment about :math:`x_i`. Once the density
-and accelerations settle, SCF corrects the separation using the derivative
-of the relative point-mass acceleration. The relative correction
-:math:`|b_2-b_1|/(\Omega^2 a)` must fall below ``castro.scf_relax_tol``.
+component mass and zero first moment about the star's center.
+Once the density and accelerations settle, SCF corrects the separation
+using the derivative of the relative point-mass acceleration.
+The two outward directions are opposite, so the relative correction
+:math:`|b_2+b_1|/(\Omega^2 a)` must fall below ``castro.scf_relax_tol``.
 Each star must fit inside its half of the separation and clear the domain
 boundary. Contact and mass transfer are outside this model.
 
