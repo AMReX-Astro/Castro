@@ -2,9 +2,6 @@
 #include <Castro_util.H>
 
 #include <Gravity.H>
-#if defined(GRAVITY) && defined(ROTATION)
-#include <scf_regions.H>
-#endif
 
 #include <AMReX_ParmParse.H>
 #include <AMReX_buildInfo.H>
@@ -366,20 +363,7 @@ Castro::wd_update (Real time, Real dt)
         t_ff_S = std::sqrt(3.0 * M_PI / (32.0 * C::Gconst * rho_avg_S));
     }
 
-    // Use the measured centers of the relaxed stars for the initial circular orbit.
-    if (time == 0.0_rt && do_scf_initial_model) {
-        if (!(mass_P > 0.0_rt && mass_S > 0.0_rt)) {
-            amrex::Abort("Cannot measure both SCF stellar centers. Check problem.stellar_density_threshold.");
-        }
-        const int axis = axis_1 - 1;
-        center_P_initial[axis] = com_P[axis];
-        center_S_initial[axis] = com_S[axis];
-        r_P_initial = com_P[axis] - problem::center[axis];
-        r_S_initial = com_S[axis] - problem::center[axis];
-        problem::a = r_S_initial - r_P_initial;
-    }
-
-    // Compute updated Roche radii
+    // Compute updated roche Radii
 
     update_roche_radii();
 }
@@ -519,15 +503,8 @@ Real Castro::norm(const Real a[]) {
 
 void Castro::problem_post_init() {
 
-#if defined(GRAVITY) && defined(ROTATION)
-  if (do_scf_initial_model) {
-      const auto& fluid = get_new_data(State_Type);
-      iMultiFab labels(fluid.boxArray(), fluid.DistributionMap(), 1, 1);
-      if (scf::label_regions(fluid, fluid.min(URHO), labels) != 2) {
-          amrex::Abort("Binary SCF requires two detached stars on the base grid");
-      }
-  }
-#endif
+  using namespace wdmerger;
+  using namespace problem;
 
   // Execute the post timestep diagnostics here,
   // so that the results at t = 0 and later are smooth.

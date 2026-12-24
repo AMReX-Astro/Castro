@@ -236,25 +236,40 @@ does not imply dynamical stability.
 Detached white dwarf binaries
 ==============================
 
-For a circular, synchronously rotating pair, start with the
-``Exec/science/wdmerger`` inputs and specify both masses in solar masses
-and the period in seconds. For example::
+For a circular, synchronously rotating pair, build in
+``Exec/science/wdmerger``. To reproduce the 66 s example, create a local
+inputs file that includes the standard problem settings. Specify both
+masses in solar masses and the period in seconds::
 
+   FILE = inputs
+   problem.roche_radius_factor = -1
+   problem.nsub = 2
    problem.mass_P = 0.90
    problem.mass_S = 0.60
    castro.do_scf_initial_model = 1
    castro.do_rotation = 1
    castro.rotational_period = 66.0
+   castro.scf_relax_tol = 1.e-3
+   geometry.prob_lo = -3.2e9 -3.2e9 -3.2e9
+   geometry.prob_hi =  3.2e9  3.2e9  3.2e9
+   amr.n_cell = 48 48 48
+   amr.blocking_factor = 8
+   amr.max_level = 1
+   amr.ref_ratio = 2
+   amr.refine.density.value_greater = 1.e4
+   max_step = 0
 
-The period takes precedence over ``problem.roche_radius_factor``. Use a
-3D Cartesian domain centered on the barycenter with zero orbital phase
+Set ``problem.roche_radius_factor`` to a negative value to select the
+specified period. Otherwise ``wdmerger`` computes the period from the
+Roche radius. Use a 3D Cartesian domain centered on the barycenter with zero orbital phase
 and eccentricity. Each star must have uniform composition (no envelope),
 and both share ``problem.stellar_temp``.
 The problem constructs two spherical initial models along the axis
 specified by ``problem.axis_1``. SCF conserves their measured grid masses,
 which can differ slightly from the input masses. After convergence,
 ``wdmerger`` measures the stellar centers of mass on the relaxed grid and
-uses them to set the initial separation and Roche radii.
+uses them for the separation diagnostics and Roche radii. The optional
+inspiral driving force retains the Keplerian separation as its reference.
 
 To follow SCF initialization with dynamical relaxation, set
 ``problem.relaxation_damping_factor`` to a positive value in ``wdmerger``.
@@ -262,9 +277,9 @@ SCF holds the requested period fixed at initialization. During evolution,
 dynamical relaxation damps velocities in the rotating frame and updates
 the period from the gravitational forces on the two stars.
 
-Build in ``Exec/science/wdmerger`` and run ``./Castro3d.gnu.ex inputs.scf``
-for the serial GNU build. This example stops after initialization.
-The initial stellar diagnostics use the relaxed density distribution.
+Save the example as ``inputs.local`` alongside ``inputs``. For a serial GNU
+build, run ``./Castro3d.gnu.ex inputs.local``. The example stops after
+initialization and writes diagnostics using the relaxed density distribution.
 
 Viewing rotational deformation
 ==============================

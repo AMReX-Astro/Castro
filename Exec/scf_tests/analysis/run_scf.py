@@ -16,6 +16,10 @@ PERIOD_FRACTION = 0.25
 BINARY_PERIOD = 31
 SPIN_PERIOD = 50
 
+# Select the period instead of the Roche radius when placing the initial stars.
+BINARY_OPTIONS = ["problem.roche_radius_factor=-1", "problem.nsub=2",
+                  "castro.scf_relax_tol=1.e-3", "gravity.v=0"]
+
 
 def cases(args):
     """Yield name, executable, inputs file, grid size, and ParmParse overrides."""
@@ -43,8 +47,10 @@ def cases(args):
 
     for n in (40, 48):
         for period, mass in [(31, 0.90), (66, 0.60)]:
-            yield f"binary{period}_{n}", args.wdmerger, WDMERGER / "inputs.scf", n, [
-                "amr.max_level=1", "amr.blocking_factor=8",
+            yield f"binary{period}_{n}", args.wdmerger, WDMERGER / "inputs", n, [
+                *BINARY_OPTIONS, "castro.do_scf_initial_model=1",
+                "amr.max_level=1", "amr.blocking_factor=8", "amr.ref_ratio=2",
+                "amr.refine.density.value_greater=1.e4",
                 "geometry.prob_lo=-3.2e9 -3.2e9 -3.2e9", "geometry.prob_hi=3.2e9 3.2e9 3.2e9",
                 f"problem.mass_S={mass}", f"castro.rotational_period={period}"]
 
@@ -55,10 +61,10 @@ def cases(args):
 
 def orbit_case(exe, n, scf, stop_time):
     """Use a single uniform grid for the 31 s equal-mass binary."""
-    return f"orbit{scf}", exe, WDMERGER / "inputs.scf", n, [
+    return f"orbit{scf}", exe, WDMERGER / "inputs", n, [
         "max_step=10000", f"stop_time={stop_time}", "castro.init_shrink=0.1", "castro.do_sponge=0",
         "castro.cfl=0.5", "problem.mass_S=0.9", f"castro.rotational_period={BINARY_PERIOD}",
-        "problem.roche_radius_factor=-1", f"amr.max_grid_size={n}", "amr.blocking_factor=8",
+        *BINARY_OPTIONS, f"amr.max_grid_size={n}", "amr.blocking_factor=8",
         "geometry.prob_lo=-1.95e9 -1.95e9 -1.95e9", "geometry.prob_hi=1.95e9 1.95e9 1.95e9",
         f"castro.do_scf_initial_model={scf}", "problem.relaxation_damping_factor=0"]
 
@@ -70,7 +76,7 @@ def run(case, output, table, rz):
     path.mkdir()
     print(f"Running {name}", flush=True)
     (path / "helm_table.dat").symlink_to(table.resolve(strict=True))
-    # Resolve the FILE include before moving wdmerger and multiple-star inputs.
+    # Resolve the FILE include before moving multiple-star inputs.
     model = inputs.read_text().replace("FILE = ", f"FILE = {inputs.parent}/")
     plot = not name.startswith(("orbit", "poly", "helm", "rotation"))
     cells = f"{n // 2} {n}" if rz else f"{n} {n} {n}"
