@@ -335,8 +335,8 @@ half-plane. Rows with the same case name in the two CSV files have the
 same cell spacing. Compare the volume-equivalent radius, peak density
 and rotational kinetic energy in cgs units for the rotating models.
 
-Convergence during evolution
-----------------------------
+Convergence toward a stationary star
+-----------------------------------
 
 Use the Helmholtz executables above to compare spherical and rotating
 initial models on a sequence of uniform grids. From ``Exec/scf_tests``,
@@ -344,6 +344,11 @@ choose a fresh output directory for each study::
 
    python analysis/scf_convergence.py spin --rz --exe stars/CastroHelmRZ.ex --jobs 2
    python analysis/scf_convergence.py orbit --exe ../science/wdmerger/CastroBinary.ex --jobs 2
+
+Compare the two initializations at each resolution. As the mesh is
+refined, a stationary solution should show decreasing acceleration
+and decreasing density changes over a fixed physical time. Convergence
+of the SCF iteration alone does not establish either property.
 
 The default comparison window :math:`T` is one quarter of the rotational
 period. Use ``--fraction 1`` for a full period. The same number of steps
@@ -389,3 +394,34 @@ side in 3D. To regenerate a figure, use the same directory and grid
 selection with ``--analyze-only``. The executable is optional in this mode.
 A shorter ``--fraction`` can reuse a longer trajectory. The script
 interpolates to the requested endpoint if it falls between timesteps.
+
+First-step balance
+^^^^^^^^^^^^^^^^^^
+
+Use a fresh output directory and add ``--one-step`` to either convergence
+command to measure the response to one full Castro update with yt.
+Use ``--cells 64 --cfl-factor 0.5`` or ``--cells 64 --cfl-factor 0.25``
+to check timestep sensitivity. Keep both plotfiles for each run to
+repeat the analysis with ``--one-step --analyze-only``.
+
+For these initially stationary models, compute the acceleration in each
+cell from the velocity change divided by the actual timestep. Weight each
+cell by its initial mass above ambient, including the annular volume
+factor in R-Z. For the equal-mass binary, split the domain at the plane
+halfway between the stars. Average the acceleration vector within each
+half, then plot the mass-weighted RMS magnitude of the two averages.
+For the axisymmetric star only the axial component contributes to the
+mean vector. Plot the RMS acceleration after subtracting that mean.
+
+For the spherical control, pressure and gravity balance in isolation.
+Starting it in the rotating frame leaves a centrifugal acceleration
+:math:`\\Omega^2 R` at cylindrical radius :math:`R`. The dashed curve shows
+:math:`\\Omega^2\\sqrt{\\langle R^2\\rangle_M}` computed from each initial
+spherical profile. This acceleration persists under refinement. A star
+initialized in rotational equilibrium should approach zero acceleration.
+
+The CSV reports total, bulk and internal RMS accelerations in
+:math:`\mathrm{cm}\,\mathrm{s}^{-2}`. It also reports the volume integral
+of the absolute density change divided by the initial mass above ambient
+and timestep, in percent per second. This finite-step response depends
+on the CFL number. Compare matched runs at the same resolution and CFL.

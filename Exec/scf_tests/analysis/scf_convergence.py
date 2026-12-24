@@ -1,4 +1,4 @@
-"""Compare spherical and rotating SCF initial models over a fixed fraction of a period."""
+"""Compare spherical and rotating SCF initial models after one update or a fixed fraction of a period."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -18,8 +18,16 @@ from run_scf import (BINARY_PERIOD, EXEC, PERIOD_FRACTION, SPIN_PERIOD, STARS,
 def evolve(args, n, rotating):
     """Change only the initial equilibrium within each resolution pair."""
     output = args.output / str(n)
+    options = []
+    if args.one_step:
+        cfl = (0.8 if args.rz else 0.5) * args.cfl_factor
+        options = ["amr.plot_files_output=1", "amr.plot_vars=density xmom ymom zmom",
+                   f"castro.cfl={cfl}"]
     if not args.rz:
-        run(orbit_case(args.exe, n, rotating, args.stop_time), output, args.table, False)
+        case = orbit_case(args.exe, n, rotating, args.stop_time)
+        if args.one_step:
+            case[-1].extend([*options, "max_step=1"])
+        run(case, output, args.table, False)
         return
 
     # Both stars start at rest in the rotating frame. Use the same restart
@@ -29,12 +37,13 @@ def evolve(args, n, rotating):
         "amr.checkpoint_files_output=1", "amr.check_int=1", "castro.scf_relax_tol=1.e-6",
         "problem.temperature=3.e6", "problem.ambient_dens=1.e-4",
         f"castro.do_rotation={rotating}", f"castro.rotational_period={SPIN_PERIOD}"]
+    case[-1].extend(options)
     run(case, output, args.table, True)
     path = output / name
     with (path / "evolve.log").open("w") as log:
         subprocess.run([args.exe.resolve(), "inputs", "amr.restart=chk00000",
                         "castro.do_scf_initial_model=0", "castro.do_rotation=1",
-                        "max_step=50000", f"stop_time={args.stop_time}", "amr.checkpoint_files_output=0"],
+                        f"max_step={1 if args.one_step else 50000}", f"stop_time={args.stop_time}", "amr.checkpoint_files_output=0"],
                        cwd=path, stdout=log, stderr=subprocess.STDOUT, check=True)
 
 
@@ -63,35 +72,103 @@ def measure(path, rz, stop_time, intervals):
     return data
 
 
+def first_step(path, rz):
+    """Mass-weighted velocity response of the fluid initially above ambient."""
+    import yt
+
+    yt.set_log_level(40)
+
+    def snapshot(step):
+        ds = yt.load(str(path / f"plt{step:05d}"))
+        # Use the native grid when possible. A covering grid can round its
+        # outer edge beyond the nonperiodic domain on the 56-cell mesh.
+        if ds.index.num_grids == 1:
+            grid = ds.index.grids[0]
+        else:
+            grid = ds.covering_grid(0, ds.domain_left_edge, ds.domain_dimensions)
+        rho = grid["boxlib", "density"].d
+        vel = np.stack([grid["boxlib", axis + "mom"].d / rho for axis in "xyz"])
+        return float(ds.current_time.to_value("s")), rho, vel, float(ds.domain_width[0].to_value("cm"))
+
+    t0, rho, v0, width = snapshot(0)
+    dt, final, v1, _ = snapshot(1)
+    if t0 != 0 or dt <= 0 or np.any(v0):
+        raise ValueError(f"Expected an initially stationary rotating-frame model in {path}")
+    acc = (v1 - v0) / dt
+    # Common volume factors cancel. In R-Z an annulus has volume proportional to R.
+    volume = 1.0
+    if rz:
+        radius = (np.arange(len(rho)) + 0.5)[:, None, None] * (width / len(rho))
+        volume = radius
+    mass = (rho - rho.min()) * volume
+    total = mass.sum()
+    rms2 = (mass * np.sum(acc**2, axis=0)).sum() / total
+    if rz:
+        # Only axial acceleration survives the azimuthal average.
+        bulk2 = ((mass * acc[1]).sum() / total)**2
+    else:
+        # Split the equal-mass pair at the initial midplane between the stars.
+        bulk2 = 0.0
+        for side in (slice(None, len(rho) // 2), slice(len(rho) // 2, None)):
+            dm = mass[side]
+            force = (dm * acc[:, side]).sum(axis=(1, 2, 3))
+            bulk2 += force.dot(force) / (dm.sum() * total)
+    data = {"period_fraction": dt / (SPIN_PERIOD if rz else BINARY_PERIOD), "dt_s": dt,
+            "rms_cm_s2": np.sqrt(rms2), "bulk_cm_s2": np.sqrt(bulk2),
+            "internal_cm_s2": np.sqrt(rms2 - bulk2),
+            "density_l1_pct_per_s": 100 * (volume * abs(final - rho)).sum() / (total * dt)}
+    if rz:
+        # A spherical model balances pressure and gravity alone.
+        omega = 2 * np.pi / SPIN_PERIOD
+        data["centrifugal_rms_cm_s2"] = omega**2 * np.sqrt((mass * radius**2).sum() / total)
+    return data
+
+
 def analyze(args):
     """Plot paired runs with identical physical domain and cell spacing."""
     rows = []
     key = "density_rate_pct_per_s" if args.rz else "position_error_pct"
+    if args.one_step:
+        key = "internal_cm_s2" if args.rz else "bulk_cm_s2"
     fig, ax = plt.subplots(figsize=(7, 4.4), layout="constrained")
     for rotating, label, color, marker in [(0, "Spherical", "#ae501f", "o"),
                                             (1, "Rotating SCF", "#006a89", "s")]:
         values = []
         for n in args.cells:
             name = f"rotation{rotating}" if args.rz else f"orbit{rotating}"
-            data = measure(args.output / str(n) / name, args.rz, args.stop_time, args.intervals)
+            path = args.output / str(n) / name
+            if args.one_step:
+                data = first_step(path, args.rz)
+            else:
+                data = {"period_fraction": args.fraction, **measure(path, args.rz, args.stop_time, args.intervals)}
             if not np.isfinite(list(data.values())).all():
                 raise ValueError(f"Invalid diagnostics for {name} at {n}")
-            rows.append({"cells": n, "initial_model": label, "period_fraction": args.fraction, **data})
+            rows.append({"cells": n, "initial_model": label, **data})
             values.append(data[key])
         ax.plot(args.cells, values, color=color, marker=marker, linewidth=2, label=label)
 
     if args.rz:
         ax.set_xscale("log", base=2)
         ax.set_yscale("log")
-        ax.yaxis.set_major_formatter(matplotlib.ticker.StrMethodFormatter("{x:g}"))
         ax.set_xlabel("Axial cells  (radial cells = half the axial count)")
-        ax.set_ylabel("Mean absolute peak-density change (% per s)")
-        ax.set_title(f"0.45 solar mass star  ·  {args.stop_time:g} s of a {SPIN_PERIOD} s rotation")
+        if args.one_step:
+            prediction = [row["centrifugal_rms_cm_s2"] for row in rows if row["initial_model"] == "Spherical"]
+            ax.plot(args.cells, prediction, "--", color="#382716", label="Centrifugal RMS (spherical model)")
+            ax.set_ylabel("Internal RMS acceleration (cm/s²)")
+            ax.set_title(f"First update  ·  {SPIN_PERIOD} s rotating star")
+        else:
+            ax.yaxis.set_major_formatter(matplotlib.ticker.StrMethodFormatter("{x:g}"))
+            ax.set_ylabel("Mean absolute peak-density change (% per s)")
+            ax.set_title(f"0.45 solar mass star  ·  {args.stop_time:g} s of a {SPIN_PERIOD} s rotation")
     else:
         ax.set_ylim(bottom=0)
         ax.set_xlabel("Cells per side")
-        ax.set_ylabel("Relative position drift (% of initial separation)")
-        ax.set_title(f"Two 0.90 solar mass stars  ·  {args.stop_time:g} s of a {BINARY_PERIOD} s orbit")
+        if args.one_step:
+            ax.set_ylabel("RMS stellar acceleration (cm/s²)")
+            ax.set_title(f"First update  ·  {BINARY_PERIOD} s binary")
+        else:
+            ax.set_ylabel("Relative position drift (% of initial separation)")
+            ax.set_title(f"Two 0.90 solar mass stars  ·  {args.stop_time:g} s of a {BINARY_PERIOD} s orbit")
     ax.set_xticks(args.cells, labels=args.cells)
     ax.grid(alpha=.2)
     ax.spines[["right", "top"]].set_visible(False)
@@ -112,11 +189,19 @@ def main():
     parser.add_argument("--exe", type=Path, help="Helmholtz executable for stars (R-Z) or wdmerger (3D)")
     parser.add_argument("--cells", type=int, nargs="+", help="axial cells in R-Z or cells per side in 3D")
     parser.add_argument("--intervals", type=int, default=32, help="number of equal time intervals for density changes")
-    parser.add_argument("--fraction", type=float, default=PERIOD_FRACTION, help="fraction of a period to evolve or analyze")
+    parser.add_argument("--fraction", type=float, help="fraction of a period to evolve or analyze")
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--table", type=Path, default=EXEC.parent / "external/Microphysics/EOS/helmholtz/helm_table.dat")
+    parser.add_argument("--one-step", action="store_true", help="measure the first hydrodynamic update")
+    parser.add_argument("--cfl-factor", type=float, default=1.0, help="scale the CFL for a one-step study")
     parser.add_argument("--analyze-only", action="store_true")
     args = parser.parse_args()
+    if not 0 < args.cfl_factor <= 1 or (not args.one_step and args.cfl_factor != 1):
+        parser.error("--cfl-factor requires --one-step and a factor in (0, 1]")
+    if args.one_step and args.fraction is not None:
+        parser.error("--one-step and --fraction select different measurement windows")
+    if args.fraction is None:
+        args.fraction = PERIOD_FRACTION
     if args.intervals < 1:
         parser.error("--intervals must be positive")
     if not 0 < args.fraction <= 1:
