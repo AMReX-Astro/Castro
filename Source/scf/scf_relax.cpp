@@ -690,9 +690,9 @@ namespace scf {
         }
     }
 
-    /// Measure the density, mass and relative acceleration residuals.
+    /// Compute and report the equilibrium diagnostics for one SCF iteration.
     Diagnostics diagnostics (Castro& base, int finest, const Vector<Star>& stars, int axis,
-                             Real separation, Real previous)
+                             Real separation, int iter, Real previous)
     {
         auto diag = integrals(base, finest, stars, axis);
         const bool pair = stars.size() == 2;
@@ -721,6 +721,32 @@ namespace scf {
             diag.force_error = std::abs(diag.relative_acceleration) / orbital_acceleration;
             diag.force_change = std::abs(diag.relative_acceleration - previous) / orbital_acceleration;
         }
+
+        amrex::Print os;
+        os << "\n\n";
+        os << "   Relaxation iterations completed: " << iter << "\n";
+        os << "   Maximum density change / peak density: " << diag.density_error << "\n";
+        os << "   Relative mass error: " << diag.mass_error << "\n";
+        if (pair) {
+            os << "   Separation (cm): " << separation << "\n";
+            os << "   Component masses (solar masses): " << (diag.mass - diag.secondary_mass) / C::M_solar
+               << " " << diag.secondary_mass / C::M_solar << "\n";
+            os << "   Relative acceleration correction: " << diag.force_error << "\n";
+            os << "   Change in relative correction: " << diag.force_change << "\n";
+        } else {
+            os << (do_rotation ? "   Volume-equivalent radius (cm): " : "   Spherical radius (cm): ")
+               << diag.radius << "\n";
+        }
+        os << "   Peak density: " << diag.peak_density << "\n";
+        if (do_rotation) {
+            os << "   Rotational period (s): " << rotational_period << "\n";
+        }
+        os << "   Kinetic energy: " << diag.kinetic << "\n";
+        os << "   Potential energy: " << diag.potential << "\n";
+        os << "   Pressure integral above ambient: " << diag.pressure << "\n";
+        os << "   Virial error: " << diag.virial << "\n";
+        os << "   Mass: " << diag.mass / C::M_solar << " solar masses\n";
+
         return diag;
     }
 
@@ -742,35 +768,6 @@ namespace scf {
                 amrex::Abort(msg.str());
             }
         }
-    }
-
-    /// Report the residuals used for convergence and the independent virial check.
-    void print_iteration (int ctr, Real separation, const Diagnostics& diag)
-    {
-        amrex::Print os;
-        os << "\n\n";
-        os << "   Relaxation iterations completed: " << ctr << "\n";
-        os << "   Maximum density change / peak density: " << diag.density_error << "\n";
-        os << "   Relative mass error: " << diag.mass_error << "\n";
-        if (separation > 0.0_rt) {
-            os << "   Separation (cm): " << separation << "\n";
-            os << "   Component masses (solar masses): " << (diag.mass - diag.secondary_mass) / C::M_solar
-               << " " << diag.secondary_mass / C::M_solar << "\n";
-            os << "   Relative acceleration correction: " << diag.force_error << "\n";
-            os << "   Change in relative correction: " << diag.force_change << "\n";
-        } else {
-            os << (do_rotation ? "   Volume-equivalent radius (cm): " : "   Spherical radius (cm): ")
-               << diag.radius << "\n";
-        }
-        os << "   Peak density: " << diag.peak_density << "\n";
-        if (do_rotation) {
-            os << "   Rotational period (s): " << rotational_period << "\n";
-        }
-        os << "   Kinetic energy: " << diag.kinetic << "\n";
-        os << "   Potential energy: " << diag.potential << "\n";
-        os << "   Pressure integral above ambient: " << diag.pressure << "\n";
-        os << "   Virial error: " << diag.virial << "\n";
-        os << "   Mass: " << diag.mass / C::M_solar << " solar masses\n";
     }
 
     /// Compute g = -grad(Phi) on the final hierarchy and synchronize coarse levels.
@@ -839,8 +836,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
         scf::solve_poisson(*parent, *gravity, state[State_Type].curTime());
 
         const int finest = parent->finestLevel();
-        diag = scf::diagnostics(*this, finest, stars, axis, separation, diag.relative_acceleration);
-        scf::print_iteration(iter, separation, diag);
+        diag = scf::diagnostics(*this, finest, stars, axis, separation, iter, diag.relative_acceleration);
 
         if (diag.converged()) {
             scf::finalize_model(*this, *gravity, finest, stars, separation, diag);
