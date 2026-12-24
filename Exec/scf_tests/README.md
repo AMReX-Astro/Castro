@@ -1,6 +1,6 @@
 # Self-consistent field tests
 
-[stars](stars) initializes one or more stars from a list of masses and checks
+[stellar_equilibrium](stellar_equilibrium) initializes one or more stars from a list of masses and checks
 the equilibrium in C++. The [analysis scripts](analysis) compare the results
 on different grids, plot density slices at initialization, and measure how
 much the stars move when Castro advances the solution.
@@ -19,11 +19,11 @@ Build the 3D Helmholtz problem and run the spherical reference check on a
 uniform grid. The executable stops after initialization.
 
 ```sh
-make -C stars -j4 COMP=llvm USE_MPI=FALSE EOS_DIR=helmholtz TMP_BUILD_DIR=tmp_build_dir/helm executable=CastroHelm.ex
-(cd stars && ./CastroHelm.ex inputs_helm_nonrotating.test "amr.n_cell=32 32 32" amr.max_level=0 castro.scf_relax_tol=1.e-6)
+make -C stellar_equilibrium -j4 COMP=llvm USE_MPI=FALSE EOS_DIR=helmholtz TMP_BUILD_DIR=tmp_build_dir/helm executable=CastroHelm.ex
+(cd stellar_equilibrium && ./CastroHelm.ex inputs_helm_nonrotating.test "amr.n_cell=32 32 32" amr.max_level=0 castro.scf_relax_tol=1.e-6)
 ```
 
-The [test](stars/Prob.cpp) automatically checks each converged model. For a spherical Helmholtz model the test integrates
+The [test](stellar_equilibrium/Prob.cpp) automatically checks each converged model. For a spherical Helmholtz model the test integrates
 hydrostatic balance using the EOS pressure derivative at fixed temperature.
 For an index-one polytrope it uses the analytic Lane-Emden mass and radius.
 The relative errors in mass and radius and the virial error must each be
@@ -42,17 +42,17 @@ It normalizes the sampled density on the base grid and gives child cells
 the parent density to preserve the initial mass. SCF determines the final
 central densities, shapes and radii.
 
-- [Nonrotating star](stars/inputs_helm_nonrotating) uses `castro.do_rotation=0`.
-- [Rotating star](stars/inputs_helm_rotating) uses `castro.rotational_period` in seconds.
-- [Multiple stars](stars/inputs_helm_multiple) places the masses in cyclic
+- [Nonrotating star](stellar_equilibrium/inputs_helm_nonrotating) uses `castro.do_rotation=0`.
+- [Rotating star](stellar_equilibrium/inputs_helm_rotating) uses `castro.rotational_period` in seconds.
+- [Multiple stars](stellar_equilibrium/inputs_helm_multiple) places the masses in cyclic
   order about the barycenter. The first star starts on the negative x axis
   for rotation about z. The default input gives four unequal masses.
   To put equal masses at opposite corners of a rhombus, use the second
   command below.
 
 ```sh
-(cd stars && ./CastroHelm.ex inputs_helm_rotating problem.mass=0.45 castro.rotational_period=65 max_step=0)
-(cd stars && ./CastroHelm.ex inputs_helm_multiple "problem.mass=0.90 0.60 0.90 0.60" castro.rotational_period=60 max_step=0)
+(cd stellar_equilibrium && ./CastroHelm.ex inputs_helm_rotating problem.mass=0.45 castro.rotational_period=65 max_step=0)
+(cd stellar_equilibrium && ./CastroHelm.ex inputs_helm_multiple "problem.mass=0.90 0.60 0.90 0.60" castro.rotational_period=60 max_step=0)
 ```
 
 All stars share one period and rotate synchronously in a plane through
@@ -64,7 +64,7 @@ changing it.
 
 ### Initial positions and checks for multiple stars
 
-The `stars` test starts with the masses in the supplied order around a regular
+The `stellar_equilibrium` test starts with the masses in the supplied order around a regular
 polygon. The first vertex lies along the negative x axis for rotation
 about z. A Newton iteration finds point-mass positions satisfying
 
@@ -96,9 +96,9 @@ polytrope and the existing [binary problem](../science/wdmerger) with
 its [standard inputs](../science/wdmerger/inputs).
 
 ```sh
-make -C stars -j4 COMP=llvm USE_MPI=FALSE EOS_DIR=polytrope TMP_BUILD_DIR=tmp_build_dir/poly executable=CastroPoly.ex
+make -C stellar_equilibrium -j4 COMP=llvm USE_MPI=FALSE EOS_DIR=polytrope TMP_BUILD_DIR=tmp_build_dir/poly executable=CastroPoly.ex
 make -C ../science/wdmerger -j4 COMP=llvm USE_MPI=FALSE executable=CastroBinary.ex
-python analysis/run_scf.py results --stars stars/CastroHelm.ex --polytrope stars/CastroPoly.ex --wdmerger ../science/wdmerger/CastroBinary.ex
+python analysis/run_scf.py results --stars stellar_equilibrium/CastroHelm.ex --polytrope stellar_equilibrium/CastroPoly.ex --wdmerger ../science/wdmerger/CastroBinary.ex
 ```
 
 Choose a fresh output directory each time. The script runs the spherical
@@ -127,7 +127,7 @@ separation as its reference.
 
 ### Axisymmetric single stars
 
-For a single star, build `Exec/scf_tests/stars` with `DIM=2`. The
+For a single star, build `Exec/scf_tests/stellar_equilibrium` with `DIM=2`. The
 stationary and rotating inputs select cylindrical $(R,z)$ coordinates
 and put the symmetry axis at $R=0$. Each cell represents an annulus
 of volume $2\pi R\,\Delta R\,\Delta z$. Castro sets the rotation
@@ -138,9 +138,9 @@ Use half as many radial as axial cells to match the 3D cell spacing.
 These commands run the eight R-Z comparisons.
 
 ```sh
-make -C stars -j4 DIM=2 COMP=llvm USE_MPI=FALSE EOS_DIR=helmholtz TMP_BUILD_DIR=tmp_build_dir/rz executable=CastroHelmRZ.ex
-make -C stars -j4 DIM=2 COMP=llvm USE_MPI=FALSE EOS_DIR=polytrope TMP_BUILD_DIR=tmp_build_dir/rzpoly executable=CastroPolyRZ.ex
-python analysis/run_scf.py results_rz --rz --stars stars/CastroHelmRZ.ex --polytrope stars/CastroPolyRZ.ex
+make -C stellar_equilibrium -j4 DIM=2 COMP=llvm USE_MPI=FALSE EOS_DIR=helmholtz TMP_BUILD_DIR=tmp_build_dir/rz executable=CastroHelmRZ.ex
+make -C stellar_equilibrium -j4 DIM=2 COMP=llvm USE_MPI=FALSE EOS_DIR=polytrope TMP_BUILD_DIR=tmp_build_dir/rzpoly executable=CastroPolyRZ.ex
+python analysis/run_scf.py results_rz --rz --stars stellar_equilibrium/CastroHelmRZ.ex --polytrope stellar_equilibrium/CastroPolyRZ.ex
 ```
 
 The `--rz` option selects the single-star cases and plots the radial
@@ -179,7 +179,7 @@ Choose a fresh output directory for each command. The script reads the
 initial and first-step plotfiles with yt.
 
 ```sh
-python analysis/scf_convergence.py spin_step --rz --exe stars/CastroHelmRZ.ex --one-step
+python analysis/scf_convergence.py spin_step --rz --exe stellar_equilibrium/CastroHelmRZ.ex --one-step
 python analysis/scf_convergence.py binary_step --exe ../science/wdmerger/CastroBinary.ex --one-step
 ```
 
@@ -221,7 +221,7 @@ For the extended binary sweep, append
 ### Evolution over a fixed fraction of a period
 
 ```sh
-python analysis/scf_convergence.py spin --rz --exe stars/CastroHelmRZ.ex --jobs 2
+python analysis/scf_convergence.py spin --rz --exe stellar_equilibrium/CastroHelmRZ.ex --jobs 2
 python analysis/scf_convergence.py orbit --exe ../science/wdmerger/CastroBinary.ex --jobs 2
 ```
 

@@ -11,7 +11,7 @@ matplotlib.use("agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from run_scf import (BINARY_PERIOD, EXEC, PERIOD_FRACTION, SPIN_PERIOD, STARS,
+from run_scf import (BINARY_PERIOD, EXEC, PERIOD_FRACTION, SPIN_PERIOD, STELLAR_EQUILIBRIUM,
                      orbit_case, orbit_diagnostics, run)
 
 
@@ -33,7 +33,7 @@ def evolve(args, n, rotating):
     # Both stars start at rest in the rotating frame. Use the same restart
     # path so only the centrifugal potential during initialization differs.
     name = f"rotation{rotating}"
-    case = name, args.exe, STARS / "inputs_helm_rotating", n, [
+    case = name, args.exe, STELLAR_EQUILIBRIUM / "inputs_helm_rotating", n, [
         "amr.checkpoint_files_output=1", "amr.check_int=1", "castro.scf_relax_tol=1.e-6",
         "problem.temperature=3.e6", "problem.ambient_dens=1.e-4",
         f"castro.do_rotation={rotating}", f"castro.rotational_period={SPIN_PERIOD}"]
@@ -194,7 +194,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--rz", action="store_true", help="use axisymmetric single stars instead of a binary")
-    parser.add_argument("--exe", type=Path, help="Helmholtz executable for stars (R-Z) or wdmerger (3D)")
+    parser.add_argument("--exe", type=Path, help="Helmholtz executable for stellar_equilibrium (R-Z) or wdmerger (3D)")
     parser.add_argument("--cells", type=int, nargs="+", help="axial cells in R-Z or cells per side in 3D")
     parser.add_argument("--intervals", type=int, default=32, help="number of equal time intervals for density changes")
     parser.add_argument("--fraction", type=float, help="fraction of a period to evolve or analyze")

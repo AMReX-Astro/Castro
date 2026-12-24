@@ -8,7 +8,7 @@ import subprocess
 
 ANALYSIS = Path(__file__).resolve().parent
 EXEC = ANALYSIS.parents[1]
-STARS = EXEC / "scf_tests/stars"
+STELLAR_EQUILIBRIUM = EXEC / "scf_tests/stellar_equilibrium"
 WDMERGER = EXEC / "science/wdmerger"
 
 # Compare the initial readjustment over the same fraction of either period.
@@ -24,7 +24,7 @@ BINARY_OPTIONS = ["problem.roche_radius_factor=-1", "problem.nsub=2",
 def cases(args):
     """Yield name, executable, inputs file, grid size, and ParmParse overrides."""
     for n in (32, 64):
-        reference = STARS / "inputs_helm_nonrotating.test"
+        reference = STELLAR_EQUILIBRIUM / "inputs_helm_nonrotating.test"
         tol = ["castro.scf_relax_tol=1.e-6"]
         yield f"helm{n}", args.stars, reference, n, tol
         yield f"poly{n}", args.polytrope, reference, n, tol + [
@@ -32,8 +32,8 @@ def cases(args):
 
     for n in (64, 96):
         cold = ["problem.temperature=3.e6", "problem.ambient_dens=1.e-4"]
-        yield f"static{n}", args.stars, STARS / "inputs_helm_nonrotating", n, cold
-        yield f"spin{n}", args.stars, STARS / "inputs_helm_rotating", n, cold + [
+        yield f"static{n}", args.stars, STELLAR_EQUILIBRIUM / "inputs_helm_nonrotating", n, cold
+        yield f"spin{n}", args.stars, STELLAR_EQUILIBRIUM / "inputs_helm_rotating", n, cold + [
             f"castro.rotational_period={SPIN_PERIOD}"]
 
     if args.rz:
@@ -42,7 +42,7 @@ def cases(args):
     for name, masses, period in [
             ("pair", "0.90 0.60", 80), ("triangle", "0.90 0.75 0.60", 60),
             ("rhombus", "0.90 0.60 0.90 0.60", 60), ("quad", "0.90 0.80 0.70 0.60", 60)]:
-        yield name, args.stars, STARS / "inputs_helm_multiple", 96, [
+        yield name, args.stars, STELLAR_EQUILIBRIUM / "inputs_helm_multiple", 96, [
             f"problem.mass={masses}", f"castro.rotational_period={period}"]
 
     for n in (40, 48):
