@@ -1,5 +1,8 @@
+#include <algorithm>
 #include <iomanip>
 
+#include <AMReX_ConstexprFor.H>
+#include <AMReX_TypeList.H>
 #include <Castro.H>
 
 #ifdef GRAVITY
@@ -9,6 +12,49 @@
 #include <problem_diagnostics.H>
 
 using namespace amrex;
+
+namespace {
+
+template <int N>
+using SumTuple = TypeMultiplier<GpuTuple, Real[N]>;
+
+// The contribution function uses the cell volume to form N weighted
+// quantities. Sum them in one pass on this rank. The caller combines
+// levels before doing the MPI reductions.
+template <int N, typename F>
+SumTuple<N> level_sums (const MultiFab& state, const MultiFab& volume,
+                        const MultiFab* mask, F contribution)
+{
+    TypeMultiplier<ReduceOps, ReduceOpSum[N]> reduce_op;
+    TypeMultiplier<ReduceData, Real[N]> reduce_data(reduce_op);
+    // Resolve the tuple type on the host. HIP rejects TypeMultiplier's
+    // std::declval when instantiated inside the device lambda.
+    using ReduceTuple = typename decltype(reduce_data)::Type;
+
+#ifdef AMREX_USE_OMP
+#pragma omp parallel
+#endif
+    for (MFIter mfi(state, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+        auto U = state.const_array(mfi);
+        auto vol = volume.const_array(mfi);
+        auto uncovered = mask ? mask->const_array(mfi) : Array4<const Real>{};
+
+        reduce_op.eval(mfi.tilebox(), reduce_data,
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+        {
+            // Count covered cells only on the finer level. The finest
+            // level has no mask, so all of its valid cells contribute.
+            if (uncovered && uncovered(i,j,k) == 0.0_rt) {
+                return amrex::MakeZeroTuple(ReduceTuple{});
+            }
+            return contribution(U, i, j, k, vol(i,j,k));
+        });
+    }
+
+    return reduce_data.value();
+}
+
+}
 
 void
 Castro::sum_integrated_quantities ()
@@ -28,6 +74,7 @@ Castro::sum_integrated_quantities ()
         dt = 0.0; // dtLevel returns the next timestep for t = 0, so overwrite
     }
     int timestep     = parent->levelSteps(0);
+    std::vector<Real> species_mass(NumSpec, 0.0_rt);
     Real mass        = 0.0;
     Real mom[3]      = { 0.0 };
     Real ang_mom[3]  = { 0.0 };
@@ -54,6 +101,12 @@ Castro::sum_integrated_quantities ()
     int fixwidth     = 25; // Floating point data not in scientific notation
     int intwidth     = 12; // Integer data
 
+    // Tie the accumulators in the same order as the cell contributions below.
+    auto totals = amrex::Tie(mass, mom[0], mom[1], mom[2],
+                             com[0], com[1], com[2], rho_e, rho_E);
+    constexpr int nsum = GpuTupleSize<decltype(totals)>::value;
+    using IntegratedTuple = SumTuple<nsum>;
+
     for (int lev = 0; lev <= finest_level; lev++)
     {
         Castro& ca_lev = getLevel(lev);
@@ -65,10 +118,52 @@ Castro::sum_integrated_quantities ()
         MultiFab& R_new = ca_lev.get_new_data(Reactions_Type);
 #endif
 
-        mass   += ca_lev.volWgtSum(S_new, URHO, local_flag);
-        mom[0] += ca_lev.volWgtSum(S_new, UMX, local_flag);
-        mom[1] += ca_lev.volWgtSum(S_new, UMY, local_flag);
-        mom[2] += ca_lev.volWgtSum(S_new, UMZ, local_flag);
+        const MultiFab* mask = lev < finest_level ? &getLevel(lev+1).build_fine_mask() : nullptr;
+        const auto dx = ca_lev.geom.CellSizeArray();
+        const auto problo = ca_lev.geom.ProbLoArray();
+
+        // Sum mass, momentum, first moments of mass, and internal and
+        // total energy together. We divide the first moments by the
+        // global mass later to get the center of mass.
+        const auto integrated = level_sums<nsum>(S_new, ca_lev.volume, mask,
+            [=] AMREX_GPU_DEVICE (Array4<const Real> const& U, int i, int j, int k, Real dV) -> IntegratedTuple
+            {
+                const Real m = U(i,j,k,URHO) * dV;
+                GpuArray<Real, 3> loc{AMREX_D_DECL(problo[0] + (i + 0.5_rt) * dx[0],
+                                                   problo[1] + (j + 0.5_rt) * dx[1],
+                                                   problo[2] + (k + 0.5_rt) * dx[2])};
+                return {m, U(i,j,k,UMX) * dV, U(i,j,k,UMY) * dV, U(i,j,k,UMZ) * dV,
+                        m * loc[0], m * loc[1], m * loc[2],
+                        U(i,j,k,UEINT) * dV, U(i,j,k,UEDEN) * dV};
+            });
+
+        amrex::constexpr_for<0, nsum>([&] (auto n) {
+            amrex::get<n>(totals) += amrex::get<n>(integrated);
+        });
+
+        // Sum up to 32 species per pass to limit the number of partial
+        // sums each GPU thread needs to keep for large networks.
+        constexpr int batch = NumSpec < 32 ? NumSpec : 32;
+        using SpeciesTuple = SumTuple<batch>;
+        for (int first = 0; first < NumSpec; first += batch) {
+            const int count = std::min(batch, NumSpec - first);
+            const auto sums = level_sums<batch>(S_new, ca_lev.volume, mask,
+            [=] AMREX_GPU_DEVICE (Array4<const Real> const& U, int i, int j, int k, Real dV) -> SpeciesTuple
+            {
+                // Tuple indices must be known at compile time. If the last
+                // batch is short, zero the unused entries without reading
+                // past the species components of the state.
+                SpeciesTuple result;
+                amrex::constexpr_for<0, batch>([&] (auto n) {
+                    amrex::get<n>(result) = n < count ? U(i,j,k,UFS + first + n) * dV : 0.0_rt;
+                });
+                return result;
+            });
+            const auto masses = amrex::tupleToArray(sums);
+            for (int n = 0; n < count; ++n) {
+                species_mass[first + n] += masses[n] / C::M_solar;
+            }
+        }
 
         ang_mom[0] += ca_lev.volWgtSum("angular_momentum_x", time, local_flag);
         ang_mom[1] += ca_lev.volWgtSum("angular_momentum_y", time, local_flag);
@@ -80,13 +175,7 @@ Castro::sum_integrated_quantities ()
         hyb_mom[2] += ca_lev.volWgtSum(S_new, UMP, local_flag);
 #endif
 
-        com[0] += ca_lev.locWgtSum(S_new, URHO, 0, local_flag);
-        com[1] += ca_lev.locWgtSum(S_new, URHO, 1, local_flag);
-        com[2] += ca_lev.locWgtSum(S_new, URHO, 2, local_flag);
-
-        rho_e += ca_lev.volWgtSum(S_new, UEINT, local_flag);
         rho_K += ca_lev.volWgtSum("kineng", time, local_flag);
-        rho_E += ca_lev.volWgtSum(S_new, UEDEN, local_flag);
 #ifdef GRAVITY
         if (gravity->get_gravity_type() == "PoissonGrav") {
             rho_phi += ca_lev.volProductSum(S_new, phi_new, URHO, 0, local_flag);
@@ -96,8 +185,6 @@ Castro::sum_integrated_quantities ()
         // Compute extrema
 
 #ifdef REACTIONS
-        auto dx = ca_lev.geom.CellSizeArray();
-
         Real dd = 0.0_rt;
 #if AMREX_SPACEDIM == 1
         dd = dx[0];
@@ -107,14 +194,6 @@ Castro::sum_integrated_quantities ()
         dd = amrex::min(dx[0], dx[1], dx[2]);
 #endif
 #endif
-
-        bool mask_available = true;
-        if (lev == parent->finestLevel()) {
-            mask_available = false;
-        }
-
-        MultiFab tmp_mf;
-        const MultiFab& mask_mf = mask_available ? getLevel(lev+1).build_fine_mask() : tmp_mf;
 
         ReduceOps<ReduceOpMax, ReduceOpMax, ReduceOpMax> reduce_op;
         ReduceData<Real, Real, Real> reduce_data(reduce_op);
@@ -131,13 +210,13 @@ Castro::sum_integrated_quantities ()
             auto R = R_new[mfi].array();
 #endif
 
-            const auto & level_mask = mask_available ? mask_mf[mfi].array() : Array4<Real>{};
+            auto level_mask = mask ? mask->const_array(mfi) : Array4<const Real>{};
 
             reduce_op.eval(bx, reduce_data,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
             {
                 Real maskFactor = 1.0;
-                if (mask_available) {
+                if (level_mask) {
                     maskFactor = level_mask(i,j,k);
                 }
 
@@ -539,7 +618,6 @@ Castro::sum_integrated_quantities ()
     // Species
 
     {
-        std::vector<Real> species_mass(NumSpec);
         std::vector<std::string> species_names(NumSpec);
 
         // Species names
@@ -547,31 +625,9 @@ Castro::sum_integrated_quantities ()
         for (int i = 0; i < NumSpec; i++) {
             species_names[i] = desc_lst[State_Type].name(UFS+i);
             species_names[i] = species_names[i].substr(4,std::string::npos);
-            species_mass[i] = 0.0;
         }
 
-        // Integrated mass of all species on the domain
-
-        for (int lev = 0; lev <= finest_level; ++lev) {
-            const MultiFab& S_new = getLevel(lev).get_new_data(State_Type);
-            for (int i = 0; i < NumSpec; ++i) {
-                species_mass[i] += getLevel(lev).volWgtSum(S_new, UFS + i, local_flag) / C::M_solar;
-            }
-        }
-
-        int nfoo_sum = NumSpec;
-
-        amrex::Vector<Real> foo_sum(nfoo_sum);
-
-        for (int i = 0; i < NumSpec; ++i) {
-            foo_sum[i] = species_mass[i];
-        }
-
-        amrex::ParallelDescriptor::ReduceRealSum(foo_sum.dataPtr(), nfoo_sum);
-
-        for (int i = 0; i < NumSpec; ++i) {
-            species_mass[i] = foo_sum[i];
-        }
+        ParallelDescriptor::ReduceRealSum(species_mass.data(), NumSpec);
 
         if (ParallelDescriptor::IOProcessor()) {
 

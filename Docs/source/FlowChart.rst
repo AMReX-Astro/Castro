@@ -104,6 +104,11 @@ Several helper functions are used throughout:
       and computes the temperature for all zones to be thermodynamically
       consistent with the state.
 
+      With ``castro.clamp_ambient_temp = 1``, zones at or below
+      ``castro.ambient_safety_factor`` times the ambient density use the
+      ambient temperature.  The EOS computes their internal energy at
+      that temperature using each zone's density and composition.
+
 .. _flow:sec:nosdc:
 
 Main Driver—All Time Integration Methods
@@ -731,6 +736,10 @@ The update through all time nodes for a single iteration is done by
      * ``S_new`` :math:`\leftarrow` ``k_new[m]``
 
      * ``clean_state`` on ``S_new``
+
+     * With hydrodynamics enabled, check the CFL condition using
+       ``S_new``, including at the final node of the last iteration.
+       The initial node stays fixed, so we check it only once per step.
 
      * Fill ``Sborder`` using ``S_new``
 

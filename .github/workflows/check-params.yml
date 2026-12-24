@@ -1,10 +1,6 @@
 name: check runtime params
 
 on:
-  push:
-    branches:
-      - development
-      - main
   pull_request:
     branches:
       - development

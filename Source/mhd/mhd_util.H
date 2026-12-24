@@ -6,19 +6,28 @@
 
 using namespace amrex;
 
-// sound speed calc for ideal MHD
+struct magnetosonic_speeds_squared {
+  Real fast;
+  Real gap; // fast minus slow, both squared
+
+  // The product of the roots is as * B_normal^2 / rho. Subtracting
+  // nearly equal terms to get the smaller root loses weak slow waves.
+  AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+  Real slow(Real as, Real can) const {
+    return fast > 0.0_rt ? as * (can / fast) : 0.0_rt;
+  }
+};
+
+// as = gamma_1 P / rho, ca = B^2 / rho, cat = B_transverse^2 / rho
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-void
-eos_soundspeed_mhd(Real& c, Real as, Real ca, Real bd) {
+magnetosonic_speeds_squared
+magnetosonic_speeds(Real as, Real ca, Real cat) {
 
-  // inputs:
-  // as = P_g * gam1/rho
-  // ca = B^2/rho
-  // bd = B_direction^2/rho
-
-  // Fast Magneto-Sonic Wave
-  c = 0.5_rt * ((as + ca) + std::sqrt((as + ca)*(as + ca) - 4.0_rt*as*bd));
-  c = std::sqrt(c);
+  // Avoid cancellation when the field is normal and the sound and
+  // Alfven speeds coincide. Compute cat directly from the field components.
+  const Real diff = as - ca;
+  const Real root = std::sqrt(diff * diff + 4.0_rt * as * cat);
+  return {0.5_rt * (as + ca + root), root};
 }
 
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
@@ -37,8 +46,9 @@ qflux(Real* qflx, const Real* flx, const Real* q_zone) {
   qflx[QV] = (flx[UMY] - flx[URHO] * q_zone[QV]) / q_zone[QRHO];
   qflx[QW] = (flx[UMZ] - flx[URHO] * q_zone[QW]) / q_zone[QRHO];
 
-  for (int n = 0; n < NumSpec; n++) {
-    qflx[QFS+n] = (flx[UFS+n] - flx[URHO] * q_zone[QFS+n]) / q_zone[QRHO];
+  for (int n = 0; n < npassive; n++) {
+    const int iq = qpassmap(n);
+    qflx[iq] = (flx[upassmap(n)] - flx[URHO] * q_zone[iq]) / q_zone[QRHO];
   }
 
   eos_t eos_state;
@@ -118,10 +128,10 @@ ConsToPrim(Real* q_zone, const Real* U_zone) {
               U_zone[UMAGY] * U_zone[UMAGY] +
               U_zone[UMAGZ] * U_zone[UMAGZ]);
 
-  // species
+  // passive scalars
 
-  for (int n = 0; n < NumSpec; n++) {
-    q_zone[QFS+n] = U_zone[UFS+n] / U_zone[URHO];
+  for (int n = 0; n < npassive; n++) {
+    q_zone[qpassmap(n)] = U_zone[upassmap(n)] / U_zone[URHO];
   }
 
   eos_t eos_state;
@@ -188,8 +198,8 @@ PToC(Array1D<Real, 0, NQ-1>& q,
   U(UMAGY) = q(QMAGY);
   U(UMAGZ) = q(QMAGZ);
 
-  for (int n = 0; n < NumSpec; n++) {
-    U(UFS+n) = U(URHO) * q(QFS+n);
+  for (int n = 0; n < npassive; n++) {
+    U(upassmap(n)) = U(URHO) * q(qpassmap(n));
   }
 
   U(UTEMP) = eos_state.T;

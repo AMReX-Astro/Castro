@@ -76,15 +76,24 @@ Castro::do_advance_sdc (Real time,
         // work for multilevel.
         MultiFab::Copy(S_new, *(k_new[m]), 0, 0, S_new.nComp(), 0);
         clean_state(S_new, cur_time, 0);
-        expand_state(Sborder, cur_time, NUM_GROW);
 
+        const bool skip_initial_node = (m == 0 && sdc_iteration > 0);
+        if (do_hydro && !skip_initial_node) {
+            check_for_cfl_violation(S_new, dt);
+        }
+
+        expand_state(Sborder, cur_time, NUM_GROW);
 
         // the next chunk of code constructs the advective term for the
         // current node, m.  First we get the sources, then full hydro
         // source term from the MOL driver.  Note, for m = 0, we only have
         // to do all of this the first iteration, since that state never
         // changes
-        if (!(sdc_iteration > 0 && m == 0) &&
+        //
+        // The CFL check above uses the cleaned state at each updated
+        // node, including the final node of the last iteration, where
+        // we skip the advective term because the step is complete.
+        if (!skip_initial_node &&
             !(sdc_iteration == sdc_order+sdc_extra-1 && m == SDC_NODES-1)) {
 
             // Construct the "old-time" sources from Sborder.  Since we are
@@ -109,7 +118,7 @@ Castro::do_advance_sdc (Real time,
                     }
 
                     // we pass in the stage time here
-                    do_old_sources(old_source, Sburn, Sburn, node_time, dt, apply_sources_to_state);
+                    do_sources(old_source, Sburn, Sburn, node_time, dt, apply_sources_to_state);
 
                     // fill the ghost cells for the sources -- note since we have
                     // not defined the new_source yet, we either need to copy this
@@ -132,9 +141,8 @@ Castro::do_advance_sdc (Real time,
                     }
 
                 } else {
-                    // there is a ghost cell fill hidden in diffusion, so we need
-                    // to pass in the time associate with Sborder
-                    do_old_sources(old_source, Sborder, Sborder, cur_time, dt, apply_sources_to_state);
+                    // Sborder was filled at cur_time, but represents the state at node_time.
+                    do_sources(old_source, Sborder, Sborder, node_time, dt, apply_sources_to_state);
                 }
 
                 // note: we don't need a FillPatch on the sources, since they
@@ -156,11 +164,6 @@ Castro::do_advance_sdc (Real time,
                 cons_to_prim_fourth(time);
             } else {
                 cons_to_prim(time);
-            }
-
-            if (do_hydro) {
-                // Check for CFL violations.
-                check_for_cfl_violation(S_old, dt);
             }
 
             // construct the update for the current stage -- this fills
@@ -250,8 +253,7 @@ Castro::do_advance_sdc (Real time,
         // We need to make source_old and source_new be the source terms at
         // the old and new time.  we never actually evaluated the sources
         // using the new time state (since we just constructed it).  Note:
-        // we always use do_old_sources here, since we want the actual
-        // source and not a correction.
+        // do_sources evaluates full sources at both endpoints.
 
         // note: we need to have ghost cells here cause some sources (in
         // particular pdivU) need them.  Perhaps it would be easier to just
@@ -260,12 +262,15 @@ Castro::do_advance_sdc (Real time,
         // TODO: we also need to make these 4th order!
         clean_state(S_old, prev_time, 0);
         expand_state(Sborder, prev_time, Sborder.nGrow());
-        do_old_sources(old_source, Sborder, Sborder, prev_time, dt, apply_sources_to_state);
+        do_sources(old_source, Sborder, Sborder, prev_time, dt, apply_sources_to_state);
         AmrLevel::FillPatch(*this, old_source, old_source.nGrow(), prev_time, Source_Type, 0, NSRC);
 
         clean_state(S_new, cur_time, 0);
+#ifdef GRAVITY
+        construct_new_gravity(cur_time);
+#endif
         expand_state(Sborder, cur_time, Sborder.nGrow());
-        do_old_sources(new_source, Sborder, Sborder, cur_time, dt, apply_sources_to_state);
+        do_sources(new_source, Sborder, Sborder, cur_time, dt, apply_sources_to_state);
         AmrLevel::FillPatch(*this, new_source, new_source.nGrow(), cur_time, Source_Type, 0, NSRC);
     }
 

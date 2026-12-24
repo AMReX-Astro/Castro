@@ -378,6 +378,7 @@ Castro::variableSetUp ()
                          interp,state_data_extrap,store_in_checkpoint);
 #endif
 
+  // Full source values at both times; update correctors are kept separately.
   // Source terms -- for the CTU method, because we do characteristic
   // tracing on the source terms, we need NUM_GROW_SRC ghost cells to do
   // the reconstruction.  For SDC, on the other hand, we only
@@ -980,11 +981,8 @@ Castro::variableSetUp ()
   derive_lst.add("B_z", IndexType::TheCellType(), 1, ca_dermagcenz, the_same_box);
   derive_lst.addComponent("B_z", desc_lst, Mag_Type_z, 0, 1);
 
-//Divergence of B
-  derive_lst.add("Div_B", IndexType::TheCellType(), 1, ca_derdivb, the_same_box);
-  derive_lst.addComponent("Div_B", desc_lst, Mag_Type_x, 0, 1);
-  derive_lst.addComponent("Div_B", desc_lst, Mag_Type_y, 0, 1);
-  derive_lst.addComponent("Div_B", desc_lst, Mag_Type_z, 0, 1);
+  // Castro::derive computes Div_B from the three staggered face fields.
+  derive_lst.add("Div_B", IndexType::TheCellType(), 1);
 
 #endif
 
