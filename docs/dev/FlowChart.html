@@ -834,6 +834,9 @@ nodes, we do the following for each node:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">S_new</span></code> <span class="math notranslate nohighlight">\(\leftarrow\)</span> <code class="docutils literal notranslate"><span class="pre">k_new[m]</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">clean_state</span></code> on <code class="docutils literal notranslate"><span class="pre">S_new</span></code></p></li>
+<li><p>With hydrodynamics enabled, check the CFL condition using
+<code class="docutils literal notranslate"><span class="pre">S_new</span></code>, including at the final node of the last iteration.
+The initial node stays fixed, so we check it only once per step.</p></li>
 <li><p>Fill <code class="docutils literal notranslate"><span class="pre">Sborder</span></code> using <code class="docutils literal notranslate"><span class="pre">S_new</span></code></p></li>
 </ul>
 </li>
