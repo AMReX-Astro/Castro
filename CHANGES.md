@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+  * use current-iteration fluxes for simplified-SDC immediate AMR reflux,
+    and preserve accepted flux totals across retry subcycles for CTU and
+    simplified SDC with or without AMR level subcycling (PR pending)
+
   * Check the CFL condition using each updated true SDC node, including
     the final state of the step (#3400, PR number pending).
 
@@ -48,7 +52,7 @@
   * some makefile / build system fixes (#3423)
 
   * fix how true-SDC fluxes are accumulated (#3405)
-
+   
 ## 26.11
 
   * explicitly choose ubuntu-24.04 for floating-point compatibility
