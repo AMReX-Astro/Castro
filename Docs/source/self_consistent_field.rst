@@ -315,7 +315,8 @@ its inputs, log and diagnostic files. The script writes density slices
 and ``equilibrium.csv`` with dimensionless errors expressed as fractions.
 
 Use ``--jobs 2`` to run two cases concurrently. Add ``--orbit`` to evolve
-the 31 s binary for one period from spherical and SCF initial conditions.
+the 31 s binary for a quarter orbit (7.75 s) from spherical and SCF
+initial conditions on a uniform 48³ grid.
 This takes substantially longer than initialization alone. The script
 writes ``orbit.csv`` and ``orbit.png`` with changes in separation, orbital
 phase and peak density. To regenerate the tables and plots from existing
@@ -381,7 +382,8 @@ percentage of its initial value. This is a check that the secondary
 remains identifiable during the run. It does not measure a disruption time.
 
 Each study writes ``convergence.png`` and ``convergence.csv``. Changes in
-the tables are percentages and phase drift is in degrees. Use
+the tables are percentages and phase drift is in degrees. Both tables
+record the period fraction and duration in seconds. Use
 ``--cells 32 64`` for a short R-Z test or ``--cells 48 56 64`` for the
 binary. The cell count refers to the axial direction in R-Z and each
 side in 3D. To regenerate a figure, use the same directory and grid

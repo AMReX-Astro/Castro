@@ -11,6 +11,11 @@ EXEC = ANALYSIS.parents[1]
 STARS = EXEC / "scf_tests/stars"
 WDMERGER = EXEC / "science/wdmerger"
 
+# Compare the initial readjustment over the same fraction of either period.
+PERIOD_FRACTION = 0.25
+BINARY_PERIOD = 31
+SPIN_PERIOD = 50
+
 
 def cases(args):
     """Yield name, executable, inputs file, grid size, and ParmParse overrides."""
@@ -25,7 +30,7 @@ def cases(args):
         cold = ["problem.temperature=3.e6", "problem.ambient_dens=1.e-4"]
         yield f"static{n}", args.stars, STARS / "inputs_helm_nonrotating", n, cold
         yield f"spin{n}", args.stars, STARS / "inputs_helm_rotating", n, cold + [
-            "castro.rotational_period=50"]
+            f"castro.rotational_period={SPIN_PERIOD}"]
 
     if args.rz:
         return
@@ -45,14 +50,14 @@ def cases(args):
 
     if args.orbit:
         for scf in (0, 1):
-            yield orbit_case(args.wdmerger, 48, scf)
+            yield orbit_case(args.wdmerger, 48, scf, BINARY_PERIOD * PERIOD_FRACTION)
 
 
-def orbit_case(exe, n, scf, stop_time=31):
+def orbit_case(exe, n, scf, stop_time):
     """Use a single uniform grid for the 31 s equal-mass binary."""
     return f"orbit{scf}", exe, WDMERGER / "inputs.scf", n, [
         "max_step=10000", f"stop_time={stop_time}", "castro.init_shrink=0.1", "castro.do_sponge=0",
-        "castro.cfl=0.5", "problem.mass_S=0.9", "castro.rotational_period=31",
+        "castro.cfl=0.5", "problem.mass_S=0.9", f"castro.rotational_period={BINARY_PERIOD}",
         "problem.roche_radius_factor=-1", f"amr.max_grid_size={n}", "amr.blocking_factor=8",
         "geometry.prob_lo=-1.95e9 -1.95e9 -1.95e9", "geometry.prob_hi=1.95e9 1.95e9 1.95e9",
         f"castro.do_scf_initial_model={scf}", "problem.relaxation_damping_factor=0"]
@@ -139,7 +144,7 @@ def slices(output, rz):
     compare(multiple, 2, "stars", 1.0, "z", output=output / "scf_stars.png")
 
 
-def orbit_diagnostics(path, stop_time=31):
+def orbit_diagnostics(path, stop_time):
     """Measure drift of the relative position vector in the rotating frame."""
     import numpy as np
 
@@ -164,29 +169,31 @@ def orbit_diagnostics(path, stop_time=31):
 
 
 def orbit_comparison(output):
-    """Compare center separation, rotating-frame phase, and peak density for one orbit."""
+    """Compare center separation, rotating-frame phase, and peak density for a quarter orbit."""
     import matplotlib.pyplot as plt
 
     fig, axes = plt.subplots(3, 1, figsize=(8, 7), sharex=True, layout="constrained")
     rows = []
+    stop_time = BINARY_PERIOD * PERIOD_FRACTION
     for scf, label, color in [(0, "Spherical", "#ae501f"), (1, "SCF", "#006a89")]:
         path = output / f"orbit{scf}"
-        t, change, phase, peak, _ = orbit_diagnostics(path)
-        rows.append([label, max(abs(change)), phase[-1], peak[-1]])
+        t, change, phase, peak, drift = orbit_diagnostics(path, stop_time)
+        rows.append([label, PERIOD_FRACTION, stop_time, drift[-1], max(abs(change)), phase[-1], peak[-1]])
         for ax, values in zip(axes, (change, phase, peak)):
-            ax.plot(t / 31, values, label=label, color=color, linewidth=2)
+            ax.plot(t / BINARY_PERIOD, values, label=label, color=color, linewidth=2)
     for ax, title in zip(axes, ("Separation change (%)", "Phase drift (degrees)", "Peak density change (%)")):
         ax.set_title(title, loc="left", fontsize=11)
         ax.grid(alpha=.2)
         ax.spines[["right", "top"]].set_visible(False)
-        ax.set_xlim(0, 1)
+        ax.set_xlim(0, PERIOD_FRACTION)
     axes[0].legend(frameon=False)
     axes[-1].set_xlabel("Elapsed orbital periods")
     fig.savefig(output / "orbit.png", dpi=180)
     plt.close(fig)
     with (output / "orbit.csv").open("w", newline="") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["initial_model", "max_separation_change_pct", "phase_deg", "final_peak_change_pct"])
+        writer.writerow(["initial_model", "period_fraction", "duration_s", "position_error_pct",
+                         "max_separation_change_pct", "phase_deg", "final_density_change_pct"])
         writer.writerows(rows)
 
 
@@ -201,7 +208,7 @@ def main():
     parser.add_argument("--jobs", type=int, default=1, help="number of concurrent serial runs")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--rz", action="store_true", help="run only the single-star comparisons with DIM=2 builds")
-    mode.add_argument("--orbit", action="store_true", help="also evolve both initial models for 31 s")
+    mode.add_argument("--orbit", action="store_true", help="also evolve both initial models for a quarter orbit")
     parser.add_argument("--analyze-only", action="store_true", help="reuse existing runs")
     args = parser.parse_args()
     output = args.output.resolve()

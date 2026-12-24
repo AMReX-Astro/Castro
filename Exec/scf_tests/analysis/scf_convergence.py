@@ -11,7 +11,8 @@ matplotlib.use("agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from run_scf import EXEC, STARS, orbit_case, orbit_diagnostics, run
+from run_scf import (BINARY_PERIOD, EXEC, PERIOD_FRACTION, SPIN_PERIOD, STARS,
+                     orbit_case, orbit_diagnostics, run)
 
 
 def evolve(args, n, rotating):
@@ -27,7 +28,7 @@ def evolve(args, n, rotating):
     case = name, args.exe, STARS / "inputs_helm_rotating", n, [
         "amr.checkpoint_files_output=1", "amr.check_int=1", "castro.scf_relax_tol=1.e-6",
         "problem.temperature=3.e6", "problem.ambient_dens=1.e-4",
-        f"castro.do_rotation={rotating}", "castro.rotational_period=50"]
+        f"castro.do_rotation={rotating}", f"castro.rotational_period={SPIN_PERIOD}"]
     run(case, output, args.table, True)
     path = output / name
     with (path / "evolve.log").open("w") as log:
@@ -75,7 +76,7 @@ def analyze(args):
             data = measure(args.output / str(n) / name, args.rz, args.stop_time, args.intervals)
             if not np.isfinite(list(data.values())).all():
                 raise ValueError(f"Invalid diagnostics for {name} at {n}")
-            rows.append({"cells": n, "initial_model": label, **data})
+            rows.append({"cells": n, "initial_model": label, "period_fraction": args.fraction, **data})
             values.append(data[key])
         ax.plot(args.cells, values, color=color, marker=marker, linewidth=2, label=label)
 
@@ -85,12 +86,12 @@ def analyze(args):
         ax.yaxis.set_major_formatter(matplotlib.ticker.StrMethodFormatter("{x:g}"))
         ax.set_xlabel("Axial cells  (radial cells = half the axial count)")
         ax.set_ylabel("Mean absolute peak-density change (% per s)")
-        ax.set_title(f"0.45 solar mass star  ·  {args.stop_time:g} s of a 50 s rotation")
+        ax.set_title(f"0.45 solar mass star  ·  {args.stop_time:g} s of a {SPIN_PERIOD} s rotation")
     else:
         ax.set_ylim(bottom=0)
         ax.set_xlabel("Cells per side")
         ax.set_ylabel("Relative position drift (% of initial separation)")
-        ax.set_title(f"Two 0.90 solar mass stars  ·  {args.stop_time:g} s of a 31 s orbit")
+        ax.set_title(f"Two 0.90 solar mass stars  ·  {args.stop_time:g} s of a {BINARY_PERIOD} s orbit")
     ax.set_xticks(args.cells, labels=args.cells)
     ax.grid(alpha=.2)
     ax.spines[["right", "top"]].set_visible(False)
@@ -111,7 +112,7 @@ def main():
     parser.add_argument("--exe", type=Path, help="Helmholtz executable for stars (R-Z) or wdmerger (3D)")
     parser.add_argument("--cells", type=int, nargs="+", help="axial cells in R-Z or cells per side in 3D")
     parser.add_argument("--intervals", type=int, default=32, help="number of equal time intervals for density changes")
-    parser.add_argument("--fraction", type=float, default=0.25, help="fraction of a period to evolve or analyze")
+    parser.add_argument("--fraction", type=float, default=PERIOD_FRACTION, help="fraction of a period to evolve or analyze")
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--table", type=Path, default=EXEC.parent / "external/Microphysics/EOS/helmholtz/helm_table.dat")
     parser.add_argument("--analyze-only", action="store_true")
@@ -120,7 +121,7 @@ def main():
         parser.error("--intervals must be positive")
     if not 0 < args.fraction <= 1:
         parser.error("--fraction must be in (0, 1]")
-    args.stop_time = (50 if args.rz else 31) * args.fraction
+    args.stop_time = (SPIN_PERIOD if args.rz else BINARY_PERIOD) * args.fraction
     args.cells = args.cells or ([32, 64, 128, 256, 512] if args.rz else [48, 56, 64])
     block = 32 if args.rz else 8
     if args.cells != sorted(set(args.cells)) or any(n <= 0 or n % block for n in args.cells):
