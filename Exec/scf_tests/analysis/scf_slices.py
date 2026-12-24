@@ -16,7 +16,7 @@ from mpl_toolkits.axes_grid1 import ImageGrid
 import yt
 
 
-def compare(models, ncols, name, width_fraction, axis):
+def compare(models, ncols, name, width_fraction, axis, *, output=None):
     """Use the wdmerger_slice and subch_res_compare ImageGrid layout."""
     field = "density"
     binary = name == "binary"
@@ -70,7 +70,7 @@ def compare(models, ncols, name, width_fraction, axis):
 
     grid[0].text(0.04, 0.93, r"$t = 0$ s", transform=grid[0].transAxes,
                  color="white", fontsize=12, va="top")
-    fig.savefig(f"scf_{name}.png", dpi=180, bbox_inches="tight")
+    fig.savefig(output or f"scf_{name}.png", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
 

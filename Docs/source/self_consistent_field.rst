@@ -274,3 +274,34 @@ Here ``b64_plt`` and ``b96_plt`` are the plotfile prefixes for runs with
 centers horizontally and the rotation axis vertically. Omit
 ``--meridional`` for the orbital plane. Use ``--stationary`` and
 ``--rotating`` with two plotfiles each to compare single stars.
+
+Repeating the equilibrium comparisons
+------------------------------------
+
+From ``Exec/scf_tests``, build the three serial executables with separate
+build directories for the two stellar equations of state. For example,
+with LLVM::
+
+   make -C stars -j4 COMP=llvm USE_MPI=FALSE EOS_DIR=helmholtz TMP_BUILD_DIR=tmp_build_dir/helm executable=CastroHelm.ex
+   make -C stars -j4 COMP=llvm USE_MPI=FALSE EOS_DIR=polytrope TMP_BUILD_DIR=tmp_build_dir/poly executable=CastroPoly.ex
+   make -C ../science/wdmerger -j4 COMP=llvm USE_MPI=FALSE executable=CastroBinary.ex
+
+With NumPy, Matplotlib and yt installed, run::
+
+   python analysis/run_scf.py results --stars stars/CastroHelm.ex --polytrope stars/CastroPoly.ex --wdmerger ../science/wdmerger/CastroBinary.ex
+
+Choose a fresh output directory each time. The script runs the spherical
+reference tests, stationary and rotating stars, four corotating systems,
+and two detached binaries at two AMR resolutions. All runs use at most
+96 cells per side at the finest resolution. The binary comparison uses
+a blocking factor of 8 so both 40 and 48 base cells fit. Each case keeps
+its inputs, log and diagnostic files. The script writes density slices
+and ``equilibrium.csv`` with dimensionless errors expressed as fractions.
+
+Use ``--jobs 2`` to run two cases concurrently. Add ``--orbit`` to evolve
+the 31 s binary for one period from spherical and SCF initial conditions.
+This takes substantially longer than initialization alone. The script
+writes ``orbit.csv`` and ``orbit.png`` with changes in separation, orbital
+phase and peak density. To regenerate the tables and plots from existing
+runs, use ``python analysis/run_scf.py results --analyze-only``, adding
+``--orbit`` if the evolution runs are available.
