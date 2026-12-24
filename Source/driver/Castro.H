@@ -642,8 +642,7 @@ public:
 #ifdef ROTATION
     /// Relax one star or a detached binary at fixed stellar masses.
     /// @param masses Target masses in grams, negative-axis star first for a pair.
-    /// @return Binary separation in cm, or zero for a single star.
-    amrex::Real scf_relaxation(std::initializer_list<amrex::Real> masses);
+    void scf_relaxation(std::initializer_list<amrex::Real> masses);
 #endif
 #endif
 

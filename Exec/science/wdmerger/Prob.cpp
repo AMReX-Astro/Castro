@@ -363,7 +363,20 @@ Castro::wd_update (Real time, Real dt)
         t_ff_S = std::sqrt(3.0 * M_PI / (32.0 * C::Gconst * rho_avg_S));
     }
 
-    // Compute updated roche Radii
+    // Use the measured centers of the relaxed stars for the initial circular orbit.
+    if (time == 0.0_rt && do_scf_initial_model) {
+        if (!(mass_P > 0.0_rt && mass_S > 0.0_rt)) {
+            amrex::Abort("Cannot measure both SCF stellar centers. Check problem.stellar_density_threshold.");
+        }
+        const int axis = axis_1 - 1;
+        center_P_initial[axis] = com_P[axis];
+        center_S_initial[axis] = com_S[axis];
+        r_P_initial = com_P[axis] - problem::center[axis];
+        r_S_initial = com_S[axis] - problem::center[axis];
+        problem::a = r_S_initial - r_P_initial;
+    }
+
+    // Compute updated Roche radii
 
     update_roche_radii();
 }
@@ -516,13 +529,7 @@ void Castro::problem_post_init() {
           amrex::Abort("Binary SCF requires uniform composition within each star");
       }
 
-      problem::a = scf_relaxation({mass_P, mass_S});
-      const int axis = axis_1 - 1;
-      r_P_initial = -problem::a * mass_S / (mass_P + mass_S);
-      r_S_initial =  problem::a * mass_P / (mass_P + mass_S);
-      com_P[axis] = center_P_initial[axis] = problem::center[axis] + r_P_initial;
-      com_S[axis] = center_S_initial[axis] = problem::center[axis] + r_S_initial;
-      update_roche_radii();
+      scf_relaxation({mass_P, mass_S});
   }
 #endif
 

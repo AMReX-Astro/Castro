@@ -801,7 +801,7 @@ namespace scf {
     }
 } // namespace scf
 
-Real Castro::scf_relaxation(std::initializer_list<Real> masses)
+void Castro::scf_relaxation(std::initializer_list<Real> masses)
 {
     AMREX_ASSERT(level == 0);
     if (!do_grav || !gravity || gravity->get_gravity_type() != "PoissonGrav") {
@@ -823,7 +823,7 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
 
         if (scf::finalize_iteration(*this, *gravity, parent->finestLevel(), stars, axis, iter,
                                     previous_acceleration, separation)) {
-            return separation;
+            return;
         }
     }
 }

@@ -151,8 +151,9 @@ and eccentricity. Each star must have uniform composition (no envelope),
 and both share ``problem.stellar_temp``.
 The problem constructs two spherical initial models and calls
 ``scf_relaxation({mass_P, mass_S})`` with both masses in grams. The first
-star lies on the negative side of the barycenter. The problem uses the
-returned separation in cm to update the stellar positions and Roche radii.
+star lies on the negative side of the barycenter. At initialization,
+``wdmerger`` measures the stellar centers of mass on the relaxed grid and
+uses them to set the initial separation and Roche radii.
 
 To follow SCF initialization with dynamical relaxation, set
 ``problem.relaxation_damping_factor`` to a positive value in ``wdmerger``.
