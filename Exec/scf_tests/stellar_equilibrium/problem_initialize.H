@@ -6,6 +6,7 @@
 #include <problem_initialize_state_data.H>
 #include <scf_orbit.H>
 
+/// Set the seed positions and normalize each density profile to its requested mass.
 AMREX_INLINE
 void problem_initialize ()
 {

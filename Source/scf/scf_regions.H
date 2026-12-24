@@ -250,8 +250,12 @@ namespace scf {
         if (do_rotation && !rotation_include_centrifugal) {
             amrex::Abort("Rotating SCF requires the centrifugal potential");
         }
-        if (geom.IsSPHERICAL() || (do_rotation && (rot_axis < 1 || rot_axis > AMREX_SPACEDIM))) {
-            amrex::Abort("SCF requires a Cartesian or RZ region with a consistent rotation axis");
+        if (!((AMREX_SPACEDIM == 2 && geom.IsRZ()) ||
+              (AMREX_SPACEDIM == 3 && geom.IsCartesian()))) {
+            amrex::Abort("SCF requires 2D R-Z or 3D Cartesian geometry");
+        }
+        if (do_rotation && (rot_axis < 1 || rot_axis > AMREX_SPACEDIM)) {
+            amrex::Abort("Invalid rotation axis for SCF");
         }
 
         if (scf_relax_tol <= 0.0_rt || scf_max_iterations < 1) {

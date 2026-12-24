@@ -21,6 +21,7 @@ namespace scf {
         Real surface_value;
         GpuArray<Real, NumSpec> composition{};
 
+        /// Anchor the barotrope at the ambient state.
         explicit Barotrope (const scf_eos_t& surface)
             : temperature(surface.T), rho_surface(surface.rho),
               use_gibbs(is_input_valid(eos_input_tg)), surface_value(use_gibbs ? surface.g : surface.h)

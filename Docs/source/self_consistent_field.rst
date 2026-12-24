@@ -36,6 +36,9 @@ Initial model requirements
   refined cells. Normalize the initial profiles on the mesh if precise
   target masses are required.
 * Use a common temperature and uniform composition within each star.
+  SCF samples the temperature at the center of the first region and the
+  composition at the center of each region on the base grid. It does
+  not preserve temperature or composition gradients.
   The equation of state must support inversion from temperature and
   specific Gibbs free energy. A cold, constant-entropy equation of state
   can use temperature and specific enthalpy instead.

@@ -7,6 +7,7 @@
 #include <Castro_util.H>
 #include <numbers>
 
+/// Locate the parent base cell relative to the system center.
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 scf::Position seed_position (int i, int j, int k, const GeometryData& geomdata)
 {
@@ -40,6 +41,7 @@ Real seed_density (const scf::Position& pos, int star)
     return rho_c * (x > 0.0_rt ? std::sin(x) / x : 1.0_rt);
 }
 
+/// Fill a cell with the stellar seed or the ambient state.
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& state, const GeometryData& geomdata)
 {

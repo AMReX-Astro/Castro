@@ -79,6 +79,7 @@ def first_step(path, rz):
     yt.set_log_level(40)
 
     def snapshot(step):
+        """Read the uniform grid at the requested step."""
         ds = yt.load(str(path / f"plt{step:05d}"))
         # Use the native grid when possible. A covering grid can round its
         # outer edge beyond the nonperiodic domain on the 56-cell mesh.

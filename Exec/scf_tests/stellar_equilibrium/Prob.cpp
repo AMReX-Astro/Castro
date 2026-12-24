@@ -17,6 +17,7 @@ namespace {
         Real mass;
     };
 
+    /// Compute the spherical reference mass and radius at the measured central density.
     spherical_model scf_reference (Real rho_c)
     {
         constexpr Real pi = std::numbers::pi_v<Real>;

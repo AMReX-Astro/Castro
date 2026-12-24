@@ -136,6 +136,7 @@ def slices(output, rz):
     from scf_slices import compare
 
     def plot(name):
+        """Return the initial plotfile path for this case."""
         return str(output / name / "plt00000")
 
     single = [(label, plot(f"{name}{n}"))
