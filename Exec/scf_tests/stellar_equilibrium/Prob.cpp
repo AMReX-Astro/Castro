@@ -184,7 +184,7 @@ void Castro::problem_post_init()
         phi_c = std::min(phi_c, cs.get_new_data(PhiGrav_Type).min(0));
     }
     eos(eos_input_rt, core);
-    const Real H_c = scf::Isotherm(regions[0].surface).enthalpy(core);
+    const Real H_c = scf::Barotrope(regions[0].surface).enthalpy(core);
     const Real radius = -C::Gconst * mass / (H_c + phi_c);
     const auto ref = scf_reference(core.rho);
     const Real radius_error = std::abs(radius / ref.radius - 1.0_rt);

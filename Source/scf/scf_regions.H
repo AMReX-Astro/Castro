@@ -35,7 +35,7 @@ namespace scf {
 
     /// Sample the uniform composition of each core and set H = 0 at the ambient density.
     inline void initialize_surfaces (Vector<Region>& regions, const MultiFab& initial_state,
-                                     const Geometry& geom, Real rho_surface, bool use_gibbs)
+                                     const Geometry& geom, Real rho_surface)
     {
         Real temperature = 0.0_rt;
         for (int n = 0; n < regions.size(); ++n) {
@@ -72,10 +72,7 @@ namespace scf {
 #ifdef AUX_THERMO
             set_aux_comp_from_X(surface);
 #endif
-            eos(eos_input_rt, surface);
-            if (!use_gibbs && surface.dsdr != 0.0_rt) {
-                amrex::Abort("SCF requires (T,g) for a thermal EOS");
-            }
+            Barotrope::initialize_surface(surface);
         }
     }
 
@@ -261,14 +258,6 @@ namespace scf {
             amrex::Abort("SCF requires positive tolerance and iteration limit");
         }
 
-        // At fixed temperature and composition, dH = dP/rho = dg.
-        // A cold EOS has constant entropy, so dH = dh in that case.
-        // Set H = 0 at the ambient density supplied by initdata.
-        const bool use_gibbs = is_input_valid(eos_input_tg);
-        if (!use_gibbs && !is_input_valid(eos_input_th)) {
-            amrex::Abort("SCF requires (T,g) or a cold EOS supporting (T,h)");
-        }
-
         const Real rho_surface = initial_state.min(URHO);
         if (!(rho_surface > 0.0_rt)) {
             amrex::Abort("SCF requires a positive ambient density");
@@ -283,7 +272,7 @@ namespace scf {
             }
         }
         // Keep the same isotherm even if regridding recomputes UTEMP from energy.
-        initialize_surfaces(regions, initial_state, geom, rho_surface, use_gibbs);
+        initialize_surfaces(regions, initial_state, geom, rho_surface);
         return regions;
     }
 

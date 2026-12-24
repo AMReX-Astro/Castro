@@ -65,7 +65,9 @@ force balance gives one Bernoulli constant :math:`C_i` per star,
    H + \Phi_{\rm eff} = C_i, \qquad
    H(P) = \int_{P_{\rm amb}}^P \frac{dP'}{\rho(P')}.
 
-The surface is where :math:`H=0`. At fixed temperature and composition,
+The surface is where :math:`H=0`. Each region has a barotrope, a relation
+between pressure and density along which :math:`dH=dP/\rho`.
+At fixed temperature and composition,
 the specific Gibbs free energy :math:`g=h-Ts` satisfies
 :math:`dg=dP/\rho`. Thus :math:`H=g-g_{\rm amb}`, and the equation of state
 recovers the density from :math:`(T,g_{\rm amb}+H)`. For a cold equation of state
@@ -87,7 +89,8 @@ the constraints are
    \int_{V_i} dm = M_i, \qquad
    \int_{V_i} \mathbf{x}\,dm = 0.
 
-The Newton update uses :math:`d\rho/dC_i=\rho/(\partial P/\partial\rho)_T`.
+The Newton update uses :math:`d\rho/dC_i=d\rho/dH`. Along the prescribed
+isotherm this derivative is :math:`\rho/(\partial P/\partial\rho)_{T,X}`.
 For a single star only the mass constraint is needed and :math:`\mathbf{b}_i=0`.
 Castro solves Poisson's equation again with the updated density. For
 multiple stars, it adjusts the centers to eliminate the relative

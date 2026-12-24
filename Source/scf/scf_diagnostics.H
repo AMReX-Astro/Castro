@@ -31,7 +31,7 @@ namespace scf {
         for (int index = 0; index < count; ++index) {
             const auto& region = regions[index];
             auto& mass = model.component_masses[index];
-            const Isotherm isotherm(region.surface);
+            const Barotrope barotrope(region.surface);
             const Real bernoulli = region.bernoulli;
             const Real surface_pressure = region.surface.p;
 
@@ -71,7 +71,7 @@ namespace scf {
                         }
 
                         const Real dV = geometry_util::volume(i, j, k, geomdata);
-                        const Real dM = (state_arr(i,j,k,URHO) - isotherm.rho_surface) * dV;
+                        const Real dM = (state_arr(i,j,k,URHO) - barotrope.rho_surface) * dV;
 
                         const Real phi_rot = do_rotation ?
                             rotational_potential(r, get_omega_vec(geomdata, j), geomdata.Coord()) : 0.0_rt;
@@ -95,7 +95,7 @@ namespace scf {
 
                         const Real dE = (eos_state.p - surface_pressure) * dV;
                         // Test physical equilibrium with the updated potential.
-                        const Real residual = isotherm.enthalpy(eos_state) + phi_arr(i,j,k) + phi_rot - bernoulli;
+                        const Real residual = barotrope.enthalpy(eos_state) + phi_arr(i,j,k) + phi_rot - bernoulli;
                         return {dM, dK, dU, dE, std::abs(residual) * amrex::max(dM, 0.0_rt)};
                     });
 

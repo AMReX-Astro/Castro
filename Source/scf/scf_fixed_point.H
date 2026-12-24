@@ -3,6 +3,7 @@
 
 #include <scf_diagnostics.H>
 #include <scf_orbit.H>
+#include <AMReX_GpuPrint.H>
 #include <numbers>
 
 namespace scf::fixed_point {
@@ -25,6 +26,30 @@ namespace scf::fixed_point {
         Real norm{};
     };
 
+    /// Store a fluid at rest in the rotating frame.
+    AMREX_GPU_HOST_DEVICE AMREX_INLINE
+    void set_state (const Array4<Real>& state_arr, int i, int j, int k, const scf_eos_t& eos_state)
+    {
+        state_arr(i,j,k,URHO)  = eos_state.rho;
+        state_arr(i,j,k,UTEMP) = eos_state.T;
+        state_arr(i,j,k,UEINT) = state_arr(i,j,k,URHO) * eos_state.e;
+        for (int n = 0; n < NumSpec; ++n) {
+            state_arr(i,j,k,UFS+n) = state_arr(i,j,k,URHO) * eos_state.xn[n];
+        }
+
+#if NAUX_NET > 0
+        for (int n = 0; n < NumAux; ++n) {
+            state_arr(i,j,k,UFX+n) = eos_state.rho * eos_state.aux[n];
+        }
+#endif
+
+        state_arr(i,j,k,UMX) = 0.0_rt;
+        state_arr(i,j,k,UMY) = 0.0_rt;
+        state_arr(i,j,k,UMZ) = 0.0_rt;
+
+        state_arr(i,j,k,UEDEN) = state_arr(i,j,k,UEINT);
+    }
+
     /// Evaluate the density, mass, first moment and their derivatives at fixed potential.
     inline void evaluate_trial (Castro& base, const LevelData& rho_old, const LevelData& neg_phi_eff,
                                 Vector<Region>& regions, const Position* centers, Correction& correction, int region)
@@ -33,7 +58,7 @@ namespace scf::fixed_point {
         const int count = static_cast<int>(regions.size());
         const int axis_x = count > 1 ? rot_axis % 3 : 0;
         const int axis_y = count > 1 ? (rot_axis + 1) % 3 : 1;
-        const Isotherm isotherm(component.surface);
+        const Barotrope barotrope(component.surface);
         const Real bernoulli = component.bernoulli;
         const auto accel = correction.acceleration;
 
@@ -87,17 +112,26 @@ namespace scf::fixed_point {
                         const Real H = bernoulli + neg_phi_eff_arr(i,j,k) + accel.dotProduct(dr);
 
                         scf_eos_t eos_state;
-                        isotherm.set_state(state_arr, i, j, k, region, lev, H, eos_state);
-
-                        // Convergence test
+                        eos_state.rho = state_arr(i,j,k,URHO);
+#if NAUX_NET > 0
+                        for (int n = 0; n < NumAux; ++n) {
+                            eos_state.aux[n] = state_arr(i,j,k,UFX+n) / eos_state.rho;
+                        }
+#endif
+                        barotrope.invert_enthalpy(H, eos_state);
+                        if (!eos_state.converged) {
+                            AMREX_DEVICE_PRINTF("SCF region %d, level %d, cell (%d,%d,%d): T = %g, H = %g, rho = %g\n",
+                                                region+1, lev, i, j, k, eos_state.T, H, eos_state.rho);
+                            amrex::Abort("SCF density inversion failed to converge");
+                        }
+                        set_state(state_arr, i, j, k, eos_state);
 
                         rho = eos_state.rho;
                         norm = std::abs(rho - old_rho);
                         if (H > 0.0_rt) {
                             dv = geometry_util::volume(i, j, k, geomdata);
-                            dm = (rho - isotherm.rho_surface) * dv;
-                            // dH = dP/rho, so d(rho)/dC = rho / (dP/drho)_T.
-                            dmdc = rho * dv / eos_state.dpdr;
+                            dm = (rho - barotrope.rho_surface) * dv;
+                            dmdc = barotrope.drho_dH(eos_state) * dv;
                             extent = dr.vectorLength() + geomdata.CellSize(0);
                         }
                     }
