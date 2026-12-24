@@ -2,9 +2,8 @@
 
 ## Unreleased
 
-  * Initialize single stars and detached white dwarf binaries with SCF
-    using stellar masses and an optional rotation period for single stars
-    or a fixed orbital period for binaries. Correct the isothermal
+  * Initialize single stars and detached, corotating stellar systems with
+    SCF at specified masses and rotation period. Correct the isothermal
     equilibrium calculation and rotational energy diagnostic (#3496, #3498).
 
   * Prevent out-of-bounds writes in regular and small plotfiles when

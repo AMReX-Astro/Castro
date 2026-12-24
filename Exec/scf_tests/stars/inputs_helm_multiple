@@ -1,0 +1,15 @@
+FILE = inputs_helm_rotating
+
+# Masses in solar masses, in cyclic order from the negative x axis.
+problem.mass = 0.90 0.80 0.70 0.60
+problem.temperature = 3.e6
+problem.ambient_dens = 1.e-4
+castro.rotational_period = 60.0
+castro.scf_relax_tol = 1.e-3
+
+geometry.prob_lo = -3.5e9 -3.5e9 -3.5e9
+geometry.prob_hi =  3.5e9  3.5e9  3.5e9
+amr.n_cell = 96 96 96
+amr.checkpoint_files_output = 0
+amr.plot_vars = density
+amr.derive_plot_vars = NONE

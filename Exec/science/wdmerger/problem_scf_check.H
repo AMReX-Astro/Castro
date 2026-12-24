@@ -4,9 +4,12 @@
 #include <wdmerger_util.H>
 
 /// Check each star using wdmerger's stellar masks and the final gravity field.
-inline void problem_scf_check (Castro& star, int finest, Real /*radius*/, Real /*mass*/,
+inline void problem_scf_check (Castro& star, int finest, const scf::Centers& /*centers*/, Real /*radius*/, Real /*mass*/,
                                Real /*peak*/, Real period, Real kinetic, Real binding, Real virial)
 {
+    if (!problem::check_scf) {
+        return;
+    }
     constexpr Real tol = 0.01_rt;
     if (!(period == castro::rotational_period && period > 0.0_rt &&
           kinetic > 0.0_rt && binding < 0.0_rt && virial < tol)) {

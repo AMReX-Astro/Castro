@@ -1,7 +1,10 @@
 
 ifeq ($(USE_GRAV),TRUE)
 ifeq ($(USE_ROTATION),TRUE)
-  CEXE_sources += scf_relax.cpp
+  SCF_MAX_STARS ?= 8
+  DEFINES += -DSCF_MAX_STARS=$(SCF_MAX_STARS)
+  CEXE_headers += scf.H
+  CEXE_sources += scf_relax.cpp scf_orbit.cpp
 endif
 endif
 

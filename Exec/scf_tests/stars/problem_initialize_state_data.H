@@ -2,37 +2,28 @@
 #define problem_initialize_state_data_H
 
 #include <prob_parameters.H>
+#include <stellar_data.H>
 #include <eos.H>
-#include <fundamental_constants.H>
+#include <Castro_util.H>
 #include <numbers>
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& state, const GeometryData& geomdata)
 {
-    int coord_type = geomdata.Coord();
+    amrex::GpuArray<Real, 3> pos{};
+    position(i, j, k, geomdata, pos);
+    for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+        pos[d] -= problem::center[d];
+    }
 
-    const Real* dx = geomdata.CellSize();
-    const Real* problo = geomdata.ProbLo();
-
-    Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt);
-
-    Real yy = 0.0;
-#if AMREX_SPACEDIM >= 2
-    yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt);
-#endif
-
-    Real zz = 0.0;
-#if AMREX_SPACEDIM == 3
-    zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
-#endif
-
-    // Start from an n = 1 Lane-Emden profile normalized to the requested mass.
-    const Real r = std::sqrt(xx * xx + yy * yy + zz * zz);
+    // Seed each star with an n = 1 Lane-Emden profile normalized to its target mass.
+    const int star = scf::nearest_star(pos, problem::initial_centers, problem::nstars);
+    const Real r = (scf::Position(pos) - problem::initial_centers[star]).vectorLength();
     state(i,j,k,URHO) = problem::ambient_dens;
-    constexpr Real R = 1.e9_rt; // Trial radius in cm for the single-star test
+    constexpr Real R = 1.e9_rt; // Trial radius in cm for the initial models
     if (r < R) {
         constexpr Real pi = std::numbers::pi_v<Real>;
-        const Real rho_c = pi * problem::mass * C::M_solar / (4.0_rt * R*R*R);
+        const Real rho_c = pi * problem::mass[star] / (4.0_rt * R*R*R);
         const Real x = pi * r / R;
         state(i,j,k,URHO) = rho_c * (x > 0.0_rt ? std::sin(x) / x : 1.0_rt);
     }

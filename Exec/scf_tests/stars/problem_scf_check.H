@@ -2,6 +2,7 @@
 #define problem_scf_check_H
 
 #include <prob_parameters.H>
+#include <stellar_data.H>
 #include <eos.H>
 #include <fundamental_constants.H>
 #include <numbers>
@@ -66,7 +67,58 @@ namespace {
         return y;
     }
 
-    void problem_scf_check (Castro& star, int finest, Real radius, Real mass,
+    /// Integrate the net force in the rotating frame independently of the SCF corrections.
+    void check_orbits (Castro& base, int finest, const scf::Centers& centers, Real tol)
+    {
+        const Real omega2 = amrex::Math::powi<2>(get_omega());
+        const int axis = castro::rot_axis - 1;
+        const int count = problem::nstars;
+        for (int n = 0; n < count; ++n) {
+            ReduceOps<ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum> sums;
+            ReduceData<Real, Real, Real, Real> data(sums);
+            using Tuple = typename decltype(data)::Type;
+            for (int lev = 0; lev <= finest; ++lev) {
+                auto& level = base.getLevel(lev);
+                const auto gd = level.Geom().data();
+                const auto& state = level.get_new_data(State_Type);
+                const auto& gravity = level.get_new_data(Gravity_Type);
+                const MultiFab* mask = lev < finest ? &base.getLevel(lev+1).build_fine_mask() : nullptr;
+                for (MFIter mfi(state, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+                    const auto s = state.const_array(mfi);
+                    const auto g = gravity.const_array(mfi);
+                    const auto valid = mask ? mask->const_array(mfi) : Array4<const Real>{};
+                    sums.eval(mfi.tilebox(), data,
+                    [=] AMREX_GPU_DEVICE (int i, int j, int k) -> Tuple {
+                        GpuArray<Real, 3> r{};
+                        position(i, j, k, gd, r);
+                        for (int d = 0; d < 3; ++d) {
+                            r[d] -= problem::center[d];
+                        }
+                        if ((valid && !valid(i,j,k)) || scf::nearest_star(r, centers, count) != n) {
+                            return {0.0_rt, 0.0_rt, 0.0_rt, 0.0_rt};
+                        }
+                        const Real dm = (s(i,j,k,URHO) - problem::ambient_dens) * geometry_util::volume(i,j,k,gd);
+                        r[axis] = 0.0_rt;
+                        return {dm, dm * (g(i,j,k,0) + omega2 * r[0]),
+                                    dm * (g(i,j,k,1) + omega2 * r[1]),
+                                    dm * (g(i,j,k,2) + omega2 * r[2])};
+                    });
+                }
+            }
+
+            const auto result = data.value();
+            Real totals[] = {amrex::get<0>(result), amrex::get<1>(result), amrex::get<2>(result), amrex::get<3>(result)};
+            ParallelDescriptor::ReduceRealSum(totals, 4);
+            const scf::Position force(totals[1], totals[2], totals[3]);
+            const Real error = force.vectorLength() / (totals[0] * omega2 * centers[n].vectorLength());
+            Print() << "Star " << n+1 << " center (cm) = " << centers[n] << " relative force error = " << error << "\n";
+            if (!(std::abs(totals[0] / problem::mass[n] - 1.0_rt) < castro::scf_relax_tol && error < tol)) {
+                amrex::Abort("SCF failed the component mass or orbital force check");
+            }
+        }
+    }
+
+    void problem_scf_check (Castro& star, int finest, const scf::Centers& centers, Real radius, Real mass,
                             Real peak_density, Real period, Real kinetic, Real binding, Real virial)
     {
         constexpr Real tol = 0.01_rt;
@@ -74,7 +126,12 @@ namespace {
             amrex::Abort("SCF equilibrium failed the virial check");
         }
 
-        if (!(std::abs(mass / (problem::mass * C::M_solar) - 1.0_rt) < castro::scf_relax_tol)) {
+        if (problem::nstars > 1) {
+            check_orbits(star, finest, centers, tol);
+            return;
+        }
+
+        if (!(std::abs(mass / problem::mass[0] - 1.0_rt) < castro::scf_relax_tol)) {
             amrex::Abort("SCF missed the requested stellar mass");
         }
 

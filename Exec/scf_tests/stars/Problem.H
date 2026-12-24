@@ -2,5 +2,5 @@
 #define DO_PROBLEM_POST_INIT
 #endif
 
-/// Relax the initial stellar model at the requested mass.
+/// Relax the stellar models at the requested masses.
 void problem_post_init();

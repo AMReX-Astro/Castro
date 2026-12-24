@@ -21,7 +21,7 @@ It has also been used for constructing toroidal configurations
 The technique assumes a uniform temperature and composition (more generally,
 a barotropic equation of state), self-gravitation represented by the
 Poisson equation, and a well-defined rotation law (often rigid-body rotation).
-Castro solves for single stars and detached binaries at fixed component masses
+Castro solves for single stars and detached systems at fixed stellar masses
 and angular velocity.
 The mass constraint determines the Bernoulli constant at each iteration.
 
@@ -46,11 +46,11 @@ composition within each star. For a single star, the problem calls
 ``scf_relaxation({target_mass})`` in ``Castro::problem_post_init()`` with the
 target stellar mass in grams.
 The ``castro.do_scf_initial_model`` flag controls this call in
-``Exec/scf_tests/single_star`` and ``Exec/science/wdmerger``. Other problems
+``Exec/scf_tests/stars`` and ``Exec/science/wdmerger``. Other problems
 that use SCF must provide their own call.
 
-The single-star test reads ``problem.mass`` in solar masses and converts
-it to grams for both initialization and relaxation. For a rotating star
+The test reads ``problem.mass`` as a list of masses in solar units and converts
+them to grams for both initialization and relaxation. For a rotating star
 with a period of 65 seconds, use the following settings::
 
    problem.mass = 0.45
@@ -59,7 +59,7 @@ with a period of 65 seconds, use the following settings::
    castro.rotational_period = 65.0
 
 For a stationary star set ``castro.do_rotation = 0`` and omit the period.
-The single-star problem starts from an index-one polytrope with a trial
+Each star starts from an index-one polytrope with a trial
 radius of :math:`10^9` cm. The final radius, central density and shape are
 outputs of relaxation. The initial model must resolve the stellar core
 on the base grid. SCF samples the temperature and composition at the
@@ -118,7 +118,7 @@ region where the centrifugal potential makes the enthalpy positive again.
 Checking a single star
 ----------------------
 
-The ``Exec/scf_tests/single_star`` problem automatically checks each
+The ``Exec/scf_tests/stars`` problem automatically checks each
 converged model. For a spherical Helmholtz model the test integrates
 hydrostatic balance using the EOS pressure derivative at fixed temperature.
 For an index-one polytrope it uses the analytic Lane-Emden mass and radius.
@@ -131,6 +131,68 @@ To compare uniform grids, run ``inputs_helm_nonrotating.test`` with
 ``32 32 32`` and then ``64 64 64``. For the analytic test, build with
 ``EOS_DIR=polytrope`` and add ``eos.polytrope_gamma=2 eos.polytrope_K=4.249e10``
 to both runs.
+
+Detached systems in corotation
+==============================
+
+In ``Exec/scf_tests/stars``, run ``inputs_helm_multiple`` for four stars
+with distinct masses. The number of entries in ``problem.mass`` gives
+the number of stars. For example, these settings place equal masses on
+opposite corners of a rhombus::
+
+   problem.mass = 0.90 0.60 0.90 0.60
+   castro.do_rotation = 1
+   castro.rotational_period = 60.0
+
+All stars share one period and rotate synchronously in a plane through
+the barycenter. This excludes hierarchical systems with different orbital
+periods. Use a centered 3D Cartesian domain. The build parameter
+``SCF_MAX_STARS`` sets the capacity of the orbital matrix and the array
+of positions captured by GPU kernels. It defaults to 8. Rebuild after
+changing it.
+
+The solver starts with the masses in the supplied order around a regular
+polygon. The first vertex lies along the negative x axis for rotation
+about z. A Newton iteration finds point-mass positions satisfying
+
+.. math::
+
+   \mathbf{f}_i = \Omega^2 \mathbf{r}_i +
+       \sum_{j\ne i} \frac{G M_j (\mathbf{r}_j - \mathbf{r}_i)}
+       {|\mathbf{r}_j - \mathbf{r}_i|^3} = 0.
+
+For two stars this gives Kepler's law. More generally, the same masses may
+admit several equilibria. The initial ordering matters and convergence is
+not guaranteed. Every core must be resolved on the base grid. SCF samples
+the common temperature from the first core and the composition from each
+core.
+
+At fixed potential, the solver assigns cells to the nearest center. For
+each star it solves for a Bernoulli constant and two components of a
+temporary acceleration in the orbital plane. With :math:`\mathbf{x}` the
+planar displacement from that star's center, the equations are
+
+.. math::
+
+   H_i = C_i - \Phi_\mathrm{eff} + \mathbf{b}_i \cdot \mathbf{x},
+   \qquad \int (\rho - \rho_\mathrm{amb})\,dV = M_i,
+   \qquad \int \mathbf{x}(\rho - \rho_\mathrm{amb})\,dV = 0.
+
+Once the density and acceleration have settled, the solver uses the
+point-mass Jacobian again to adjust the centers. The acceleration residual
+is :math:`\langle\mathbf{b}\rangle_M - \mathbf{b}_i`, where the mean is
+weighted by target mass. A common acceleration cannot change the relative
+orbit. The center update preserves the barycenter and removes the freedom
+to rotate the whole configuration. For each star, the magnitude of the
+residual and its change must both fall below
+:math:`\Omega^2 |\mathbf{r}_i|` times ``castro.scf_relax_tol``.
+
+Each star must fit within half the distance to its nearest neighbor and
+clear the domain boundary. A failure at this geometric cutoff does not
+determine the physical onset of mass transfer. The multiple-star test
+checks the component masses, the virial error and the full net force on
+each star using the final gravity field. Convergence at initialization
+does not imply dynamical stability.
 
 Detached white dwarf binaries
 ==============================
@@ -150,7 +212,8 @@ The period takes precedence over ``problem.roche_radius_factor``. Use a
 and eccentricity. Each star must have uniform composition (no envelope),
 and both share ``problem.stellar_temp``.
 The problem constructs two spherical initial models and calls
-``scf_relaxation({mass_P, mass_S})`` with both masses in grams. The first
+``scf_relaxation({mass_P, mass_S}, axis_1 - 1)`` with both masses in grams.
+The second argument selects the zero-based axis along which the first
 star lies on the negative side of the barycenter. At initialization,
 ``wdmerger`` measures the stellar centers of mass on the relaxed grid and
 uses them to set the initial separation and Roche radii.
@@ -161,27 +224,9 @@ SCF holds the requested period fixed at initialization. During evolution,
 dynamical relaxation damps velocities in the rotating frame and updates
 the period from the gravitational forces on the two stars.
 
-SCF infers the separation axis from the location of the initial density
-maximum. Both stellar cores must be resolved on the base grid at the
-positions predicted by Kepler's law. SCF samples the common temperature
-from the first core and the composition from each core.
-
-The initial separation follows Kepler's law. At each trial separation,
-the barycenter determines both stellar positions. For each star SCF adds
-a temporary linear term :math:`b_i x` to the Bernoulli solution. Here
-:math:`x` is the displacement from that star's center projected along
-the outward direction from the barycenter.
-It adjusts the Bernoulli constant and :math:`b_i` together to enforce the
-component mass and zero first moment about the star's center.
-Once the density and accelerations settle, SCF corrects the separation
-using the derivative of the relative point-mass acceleration.
-The two outward directions are opposite, so the relative correction
-:math:`|b_2+b_1|/(\Omega^2 a)` must fall below ``castro.scf_relax_tol``.
-Each star must fit inside its half of the separation and clear the domain
-boundary. Contact and mass transfer are outside this model.
-
-Build and run ``./Castro3d.gnu.ex inputs`` in ``Exec/scf_tests/binary``
-with a serial GNU build. The C++ test uses the wdmerger stellar masks
+Build in ``Exec/science/wdmerger`` and run ``./Castro3d.gnu.ex inputs.scf``
+for the serial GNU build. This input enables ``problem.check_scf`` to
+check the regression model. The C++ test uses the wdmerger stellar masks
 and final gravity field to check the component masses, barycenter and
 orbital force balance. It also checks the virial error and compares the
 separation with Kepler's law for this detached pair.
@@ -191,9 +236,18 @@ Viewing rotational deformation
 
 Write density plotfiles at initialization with ``max_step=0``,
 ``amr.plot_files_output=1`` and ``amr.plot_int=1``. From ``Exec/scf_tests``,
-compare two resolutions of the same binary with yt::
+plot the full orbital plane for one or more systems with yt::
 
-   python analysis/scf_slices.py --binary binary/b64_plt00000 binary/b96_plt00000 --meridional --width-fraction 0.8
+   python analysis/scf_slices.py --stars stars/plt00000
+
+This writes ``scf_stars.png``. Use ``--labels`` with one label per plotfile
+and ``--axis`` to select the rotation axis (default z). For example::
+
+   python analysis/scf_slices.py --stars stars/tri_plt00000 stars/quad_plt00000 --labels Triangle Quadruple
+
+For a closer look at the deformation in ``wdmerger``, compare two resolutions::
+
+   python analysis/scf_slices.py --binary ../science/wdmerger/b64_plt00000 ../science/wdmerger/b96_plt00000 --meridional --width-fraction 0.8
 
 Here ``b64_plt`` and ``b96_plt`` are the plotfile prefixes for runs with
 64 and 96 base cells per side. The meridional slice shows the line of

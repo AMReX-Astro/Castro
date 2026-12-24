@@ -1,4 +1,5 @@
-FILE = ../../science/wdmerger/inputs
+FILE = inputs
+problem.check_scf = 1
 
 # Detached, synchronously rotating white dwarfs. Masses are in solar masses.
 problem.mass_P = 0.90

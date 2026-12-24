@@ -529,7 +529,7 @@ void Castro::problem_post_init() {
           amrex::Abort("Binary SCF requires uniform composition within each star");
       }
 
-      scf_relaxation({mass_P, mass_S});
+      scf_relaxation({mass_P, mass_S}, axis_1 - 1);
   }
 #endif
 
