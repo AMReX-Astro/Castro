@@ -5,10 +5,6 @@
 #include <numbers>
 #include <tuple>
 
-#if __has_include(<problem_post_scf.H>)
-#include <problem_post_scf.H>
-#endif
-
 namespace scf {
 
     using namespace amrex;
@@ -146,21 +142,6 @@ namespace scf {
             : -C::Gconst * regions[0].target_mass / regions[0].bernoulli;
 
         return {mass, mass_error, peak_density, radius, kinetic, potential, pressure, virial, imbalance / std::abs(potential)};
-    }
-
-    inline void finalize (Castro& base, Gravity& grav, int finest, const Vector<Region>& regions,
-                          const Equilibrium& model)
-    {
-        check_surface(base.Geom(), regions);
-        update_gravity(base, grav, finest);
-#if __has_include(<problem_post_scf.H>)
-        problem_post_scf(base, finest, region_centers(regions), static_cast<int>(regions.size()),
-                         model.radius, model.mass, model.peak_density,
-                         do_rotation ? rotational_period : 0.0_rt, model.kinetic, model.potential, model.virial);
-#else
-        amrex::ignore_unused(model);
-#endif
-        Print() << "  Relaxation completed!\n";
     }
 
 } // namespace scf

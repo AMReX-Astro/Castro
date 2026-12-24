@@ -333,8 +333,8 @@ namespace scf {
         return false;
     }
 
-    inline Equilibrium fixed_point_solve (Castro& base, Amr& hierarchy, Gravity& grav,
-                                          Vector<Region>& regions)
+    inline void fixed_point_solve (Castro& base, Amr& hierarchy, Gravity& grav,
+                                   Vector<Region>& regions)
     {
         Vector<Correction> corrections(regions.size());
         const Real time = base.get_state_data(State_Type).curTime();
@@ -345,9 +345,9 @@ namespace scf {
             // Laplacian(Phi) = 4 pi G rho.
             solve_poisson(hierarchy, grav, time);
 
-            auto model = measure_equilibrium(base, hierarchy.finestLevel(), regions);
+            const auto model = measure_equilibrium(base, hierarchy.finestLevel(), regions);
             if (finalize_iteration(regions, corrections, model, iter)) {
-                return model;
+                return;
             }
         }
     }

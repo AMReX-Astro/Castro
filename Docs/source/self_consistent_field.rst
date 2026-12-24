@@ -42,8 +42,9 @@ Usage and Code Parameters
 
 Compile with ``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``, select Poisson
 gravity and set ``castro.do_scf_initial_model = 1``. Castro calls
-``scf_relaxation()`` after ``problem_post_init()``. Any compatible problem
-can use this path without calling the solver itself.
+``scf_relaxation()`` before ``problem_post_init()``, so initial diagnostics
+see the relaxed state. Any compatible problem can use this path without
+calling the solver itself.
 
 Initialize the stars in a uniform ambient medium. Castro uses the minimum
 density on the averaged-down base grid as the ambient density. Cells above
@@ -56,8 +57,9 @@ For each region Castro measures the mass above ambient and the center of
 mass, including the contribution from refined cells. It keeps this mass
 fixed while adjusting the density and orbital positions. Regions are
 identified once, before relaxation. A problem that needs precise target
-masses should normalize its initial profiles on the mesh, as in
-``Exec/scf_tests/stars``.
+masses should normalize its profiles during initialization. The
+``Exec/scf_tests/stars`` problem normalizes each profile on the base grid
+and assigns its density to all child cells to preserve the seed mass.
 
 The test reads ``problem.mass`` in solar masses. For a rotating star
 with a period of 65 seconds, use the following settings::

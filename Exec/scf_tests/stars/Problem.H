@@ -2,5 +2,5 @@
 #define DO_PROBLEM_POST_INIT
 #endif
 
-/// Normalize the discretized initial models before SCF measures their masses.
+/// Check the relaxed model against the requested masses and equilibrium conditions.
 void problem_post_init();

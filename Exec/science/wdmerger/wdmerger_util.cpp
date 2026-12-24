@@ -498,11 +498,16 @@ void binary_setup ()
         problem::vel_S[n] = 0.0_rt;
     }
 
-    if (castro::do_scf_initial_model &&
-        (problem::central_density_P > 0.0_rt || problem::central_density_S > 0.0_rt ||
-         problem::mass_P <= 0.0_rt || problem::mass_S <= 0.0_rt ||
-         !castro::do_rotation || castro::rotational_period <= 0.0_rt)) {
-        amrex::Abort("Binary SCF requires two input masses and a positive rotation period");
+    if (castro::do_scf_initial_model) {
+        if (problem::problem != 1 || problem::single_star || problem::orbital_eccentricity != 0.0_rt ||
+            problem::orbital_angle != 0.0_rt) {
+            amrex::Abort("Binary SCF requires a circular orbit at zero phase");
+        }
+        if (problem::central_density_P > 0.0_rt || problem::central_density_S > 0.0_rt ||
+            problem::mass_P <= 0.0_rt || problem::mass_S <= 0.0_rt ||
+            !castro::do_rotation || castro::rotational_period <= 0.0_rt) {
+            amrex::Abort("Binary SCF requires two input masses and a positive rotation period");
+        }
     }
 
     // Fill in the model's physical details.
@@ -546,6 +551,10 @@ void binary_setup ()
             ambient::ambient_state[UFS+n] = ambient::ambient_state[URHO] * problem::envelope_comp_P[n];
         }
 
+    }
+
+    if (castro::do_scf_initial_model && (problem::envelope_mass_P > 0.0_rt || problem::envelope_mass_S > 0.0_rt)) {
+        amrex::Abort("Binary SCF requires uniform composition within each star");
     }
 
     // We have completed (rho, T, xn) for the ambient state, so we can call the EOS.

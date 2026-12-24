@@ -2,6 +2,9 @@
 #include <Castro_util.H>
 
 #include <Gravity.H>
+#if defined(GRAVITY) && defined(ROTATION)
+#include <scf_regions.H>
+#endif
 
 #include <AMReX_ParmParse.H>
 #include <AMReX_buildInfo.H>
@@ -516,21 +519,13 @@ Real Castro::norm(const Real a[]) {
 
 void Castro::problem_post_init() {
 
-  using namespace wdmerger;
-  using namespace problem;
-
 #if defined(GRAVITY) && defined(ROTATION)
   if (do_scf_initial_model) {
-      if (problem::problem != 1 || single_star || orbital_eccentricity != 0.0_rt ||
-          orbital_angle != 0.0_rt) {
-          amrex::Abort("Binary SCF requires a circular orbit at zero phase");
+      const auto& fluid = get_new_data(State_Type);
+      iMultiFab labels(fluid.boxArray(), fluid.DistributionMap(), 1, 1);
+      if (scf::label_regions(fluid, fluid.min(URHO), labels) != 2) {
+          amrex::Abort("Binary SCF requires two detached stars on the base grid");
       }
-      if (envelope_mass_P > 0.0_rt || envelope_mass_S > 0.0_rt) {
-          amrex::Abort("Binary SCF requires uniform composition within each star");
-      }
-
-      // Measure the centers and write the initial diagnostics after SCF.
-      return;
   }
 #endif
 
