@@ -27,6 +27,9 @@ def cases(args):
         yield f"spin{n}", args.stars, STARS / "inputs_helm_rotating", n, cold + [
             "castro.rotational_period=50"]
 
+    if args.rz:
+        return
+
     for name, masses, period in [
             ("pair", "0.90 0.60", 80), ("triangle", "0.90 0.75 0.60", 60),
             ("rhombus", "0.90 0.60 0.90 0.60", 60), ("quad", "0.90 0.80 0.70 0.60", 60)]:
@@ -50,7 +53,7 @@ def cases(args):
                 f"castro.do_scf_initial_model={scf}", "problem.relaxation_damping_factor=0"]
 
 
-def run(case, output, table):
+def run(case, output, table, rz):
     """Keep logs, inputs, and plotfiles together without overwriting earlier runs."""
     name, exe, inputs, n, overrides = case
     path = output / name
@@ -60,7 +63,8 @@ def run(case, output, table):
     # Resolve the FILE include before moving wdmerger and multiple-star inputs.
     model = inputs.read_text().replace("FILE = ", f"FILE = {inputs.parent}/")
     plot = not name.startswith(("orbit", "poly", "helm"))
-    options = [f"amr.n_cell={n} {n} {n}", "amr.max_level=0", "max_step=0",
+    cells = f"{n // 2} {n}" if rz else f"{n} {n} {n}"
+    options = [f"amr.n_cell={cells}", "amr.max_level=0", "max_step=0",
                "amr.checkpoint_files_output=0", f"amr.plot_files_output={int(plot)}",
                "amr.plot_int=1", "amr.plot_vars=density", "amr.derive_plot_vars=NONE"]
     (path / "inputs").write_text(model + "\n" + "\n".join(options + overrides) + "\n")
@@ -73,7 +77,8 @@ def summarize(output, names):
     """Read the final SCF diagnostics. Errors in the CSV are fractions."""
     fields = {"iterations": "Relaxation iterations completed", "virial": "Virial error",
               "bernoulli": "Relative Bernoulli residual", "radius_error": "Relative radius error",
-              "separation_cm": "Separation (cm)"}
+              "separation_cm": "Separation (cm)", "volume_radius_cm": "Volume-equivalent radius (cm)",
+              "peak_density": "Peak density", "kinetic_energy": "Kinetic energy"}
     rows = []
     for name in names:
         log = (output / name / "run.log").read_text()
@@ -91,7 +96,9 @@ def summarize(output, names):
         required = {"iterations", "virial", "bernoulli"}
         if name.startswith(("poly", "helm", "static")):
             required.add("radius_error")
-        elif not name.startswith("spin"):
+        elif name.startswith("spin"):
+            required.update(("volume_radius_cm", "kinetic_energy"))
+        else:
             required.add("max_force_error")
             if name.startswith("binary") or name == "pair":
                 required.add("separation_cm")
@@ -106,7 +113,7 @@ def summarize(output, names):
         writer.writerows(rows)
 
 
-def slices(output):
+def slices(output, rz):
     """Use the same yt layouts as the standalone slice comparisons."""
     from scf_slices import compare
 
@@ -117,6 +124,8 @@ def slices(output):
               for label, name in [("Stationary", "static"), ("Rotating", "spin")]
               for n in (64, 96)]
     compare(single, 2, "single", .86, "y", output=output / "scf_single.png")
+    if rz:
+        return
     for period, width in [(31, .60), (66, .90)]:
         binary = [("Binary", plot(f"binary{period}_{n}")) for n in (40, 48)]
         compare(binary, 1, "binary", width, "y", output=output / f"binary{period}.png")
@@ -171,21 +180,23 @@ def main():
     parser.add_argument("--wdmerger", type=Path, help="wdmerger executable")
     parser.add_argument("--table", type=Path, default=EXEC.parent / "external/Microphysics/EOS/helmholtz/helm_table.dat")
     parser.add_argument("--jobs", type=int, default=1, help="number of concurrent serial runs")
-    parser.add_argument("--orbit", action="store_true", help="also evolve both initial models for 31 s")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--rz", action="store_true", help="run only the single-star comparisons with DIM=2 builds")
+    mode.add_argument("--orbit", action="store_true", help="also evolve both initial models for 31 s")
     parser.add_argument("--analyze-only", action="store_true", help="reuse existing runs")
     args = parser.parse_args()
     output = args.output.resolve()
     models = list(cases(args))
     if not args.analyze_only:
         if args.jobs < 1 or not all(exe and exe.is_file() for _, exe, *_ in models):
-            parser.error("provide all three executables and a positive job count")
+            parser.error("provide --stars, --polytrope, and (in 3D) --wdmerger executables and a positive job count")
         if output.exists():
             parser.error(f"{output} already exists. Choose a fresh directory or use --analyze-only")
         output.mkdir(parents=True)
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-            list(pool.map(lambda case: run(case, output, args.table), models))
+            list(pool.map(lambda case: run(case, output, args.table, args.rz), models))
     summarize(output, [name for name, *_ in models if not name.startswith("orbit")])
-    slices(output)
+    slices(output, args.rz)
     if args.orbit:
         orbit_comparison(output)
 

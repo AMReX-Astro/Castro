@@ -153,6 +153,22 @@ To compare uniform grids, run ``inputs_helm_nonrotating.test`` with
 ``EOS_DIR=polytrope`` and add ``eos.polytrope_gamma=2 eos.polytrope_K=4.249e10``
 to both runs.
 
+Axisymmetric single stars
+-------------------------
+
+For a single star, build ``Exec/scf_tests/stars`` with ``DIM=2``. The
+stationary and rotating inputs select cylindrical :math:`(R,z)` coordinates
+and put the symmetry axis at :math:`R=0`. Each cell represents an annulus
+of volume :math:`2\pi R\,\Delta R\,\Delta z`. Castro sets the rotation
+axis along :math:`z`, so the centrifugal potential is
+:math:`-\Omega^2 R^2/2`. Detached stars orbiting one another require 3D.
+
+Use half as many radial as axial cells to match the cell spacing of the
+3D Cartesian tests. For example, from the problem directory::
+
+   make -j4 DIM=2 COMP=llvm USE_MPI=FALSE
+   ./Castro2d.llvm.ex inputs_helm_rotating "amr.n_cell=48 96" castro.rotational_period=50 problem.temperature=3.e6 problem.ambient_dens=1.e-4
+
 Detached systems in corotation
 ==============================
 
@@ -305,3 +321,16 @@ writes ``orbit.csv`` and ``orbit.png`` with changes in separation, orbital
 phase and peak density. To regenerate the tables and plots from existing
 runs, use ``python analysis/run_scf.py results --analyze-only``, adding
 ``--orbit`` if the evolution runs are available.
+
+
+For the eight axisymmetric comparisons, build the two ``stars`` executables
+with ``DIM=2`` and distinct names. From ``Exec/scf_tests`` run::
+
+   make -C stars -j4 DIM=2 COMP=llvm USE_MPI=FALSE EOS_DIR=helmholtz TMP_BUILD_DIR=tmp_build_dir/rz executable=CastroHelmRZ.ex
+   make -C stars -j4 DIM=2 COMP=llvm USE_MPI=FALSE EOS_DIR=polytrope TMP_BUILD_DIR=tmp_build_dir/rzpoly executable=CastroPolyRZ.ex
+   python analysis/run_scf.py results_rz --rz --stars stars/CastroHelmRZ.ex --polytrope stars/CastroPolyRZ.ex
+
+The ``--rz`` option selects the single-star cases and plots the radial
+half-plane. Rows with the same case name in the two CSV files have the
+same cell spacing. Compare the volume-equivalent radius, peak density
+and rotational kinetic energy in cgs units for the rotating models.

@@ -2,6 +2,7 @@
 
 Use --stars with one or more plotfiles to see the whole orbital plane.
 For example, --stars pair/plt00000 triple/plt00000 --labels Pair Triangle.
+Single-star comparisons accept 2D cylindrical (R-Z) or 3D Cartesian data.
 Run with max_step=0 amr.plot_files_output=1 amr.plot_int=1
 amr.plot_vars=density amr.derive_plot_vars=NONE. Use a common domain.
 """
@@ -20,28 +21,33 @@ def compare(models, ncols, name, width_fraction, axis, *, output=None):
     """Use the wdmerger_slice and subch_res_compare ImageGrid layout."""
     field = "density"
     binary = name == "binary"
+    first = yt.load(models[0][1])
+    rz = first.dimensionality == 2 and first.geometry == "cylindrical" and name == "single"
     nrows = (len(models) + ncols - 1) // ncols
-    fig = plt.figure(figsize=(11 if binary else 5.5 * ncols, 5 * nrows))
+    panel_width = 3.6 if rz else 5.5
+    fig = plt.figure(figsize=(11 if binary else panel_width * ncols, 5 * nrows))
     grid = ImageGrid(fig, 111, nrows_ncols=(nrows, ncols), axes_pad=0.52,
                      label_mode="L", cbar_mode="single", cbar_pad=0.18,
                      cbar_size="3%")
 
-    width = None
+    length = width_fraction * first.domain_width[0]
+    width = (length, length / 2 if binary and axis == "z" else length)
     for index, (label, pf) in enumerate(models):
-        ds = yt.load(pf)
-        if ds.current_time != 0 or ds.dimensionality != 3:
-            raise ValueError(f"{pf} must be a 3D plotfile at t = 0")
+        ds = first if index == 0 else yt.load(pf)
+        if ds.current_time != 0 or ds.dimensionality != (2 if rz else 3) or ds.geometry != first.geometry:
+            raise ValueError(f"{pf} must be at t = 0 with the same geometry as the other models")
 
-        if width is None:
-            length = width_fraction * ds.domain_width[0]
-            width = (length, length / 2 if binary and axis == "z" else length)
-
-        slc = yt.SlicePlot(ds, axis, field,
-                           center="c", width=width, fontsize=14)
-        if axis == "y":
-            slc.swap_axes()  # Put the rotation axis (z) vertically.
+        if rz:
+            # The symmetry axis is the left edge of the radial half-plane.
+            center = [length / 2, ds.domain_center[1], 0 * length]
+            slc = yt.SlicePlot(ds, "theta", field, center=center, width=(length, 2 * length), fontsize=14)
+            slc.set_buff_size((1024, 2048))
+        else:
+            slc = yt.SlicePlot(ds, axis, field, center="c", width=width, fontsize=14)
+            if axis == "y":
+                slc.swap_axes()  # Put the rotation axis (z) vertically.
+            slc.set_buff_size((2048, 1024) if binary and axis == "z" else (1024, 1024))
         slc.set_axes_unit("km")
-        slc.set_buff_size((2048, 1024) if binary and axis == "z" else (1024, 1024))
         slc.set_log(field, True)
         slc.set_zlim(field, 1.e3, 2.e6 if name == "single" else 3.e7)
         slc.set_cmap(field, "magma")
@@ -59,11 +65,14 @@ def compare(models, ncols, name, width_fraction, axis, *, output=None):
         plot.axes.ticklabel_format(style="plain", axis="both")
         plot.axes.xaxis.set_major_locator(MaxNLocator(4))
         n = ds.domain_dimensions[0]
-        dx = ds.index.get_smallest_dx().to_value("km")
-        mesh = rf"${n}^3$"
+        # In R-Z the third yt coordinate is an angle, not a cell width.
+        dx = min(grid.dds[0].to_value("km") for grid in ds.index.grids)
+        mesh = rf"${n} \times {ds.domain_dimensions[1]}$" if rz else rf"${n}^3$"
         if ds.index.max_level:
             mesh += f" + {ds.index.max_level} AMR level" + ("s" if ds.index.max_level > 1 else "")
-        plot.axes.set_title(rf"{label}    {mesh}    $\Delta x = {dx:.5g}$ km", fontsize=12)
+        spacing = "r" if rz else "x"
+        title = f"{label}    {mesh}" + ("\n" if rz else "    ")
+        plot.axes.set_title(title + rf"$\Delta {spacing} = {dx:.5g}$ km", fontsize=11 if rz else 12)
 
     for index in range(len(models), len(grid)):
         grid[index].set_visible(False)
