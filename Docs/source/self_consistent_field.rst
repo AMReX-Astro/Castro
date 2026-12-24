@@ -335,8 +335,8 @@ half-plane. Rows with the same case name in the two CSV files have the
 same cell spacing. Compare the volume-equivalent radius, peak density
 and rotational kinetic energy in cgs units for the rotating models.
 
-Convergence over one period
----------------------------
+Convergence during evolution
+----------------------------
 
 Use the Helmholtz executables above to compare spherical and rotating
 initial models on a sequence of uniform grids. From ``Exec/scf_tests``,
@@ -345,20 +345,36 @@ choose a fresh output directory for each study::
    python analysis/scf_convergence.py spin --rz --exe stars/CastroHelmRZ.ex --jobs 2
    python analysis/scf_convergence.py orbit --exe ../science/wdmerger/CastroBinary.ex --jobs 2
 
-The axisymmetric study follows a 0.45 solar mass star for 50 s. Both
+The default comparison window :math:`T` is one quarter of the rotational
+period. Use ``--fraction 1`` for a full period. The same number of steps
+would cover different physical times on different grids.
+
+The axisymmetric study follows a 0.45 solar mass star. Both
 initial conditions come from SCF at fixed mass, temperature and
 composition. One is spherical and the other includes rotation. Both
 restart at time zero with the same 50 s rotation period and zero velocity
-in the rotating frame. The plot measures the largest absolute fractional
-change in peak density during the rotation. This captures pulsations even
-if the density happens to return to its initial value at the end.
+in the rotating frame. The plot shows the mean absolute rate of change
+of the maximum density, in percent of its initial value per second.
 
-The binary study follows two 0.90 solar mass stars for 31 s, starting
+.. math::
+
+   A_\rho = \frac{100}{T\rho_{\rm max}(0)}
+   \sum_{j=1}^{N} |\rho_{\rm max}(t_j)-\rho_{\rm max}(t_{j-1})|,
+   \qquad t_j = jT/N.
+
+Interpolate the step diagnostics to :math:`N=32` equal intervals to compare
+the same time scales even when the timestep changes. Use ``--intervals``
+to check sensitivity to the sampling cadence. Taking the absolute value
+before summing counts both expansion and contraction. This measures
+internal readjustment and is insensitive to shape changes that preserve
+the peak density.
+
+The binary study follows two 0.90 solar mass stars in a 31 s orbit, starting
 from either two spherical models or a joint SCF solution. The sponge
 and dynamical relaxation are disabled. Let :math:`\mathbf{d}` point from
 the primary to the secondary center of mass in the rotating frame. The
-plot measures :math:`|\mathbf{d}(P)-\mathbf{d}(0)|/|\mathbf{d}(0)|`
-after one period :math:`P`. This includes both radial and angular drift
+plot measures :math:`|\mathbf{d}(T)-\mathbf{d}(0)|/|\mathbf{d}(0)|`
+at the end of the window. This includes both radial and angular drift
 and cancels translation of the system as a whole. The table also reports
 the smallest mass assigned to the secondary by the stellar mask as a
 percentage of its initial value. This is a check that the secondary
@@ -370,3 +386,5 @@ the tables are percentages and phase drift is in degrees. Use
 binary. The cell count refers to the axial direction in R-Z and each
 side in 3D. To regenerate a figure, use the same directory and grid
 selection with ``--analyze-only``. The executable is optional in this mode.
+A shorter ``--fraction`` can reuse a longer trajectory. The script
+interpolates to the requested endpoint if it falls between timesteps.

@@ -48,10 +48,10 @@ def cases(args):
             yield orbit_case(args.wdmerger, 48, scf)
 
 
-def orbit_case(exe, n, scf):
+def orbit_case(exe, n, scf, stop_time=31):
     """Use a single uniform grid for the 31 s equal-mass binary."""
     return f"orbit{scf}", exe, WDMERGER / "inputs.scf", n, [
-        "max_step=10000", "stop_time=31", "castro.init_shrink=0.1", "castro.do_sponge=0",
+        "max_step=10000", f"stop_time={stop_time}", "castro.init_shrink=0.1", "castro.do_sponge=0",
         "castro.cfl=0.5", "problem.mass_S=0.9", "castro.rotational_period=31",
         "problem.roche_radius_factor=-1", f"amr.max_grid_size={n}", "amr.blocking_factor=8",
         "geometry.prob_lo=-1.95e9 -1.95e9 -1.95e9", "geometry.prob_hi=1.95e9 1.95e9 1.95e9",
@@ -139,7 +139,7 @@ def slices(output, rz):
     compare(multiple, 2, "stars", 1.0, "z", output=output / "scf_stars.png")
 
 
-def orbit_diagnostics(path):
+def orbit_diagnostics(path, stop_time=31):
     """Measure drift of the relative position vector in the rotating frame."""
     import numpy as np
 
@@ -147,7 +147,7 @@ def orbit_diagnostics(path):
     tp, xp, yp, zp = np.loadtxt(path / "primary_diag.out", usecols=(1, 5, 6, 7), unpack=True)
     tq, xq, yq, zq = np.loadtxt(path / "secondary_diag.out", usecols=(1, 5, 6, 7), unpack=True)
     tg, density = np.loadtxt(path / "grid_diag.out", usecols=(1, 21), unpack=True)
-    if not (np.isclose(t[0], 0) and np.isclose(t[-1], 31) and np.all(np.diff(t) > 0)
+    if not (np.isclose(t[0], 0) and t[-1] >= stop_time and np.all(np.diff(t) > 0)
             and all(np.array_equal(t, ts) for ts in (tp, tq, tg))):
         raise ValueError(f"Incomplete or mismatched orbital diagnostics in {path}")
     phase = np.degrees(np.unwrap(np.arctan2(yq - yp, xq - xp)))
@@ -156,6 +156,10 @@ def orbit_diagnostics(path):
     peak = 100 * (density / density[0] - 1)
     relative = np.column_stack((xq - xp, yq - yp, zq - zp))
     displacement = 100 * np.linalg.norm(relative - relative[0], axis=1) / separation[0]
+    # Allow a shorter comparison window on a completed trajectory.
+    if t[-1] > stop_time:
+        times = np.append(t[t < stop_time], stop_time)
+        return times, *(np.interp(times, t, a) for a in (change, phase, peak, displacement))
     return t, change, phase, peak, displacement
 
 
