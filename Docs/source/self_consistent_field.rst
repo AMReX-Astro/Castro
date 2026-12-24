@@ -334,3 +334,39 @@ The ``--rz`` option selects the single-star cases and plots the radial
 half-plane. Rows with the same case name in the two CSV files have the
 same cell spacing. Compare the volume-equivalent radius, peak density
 and rotational kinetic energy in cgs units for the rotating models.
+
+Convergence over one period
+---------------------------
+
+Use the Helmholtz executables above to compare spherical and rotating
+initial models on a sequence of uniform grids. From ``Exec/scf_tests``,
+choose a fresh output directory for each study::
+
+   python analysis/scf_convergence.py spin --rz --exe stars/CastroHelmRZ.ex --jobs 2
+   python analysis/scf_convergence.py orbit --exe ../science/wdmerger/CastroBinary.ex --jobs 2
+
+The axisymmetric study follows a 0.45 solar mass star for 50 s. Both
+initial conditions come from SCF at fixed mass, temperature and
+composition. One is spherical and the other includes rotation. Both
+restart at time zero with the same 50 s rotation period and zero velocity
+in the rotating frame. The plot measures the largest absolute fractional
+change in peak density during the rotation. This captures pulsations even
+if the density happens to return to its initial value at the end.
+
+The binary study follows two 0.90 solar mass stars for 31 s, starting
+from either two spherical models or a joint SCF solution. The sponge
+and dynamical relaxation are disabled. Let :math:`\mathbf{d}` point from
+the primary to the secondary center of mass in the rotating frame. The
+plot measures :math:`|\mathbf{d}(P)-\mathbf{d}(0)|/|\mathbf{d}(0)|`
+after one period :math:`P`. This includes both radial and angular drift
+and cancels translation of the system as a whole. The table also reports
+the smallest mass assigned to the secondary by the stellar mask as a
+percentage of its initial value. This is a check that the secondary
+remains identifiable during the run. It does not measure a disruption time.
+
+Each study writes ``convergence.png`` and ``convergence.csv``. Changes in
+the tables are percentages and phase drift is in degrees. Use
+``--cells 32 64`` for a short R-Z test or ``--cells 48 56 64`` for the
+binary. The cell count refers to the axial direction in R-Z and each
+side in 3D. To regenerate a figure, use the same directory and grid
+selection with ``--analyze-only``. The executable is optional in this mode.

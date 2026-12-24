@@ -45,12 +45,17 @@ def cases(args):
 
     if args.orbit:
         for scf in (0, 1):
-            yield f"orbit{scf}", args.wdmerger, WDMERGER / "inputs.scf", 48, [
-                "max_step=10000", "stop_time=31", "castro.init_shrink=0.1", "castro.do_sponge=0",
-                "castro.cfl=0.5", "problem.mass_S=0.9", "castro.rotational_period=31",
-                "problem.roche_radius_factor=-1", "amr.max_grid_size=48",
-                "geometry.prob_lo=-1.95e9 -1.95e9 -1.95e9", "geometry.prob_hi=1.95e9 1.95e9 1.95e9",
-                f"castro.do_scf_initial_model={scf}", "problem.relaxation_damping_factor=0"]
+            yield orbit_case(args.wdmerger, 48, scf)
+
+
+def orbit_case(exe, n, scf):
+    """Use a single uniform grid for the 31 s equal-mass binary."""
+    return f"orbit{scf}", exe, WDMERGER / "inputs.scf", n, [
+        "max_step=10000", "stop_time=31", "castro.init_shrink=0.1", "castro.do_sponge=0",
+        "castro.cfl=0.5", "problem.mass_S=0.9", "castro.rotational_period=31",
+        "problem.roche_radius_factor=-1", f"amr.max_grid_size={n}", "amr.blocking_factor=8",
+        "geometry.prob_lo=-1.95e9 -1.95e9 -1.95e9", "geometry.prob_hi=1.95e9 1.95e9 1.95e9",
+        f"castro.do_scf_initial_model={scf}", "problem.relaxation_damping_factor=0"]
 
 
 def run(case, output, table, rz):
@@ -62,7 +67,7 @@ def run(case, output, table, rz):
     (path / "helm_table.dat").symlink_to(table.resolve(strict=True))
     # Resolve the FILE include before moving wdmerger and multiple-star inputs.
     model = inputs.read_text().replace("FILE = ", f"FILE = {inputs.parent}/")
-    plot = not name.startswith(("orbit", "poly", "helm"))
+    plot = not name.startswith(("orbit", "poly", "helm", "rotation"))
     cells = f"{n // 2} {n}" if rz else f"{n} {n} {n}"
     options = [f"amr.n_cell={cells}", "amr.max_level=0", "max_step=0",
                "amr.checkpoint_files_output=0", f"amr.plot_files_output={int(plot)}",
@@ -134,25 +139,35 @@ def slices(output, rz):
     compare(multiple, 2, "stars", 1.0, "z", output=output / "scf_stars.png")
 
 
+def orbit_diagnostics(path):
+    """Measure drift of the relative position vector in the rotating frame."""
+    import numpy as np
+
+    t, separation = np.loadtxt(path / "star_diag.out", usecols=(1, 2), unpack=True)
+    tp, xp, yp, zp = np.loadtxt(path / "primary_diag.out", usecols=(1, 5, 6, 7), unpack=True)
+    tq, xq, yq, zq = np.loadtxt(path / "secondary_diag.out", usecols=(1, 5, 6, 7), unpack=True)
+    tg, density = np.loadtxt(path / "grid_diag.out", usecols=(1, 21), unpack=True)
+    if not (np.isclose(t[0], 0) and np.isclose(t[-1], 31) and np.all(np.diff(t) > 0)
+            and all(np.array_equal(t, ts) for ts in (tp, tq, tg))):
+        raise ValueError(f"Incomplete or mismatched orbital diagnostics in {path}")
+    phase = np.degrees(np.unwrap(np.arctan2(yq - yp, xq - xp)))
+    phase -= phase[0]
+    change = 100 * (separation / separation[0] - 1)
+    peak = 100 * (density / density[0] - 1)
+    relative = np.column_stack((xq - xp, yq - yp, zq - zp))
+    displacement = 100 * np.linalg.norm(relative - relative[0], axis=1) / separation[0]
+    return t, change, phase, peak, displacement
+
+
 def orbit_comparison(output):
     """Compare center separation, rotating-frame phase, and peak density for one orbit."""
     import matplotlib.pyplot as plt
-    import numpy as np
 
     fig, axes = plt.subplots(3, 1, figsize=(8, 7), sharex=True, layout="constrained")
     rows = []
     for scf, label, color in [(0, "Spherical", "#ae501f"), (1, "SCF", "#006a89")]:
         path = output / f"orbit{scf}"
-        t, separation = np.loadtxt(path / "star_diag.out", usecols=(1, 2), unpack=True)
-        tp, xp, yp = np.loadtxt(path / "primary_diag.out", usecols=(1, 5, 6), unpack=True)
-        tq, xq, yq = np.loadtxt(path / "secondary_diag.out", usecols=(1, 5, 6), unpack=True)
-        tg, density = np.loadtxt(path / "grid_diag.out", usecols=(1, 21), unpack=True)
-        if not np.isclose(t[-1], 31) or not all(np.allclose(t, ts) for ts in (tp, tq, tg)):
-            raise ValueError(f"Incomplete or mismatched orbital diagnostics in {path}")
-        phase = np.degrees(np.unwrap(np.arctan2(yq - yp, xq - xp)))
-        phase -= phase[0]
-        change = 100 * (separation / separation[0] - 1)
-        peak = 100 * (density / density[0] - 1)
+        t, change, phase, peak, _ = orbit_diagnostics(path)
         rows.append([label, max(abs(change)), phase[-1], peak[-1]])
         for ax, values in zip(axes, (change, phase, peak)):
             ax.plot(t / 31, values, label=label, color=color, linewidth=2)
