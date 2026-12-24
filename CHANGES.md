@@ -3,7 +3,8 @@
 ## Unreleased
 
   * Initialize single stars and detached, corotating stellar systems with
-    SCF at specified masses and rotation period. Correct the isothermal
+    SCF using masses measured from the initial model and a specified
+    rotation period. Correct the isothermal
     equilibrium calculation and rotational energy diagnostic (#3496, #3498).
 
   * Prevent out-of-bounds writes in regular and small plotfiles when

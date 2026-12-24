@@ -1,11 +1,10 @@
-#ifndef problem_scf_check_H
-#define problem_scf_check_H
+#ifndef problem_post_scf_H
+#define problem_post_scf_H
 
 #include <wdmerger_util.H>
 
 /// Check each star using wdmerger's stellar masks and the final gravity field.
-inline void problem_scf_check (Castro& star, int finest, const scf::Centers& /*centers*/, Real /*radius*/, Real /*mass*/,
-                               Real /*peak*/, Real period, Real kinetic, Real binding, Real virial)
+inline void check_binary (Castro& star, int finest, Real period, Real kinetic, Real binding, Real virial)
 {
     if (!problem::check_scf) {
         return;
@@ -73,5 +72,16 @@ inline void problem_scf_check (Castro& star, int finest, const scf::Centers& /*c
           std::abs(separation / kepler - 1.0_rt) < tol)) {
         amrex::Abort("SCF binary failed the barycenter or separation check");
     }
+}
+
+/// Run the usual initialization diagnostics on the relaxed state.
+inline void problem_post_scf (Castro& base, int finest, const scf::Centers&, int count,
+                              Real, Real, Real, Real period, Real kinetic, Real binding, Real virial)
+{
+    if (count != 2) {
+        amrex::Abort("wdmerger requires two disconnected SCF regions on the base grid");
+    }
+    check_binary(base, finest, period, kinetic, binding, virial);
+    base.problem_post_timestep();
 }
 #endif

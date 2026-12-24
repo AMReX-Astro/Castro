@@ -17,6 +17,7 @@ void problem_initialize ()
     problem::nstars = static_cast<int>(masses.size());
     for (int n = 0; n < problem::nstars; ++n) {
         problem::mass[n] = masses[n];
+        problem::scale[n] = 1.0_rt;
     }
 }
 #endif

@@ -1,5 +1,5 @@
-#ifndef problem_scf_check_H
-#define problem_scf_check_H
+#ifndef problem_post_scf_H
+#define problem_post_scf_H
 
 #include <prob_parameters.H>
 #include <stellar_data.H>
@@ -73,6 +73,7 @@ namespace {
         const Real omega2 = amrex::Math::powi<2>(get_omega());
         const int axis = castro::rot_axis - 1;
         const int count = problem::nstars;
+        GpuArray<bool, scf::max_stars> matched{};
         for (int n = 0; n < count; ++n) {
             ReduceOps<ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum> sums;
             ReduceData<Real, Real, Real, Real> data(sums);
@@ -112,13 +113,19 @@ namespace {
             const scf::Position force(totals[1], totals[2], totals[3]);
             const Real error = force.vectorLength() / (totals[0] * omega2 * centers[n].vectorLength());
             Print() << "Star " << n+1 << " center (cm) = " << centers[n] << " relative force error = " << error << "\n";
-            if (!(std::abs(totals[0] / problem::mass[n] - 1.0_rt) < castro::scf_relax_tol && error < tol)) {
+            const int seed = scf::nearest_star(centers[n], problem::initial_centers, count);
+            if (matched[seed]) {
+                amrex::Abort("Two relaxed regions match the same initial star");
+            }
+            matched[seed] = true;
+            if (!(std::abs(totals[0] / problem::mass[seed] - 1.0_rt) < castro::scf_relax_tol && error < tol)) {
                 amrex::Abort("SCF failed the component mass or orbital force check");
             }
         }
     }
 
-    void problem_scf_check (Castro& star, int finest, const scf::Centers& centers, Real radius, Real mass,
+    void problem_post_scf (Castro& star, int finest, const scf::Centers& centers, int count,
+                           Real radius, Real mass,
                             Real peak_density, Real period, Real kinetic, Real binding, Real virial)
     {
         constexpr Real tol = 0.01_rt;
@@ -126,6 +133,9 @@ namespace {
             amrex::Abort("SCF equilibrium failed the virial check");
         }
 
+        if (count != problem::nstars) {
+            amrex::Abort("SCF did not recover all the initial stars. Check the base grid resolution.");
+        }
         if (problem::nstars > 1) {
             check_orbits(star, finest, centers, tol);
             return;

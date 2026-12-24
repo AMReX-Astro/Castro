@@ -8,7 +8,7 @@
 #include <numbers>
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& state, const GeometryData& geomdata)
+scf::Position seed_position (int i, int j, int k, const GeometryData& geomdata)
 {
     amrex::GpuArray<Real, 3> pos{};
     position(i, j, k, geomdata, pos);
@@ -16,16 +16,23 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
         pos[d] -= problem::center[d];
     }
 
+    return pos;
+}
+
+AMREX_GPU_HOST_DEVICE AMREX_INLINE
+void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& state, const GeometryData& geomdata)
+{
+    const auto pos = seed_position(i, j, k, geomdata);
     // Seed each star with an n = 1 Lane-Emden profile normalized to its target mass.
     const int star = scf::nearest_star(pos, problem::initial_centers, problem::nstars);
-    const Real r = (scf::Position(pos) - problem::initial_centers[star]).vectorLength();
+    const Real r = (pos - problem::initial_centers[star]).vectorLength();
     state(i,j,k,URHO) = problem::ambient_dens;
     constexpr Real R = 1.e9_rt; // Trial radius in cm for the initial models
     if (r < R) {
         constexpr Real pi = std::numbers::pi_v<Real>;
         const Real rho_c = pi * problem::mass[star] / (4.0_rt * R*R*R);
         const Real x = pi * r / R;
-        state(i,j,k,URHO) = rho_c * (x > 0.0_rt ? std::sin(x) / x : 1.0_rt);
+        state(i,j,k,URHO) += problem::scale[star] * rho_c * (x > 0.0_rt ? std::sin(x) / x : 1.0_rt);
     }
 
     state(i,j,k,UMX) = 0.0_rt;

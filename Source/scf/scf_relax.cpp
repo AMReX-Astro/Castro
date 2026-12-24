@@ -6,6 +6,8 @@
 #include <utility>
 
 #include <AMReX_GpuPrint.H>
+#include <AMReX_iMultiFab.H>
+#include <AMReX_MultiFabUtil.H>
 
 #include <Castro.H>
 #include <fundamental_constants.H>
@@ -18,8 +20,8 @@ using namespace amrex;
 #ifdef GRAVITY
 #ifdef ROTATION
 
-#if __has_include(<problem_scf_check.H>)
-#include <problem_scf_check.H>
+#if __has_include(<problem_post_scf.H>)
+#include <problem_post_scf.H>
 #endif
 
 namespace scf {
@@ -31,7 +33,7 @@ namespace scf {
 
     using LevelData = Vector<MultiFab>;
 
-    struct Star {
+    struct Region {
         Real target_mass{};
         Position center{};
         Real bernoulli{};
@@ -52,41 +54,41 @@ namespace scf {
     };
 
     /// Capture just the stellar positions in device kernels.
-    auto stellar_centers (const Vector<Star>& stars)
+    auto region_centers (const Vector<Region>& regions)
     {
         Centers centers{};
-        for (int n = 0; n < stars.size(); ++n) {
-            centers[n] = stars[n].center;
+        for (int n = 0; n < regions.size(); ++n) {
+            centers[n] = regions[n].center;
         }
         return centers;
     }
 
     /// Sample the uniform composition of each core and set H = 0 at the ambient density.
-    void initialize_surfaces (Vector<Star>& stars, const MultiFab& initial_state,
+    void initialize_surfaces (Vector<Region>& regions, const MultiFab& initial_state,
                               const Geometry& geom, Real rho_surface, bool use_gibbs)
     {
         Real temperature = 0.0_rt;
-        for (int n = 0; n < stars.size(); ++n) {
-            auto& star = stars[n];
+        for (int n = 0; n < regions.size(); ++n) {
+            auto& region = regions[n];
             GpuArray<Real, 3> pos{};
             for (int d = 0; d < AMREX_SPACEDIM; ++d) {
-                pos[d] = problem::center[d] + star.center[d];
+                pos[d] = problem::center[d] + region.center[d];
             }
             const auto cell = geom.CellIndex(pos.data());
             if (!geom.Domain().contains(cell)) {
-                amrex::Abort("SCF star " + std::to_string(n+1) +
+                amrex::Abort("SCF region " + std::to_string(n+1) +
                              " has its center outside the domain. Enlarge the domain.");
             }
             const Box core(cell, cell);
             const Real rho = initial_state.max(core, URHO);
             if (!(rho > rho_surface)) {
-                amrex::Abort("SCF could not resolve the core of star " + std::to_string(n+1) +
+                amrex::Abort("SCF could not resolve the core of region " + std::to_string(n+1) +
                              " on level 0. Check the initial position and base grid resolution.");
             }
             if (n == 0) {
                 temperature = initial_state.max(core, UTEMP);
             }
-            auto& surface = star.surface;
+            auto& surface = region.surface;
             surface.rho = rho_surface;
             surface.T = temperature;
             for (int k = 0; k < NumSpec; ++k) {
@@ -119,7 +121,7 @@ namespace scf {
         return r;
     }
 
-    /// Store the negative effective potential inside the star's cutoff.
+    /// Store the negative effective potential inside the region's cutoff.
     Real effective_potential (Castro& base, const LevelData& rho_old, LevelData& neg_phi_eff,
                               Position center, Real cutoff)
     {
@@ -147,7 +149,7 @@ namespace scf {
                     auto r = relative_position(i, j, k, geomdata);
 
                     auto omega = get_omega_vec(geomdata, j);
-                    // Beyond the star the centrifugal term can make H positive again.
+                    // Beyond the region the centrifugal term can make H positive again.
                     const Real phi_rot = do_rotation ? rotational_potential(r, omega, coord) : 0.0_rt;
                     const Real r2 = (Position(r) - center).radSquared();
                     if (rho(i,j,k) == 0.0_rt || r2 > cutoff * cutoff) {
@@ -175,11 +177,11 @@ namespace scf {
 
     /// Evaluate the density, mass, first moment and their derivatives at fixed potential.
     void evaluate_trial (Castro& base, const LevelData& rho_old, const LevelData& neg_phi_eff,
-                         Vector<Star>& stars, int star)
+                         Vector<Region>& regions, int region)
     {
-        auto& component = stars[star];
-        const auto centers = stellar_centers(stars);
-        const int count = static_cast<int>(stars.size());
+        auto& component = regions[region];
+        const auto centers = region_centers(regions);
+        const int count = static_cast<int>(regions.size());
         const int axis_x = count > 1 ? rot_axis % 3 : 0;
         const int axis_y = count > 1 ? (rot_axis + 1) % 3 : 1;
         const bool use_gibbs = is_input_valid(eos_input_tg);
@@ -233,13 +235,13 @@ namespace scf {
                     Real dm = 0.0_rt, dmdc = 0.0_rt, rho = 0.0_rt, dv = 0.0_rt, extent = 0.0_rt;
 
                     const Position r = relative_position(i, j, k, geomdata);
-                    const Position dr = r - centers[star];
+                    const Position dr = r - centers[region];
                     const Real x = dr[axis_x];
                     const Real y = dr[axis_y];
 
                     // Masked coarse cells will be filled by averaging down.
                     const Real old_rho = old_density(i,j,k);
-                    if (old_rho > 0.0_rt && nearest_star(r, centers, count) == star) {
+                    if (old_rho > 0.0_rt && nearest_star(r, centers, count) == region) {
 
                         const Real H = bernoulli + neg_phi_eff_arr(i,j,k) + accel.dotProduct(dr);
 
@@ -269,8 +271,8 @@ namespace scf {
                             eos(eos_input_th, eos_state);
                         }
                         if (!eos_state.converged) {
-                            AMREX_DEVICE_PRINTF("SCF star %d, level %d, cell (%d,%d,%d): T = %g, H = %g, rho = %g\n",
-                                                star+1, lev, i, j, k, temperature, H, eos_state.rho);
+                            AMREX_DEVICE_PRINTF("SCF region %d, level %d, cell (%d,%d,%d): T = %g, H = %g, rho = %g\n",
+                                                region+1, lev, i, j, k, temperature, H, eos_state.rho);
                             amrex::Abort("SCF density inversion failed to converge");
                         }
 
@@ -339,36 +341,36 @@ namespace scf {
 
     /// Solve for the mass and both planar first moments. Eliminate dC first,
     /// using dQ/dC = dM/db to obtain the symmetric response at fixed mass.
-    void newton_step (Star& star, Real potential_depth, bool constrain_center)
+    void newton_step (Region& region, Real potential_depth, bool constrain_center)
     {
-        Real dC = (star.target_mass - star.mass) / star.dM_dC;
+        Real dC = (region.target_mass - region.mass) / region.dM_dC;
         if (constrain_center) {
-            const auto& m = star.dM_db;
-            const auto rhs = -(star.moment + m * dC);
-            const Real xx = star.dQ_db[0] - m[0] * m[0] / star.dM_dC;
-            const Real xy = star.dQ_db[1] - m[0] * m[1] / star.dM_dC;
-            const Real yy = star.dQ_db[2] - m[1] * m[1] / star.dM_dC;
+            const auto& m = region.dM_db;
+            const auto rhs = -(region.moment + m * dC);
+            const Real xx = region.dQ_db[0] - m[0] * m[0] / region.dM_dC;
+            const Real xy = region.dQ_db[1] - m[0] * m[1] / region.dM_dC;
+            const Real yy = region.dQ_db[2] - m[1] * m[1] / region.dM_dC;
             const Real det = xx * yy - xy * xy;
             if (!(xx > 0.0_rt && det > 0.0_rt)) {
                 amrex::Abort("SCF cannot resolve the stellar moments in the orbital plane. Check the grid resolution.");
             }
             const RealVectND<2> db((yy * rhs[0] - xy * rhs[1]) / det,
                                    (xx * rhs[1] - xy * rhs[0]) / det);
-            star.acceleration[rot_axis % 3] += db[0];
-            star.acceleration[(rot_axis + 1) % 3] += db[1];
-            dC -= m.dotProduct(db) / star.dM_dC;
+            region.acceleration[rot_axis % 3] += db[0];
+            region.acceleration[(rot_axis + 1) % 3] += db[1];
+            dC -= m.dotProduct(db) / region.dM_dC;
         }
-        const Real bound = 0.5_rt * (potential_depth + star.bernoulli);
-        star.bernoulli += std::clamp(dC, -bound, bound);
+        const Real bound = 0.5_rt * (potential_depth + region.bernoulli);
+        region.bernoulli += std::clamp(dC, -bound, bound);
     }
 
     /// Solve the stellar constraints while the gravitational potential stays fixed.
     void solve_bernoulli (Castro& base, const LevelData& rho_old, const LevelData& neg_phi_eff,
-                          Vector<Star>& stars, int star,
+                          Vector<Region>& regions, int region,
                           Real potential_depth, bool first_iteration)
     {
-        auto& component = stars[star];
-        const bool multiple = stars.size() > 1;
+        auto& component = regions[region];
+        const bool multiple = regions.size() > 1;
         const Real moment_scale = component.target_mass * component.center.vectorLength();
 
         // Half the central potential is the surface potential for an n = 1 polytrope.
@@ -377,7 +379,7 @@ namespace scf {
         }
 
         for (int iter = 1; ; ++iter) {
-            evaluate_trial(base, rho_old, neg_phi_eff, stars, star);
+            evaluate_trial(base, rho_old, neg_phi_eff, regions, region);
             if (std::abs(component.mass / component.target_mass - 1.0_rt) < 0.1_rt * scf_relax_tol &&
                 (!multiple || component.moment.vectorLength() < 1.e-5_rt * scf_relax_tol * moment_scale)) {
                 ParallelDescriptor::ReduceRealMax(component.peak);
@@ -388,7 +390,7 @@ namespace scf {
             }
             if (iter >= 30 || !(component.dM_dC > 0.0_rt)) {
                 std::ostringstream msg;
-                msg << "SCF star " << star+1 << ", Bernoulli iteration " << iter
+                msg << "SCF region " << region+1 << ", Bernoulli iteration " << iter
                     << ": mass = " << component.mass / C::M_solar << ", target = "
                     << component.target_mass / C::M_solar << " solar masses";
                 if (multiple) {
@@ -403,18 +405,18 @@ namespace scf {
     }
 
     /// Integrate the updated state on uncovered cells after the gravity solve.
-    auto integrals (Castro& base, int new_finest, Vector<Star>& stars)
+    auto integrals (Castro& base, int new_finest, Vector<Region>& regions)
     {
-        const auto centers = stellar_centers(stars);
-        const int count = static_cast<int>(stars.size());
+        const auto centers = region_centers(regions);
+        const int count = static_cast<int>(regions.size());
         Real kin_eng = 0.0;
         Real pot_eng = 0.0;
         Real pressure_integral = 0.0;
         for (int index = 0; index < count; ++index) {
-            auto& star = stars[index];
-            star.mass = 0.0_rt;
-            const Real rho_surface = star.surface.rho;
-            const Real surface_pressure = star.surface.p;
+            auto& region = regions[index];
+            region.mass = 0.0_rt;
+            const Real rho_surface = region.surface.rho;
+            const Real surface_pressure = region.surface.p;
 
             for (int lev = 0; lev <= new_finest; ++lev) {
 
@@ -483,12 +485,12 @@ namespace scf {
                 }
 
                 ReduceTuple hv = reduce_data.value();
-                star.mass += amrex::get<0>(hv);
+                region.mass += amrex::get<0>(hv);
                 kin_eng += amrex::get<1>(hv);
                 pot_eng += amrex::get<2>(hv);
                 pressure_integral += amrex::get<3>(hv);
             }
-            ParallelDescriptor::ReduceRealSum(star.mass);
+            ParallelDescriptor::ReduceRealSum(region.mass);
         }
 
         ParallelDescriptor::ReduceRealSum(kin_eng);
@@ -498,35 +500,171 @@ namespace scf {
     }
 
     /// Corotation radius for a point mass with the total stellar mass.
-    Real corotation_radius (const Vector<Star>& stars)
+    Real corotation_radius (const Vector<Region>& regions)
     {
         if (!do_rotation) {
             return std::numeric_limits<Real>::max();
         }
         Real mass = 0.0_rt;
-        for (const auto& star : stars) {
-            mass += star.target_mass;
+        for (const auto& region : regions) {
+            mass += region.target_mass;
         }
         return std::cbrt(C::Gconst * mass / amrex::Math::powi<2>(get_omega()));
     }
 
-    /// Sample the isotherm once, before any regrids.
-    void initialize_stars (Castro& base, const Vector<Real>& masses, int first_axis, Vector<Star>& stars)
+    /// Label the face-connected material on the averaged-down base grid.
+    /// Ambient cells are zero, unclaimed cells are positive, labels are negative.
+    int label_regions (const MultiFab& state, Real ambient, iMultiFab& labels)
     {
-        const auto centers = initial_centers(masses, first_axis);
-        stars.resize(masses.size());
-        for (int n = 0; n < stars.size(); ++n) {
-            stars[n].target_mass = masses[n];
-            stars[n].center = centers[n];
+        // Averaging identical ambient values can leave a few ulps of excess density.
+        const Real cutoff = ambient * (1.0_rt + 64.0_rt * std::numeric_limits<Real>::epsilon());
+        labels.setVal(0);
+        for (MFIter mfi(labels, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+            const auto rho = state.const_array(mfi);
+            const auto id = labels.array(mfi);
+            amrex::ParallelFor(mfi.tilebox(), [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept {
+                id(i,j,k) = rho(i,j,k,URHO) > cutoff ? 1 : 0;
+            });
         }
 
+        int count = 0;
+        while (labels.max(0) > 0) {
+            if (++count > max_stars) {
+                amrex::Abort("SCF found more disconnected regions than SCF_MAX_STARS");
+            }
+            const IntVect seed = labels.maxIndex(0);
+            labels.setVal(-count, Box(seed, seed), 0);
+
+            // Opposite colors share faces. Each sweep reads only the other
+            // color, including neighbors across box and MPI rank boundaries.
+            Long sum = labels.sum(0);
+            Long previous;
+            do {
+                previous = sum;
+                for (int color = 0; color < 2; ++color) {
+                    labels.FillBoundary();
+                    for (MFIter mfi(labels, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+                        const auto id = labels.array(mfi);
+                        amrex::ParallelFor(mfi.tilebox(), [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept {
+                            if (((i+j+k) & 1) == color && id(i,j,k) == 1) {
+                                const IntVect cell(AMREX_D_DECL(i,j,k));
+                                for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+                                    const auto step = IntVect::TheDimensionVector(d);
+                                    if (id(cell-step) == -count || id(cell+step) == -count) {
+                                        id(cell) = -count;
+                                        break;
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+                // Each claimed cell strictly decreases the sum of labels.
+                sum = labels.sum(0);
+            } while (sum != previous);
+        }
+        if (count == 0) {
+            amrex::Abort("SCF found no material above the ambient density");
+        }
+        return count;
+    }
+
+    /// Average the first moments down separately. Multiplying the base density
+    /// by the coarse cell position would lose the subcell mass distribution.
+    MultiFab initial_moments (Castro& base, Amr& hierarchy, Real ambient)
+    {
+        MultiFab fine;
+        for (int lev = hierarchy.finestLevel(); lev >= 0; --lev) {
+            auto& level_data = base.getLevel(lev);
+            const auto& state = level_data.get_new_data(State_Type);
+            const auto gd = level_data.Geom().data();
+            MultiFab moments(state.boxArray(), state.DistributionMap(), 3, 0);
+            for (MFIter mfi(state, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+                const auto rho = state.const_array(mfi);
+                const auto q = moments.array(mfi);
+                amrex::ParallelFor(mfi.tilebox(), [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept {
+                    const auto r = relative_position(i, j, k, gd);
+                    for (int d = 0; d < 3; ++d) {
+                        q(i,j,k,d) = (rho(i,j,k,URHO) - ambient) * r[d];
+                    }
+                });
+            }
+            if (lev < hierarchy.finestLevel()) {
+                amrex::average_down(fine, moments, hierarchy.Geom(lev+1), hierarchy.Geom(lev),
+                                    0, 3, hierarchy.refRatio(lev));
+            }
+            fine = std::move(moments);
+        }
+        return fine;
+    }
+
+    /// Measure each component once. Its mass is conserved throughout relaxation.
+    Vector<Region> identify_regions (Castro& base, Amr& hierarchy, Real ambient)
+    {
+        const auto& state = base.get_new_data(State_Type);
+        const auto gd = base.Geom().data();
+        iMultiFab labels(state.boxArray(), state.DistributionMap(), 1, 1);
+        const int count = label_regions(state, ambient, labels);
+        if (count > 1 && (AMREX_SPACEDIM != 3 || gd.Coord() != 0 || !do_rotation || !(get_omega() > 0.0_rt))) {
+            amrex::Abort("Multiple SCF regions require a rotating 3D Cartesian model");
+        }
+        const auto moments = initial_moments(base, hierarchy, ambient);
+        Vector<Region> regions(count);
+        Position barycenter{};
+        Real total = 0.0_rt;
+        for (int n = 0; n < count; ++n) {
+            ReduceOps<ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum> sums;
+            ReduceData<Real, Real, Real, Real> data(sums);
+            using Tuple = typename decltype(data)::Type;
+            for (MFIter mfi(state, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
+                const auto rho = state.const_array(mfi);
+                const auto id = labels.const_array(mfi);
+                const auto q = moments.const_array(mfi);
+                sums.eval(mfi.tilebox(), data, [=] AMREX_GPU_DEVICE (int i, int j, int k) -> Tuple {
+                    if (id(i,j,k) != -(n+1)) {
+                        return {0.0_rt, 0.0_rt, 0.0_rt, 0.0_rt};
+                    }
+                    const Real dv = geometry_util::volume(i, j, k, gd);
+                    return {dv * (rho(i,j,k,URHO) - ambient), dv * q(i,j,k,0), dv * q(i,j,k,1), dv * q(i,j,k,2)};
+                });
+            }
+            const auto result = data.value();
+            Real integrals[] = {amrex::get<0>(result), amrex::get<1>(result), amrex::get<2>(result), amrex::get<3>(result)};
+            ParallelDescriptor::ReduceRealSum(integrals, 4);
+            auto& region = regions[n];
+            region.target_mass = integrals[0];
+            if (!(region.target_mass > 0.0_rt) || !std::isfinite(region.target_mass)) {
+                amrex::Abort("SCF requires a finite positive mass in every region");
+            }
+            const Position moment(integrals[1], integrals[2], integrals[3]);
+            region.center = moment / region.target_mass;
+            total += region.target_mass;
+            barycenter += moment;
+        }
+
+        barycenter /= total;
+        for (auto& region : regions) {
+            region.center -= barycenter;
+            if (count > 1) {
+                region.center[rot_axis-1] = 0.0_rt;
+                if (!(region.center.vectorLength() > 0.0_rt)) {
+                    amrex::Abort("SCF requires nonzero orbital radii for multiple regions");
+                }
+            }
+        }
+        return regions;
+    }
+
+    /// Sample the isotherm once, before any regrids.
+    Vector<Region> initialize_regions (Castro& base, Amr& hierarchy)
+    {
         const auto& initial_state = base.get_new_data(State_Type);
         const auto& geom = base.Geom();
         if (do_rotation && !rotation_include_centrifugal) {
             amrex::Abort("Rotating SCF requires the centrifugal potential");
         }
         if (geom.IsSPHERICAL() || (do_rotation && (rot_axis < 1 || rot_axis > AMREX_SPACEDIM))) {
-            amrex::Abort("SCF requires a Cartesian or RZ star with a consistent rotation axis");
+            amrex::Abort("SCF requires a Cartesian or RZ region with a consistent rotation axis");
         }
 
         if (scf_relax_tol <= 0.0_rt || scf_max_iterations < 1) {
@@ -546,10 +684,8 @@ namespace scf {
             amrex::Abort("SCF requires a positive ambient density");
         }
 
-        if (stars.size() > 1) {
-            if (geom.Coord() != 0) {
-                amrex::Abort("Multiple SCF stars require Cartesian coordinates");
-            }
+        auto regions = identify_regions(base, hierarchy, rho_surface);
+        if (regions.size() > 1) {
             for (int d = 0; d < AMREX_SPACEDIM; ++d) {
                 if (problem::center[d] != 0.5_rt * (geom.ProbLo(d) + geom.ProbHi(d))) {
                     amrex::Abort("SCF requires a domain centered on the barycenter");
@@ -557,26 +693,27 @@ namespace scf {
             }
         }
         // Keep the same isotherm even if regridding recomputes UTEMP from energy.
-        initialize_surfaces(stars, initial_state, geom, rho_surface, use_gibbs);
+        initialize_surfaces(regions, initial_state, geom, rho_surface, use_gibbs);
+        return regions;
     }
 
-    /// Detached stars must fit within half the distance to their nearest neighbor.
-    Real detached_limit (const Vector<Star>& stars, int star)
+    /// Detached regions must fit within half the distance to their nearest neighbor.
+    Real detached_limit (const Vector<Region>& regions, int region)
     {
         Real limit = std::numeric_limits<Real>::max();
-        for (int n = 0; n < stars.size(); ++n) {
-            if (n != star) {
-                limit = std::min(limit, 0.5_rt * (stars[n].center - stars[star].center).vectorLength());
+        for (int n = 0; n < regions.size(); ++n) {
+            if (n != region) {
+                limit = std::min(limit, 0.5_rt * (regions[n].center - regions[region].center).vectorLength());
             }
         }
         return limit;
     }
 
-    Real radial_limit (const Geometry& geom, const Vector<Star>& stars, int star)
+    Real radial_limit (const Geometry& geom, const Vector<Region>& regions, int region)
     {
-        Real limit = std::min(corotation_radius(stars), detached_limit(stars, star));
+        Real limit = std::min(corotation_radius(regions), detached_limit(regions, region));
         for (int d = 0; d < AMREX_SPACEDIM; ++d) {
-            const Real x = problem::center[d] + stars[star].center[d];
+            const Real x = problem::center[d] + regions[region].center[d];
             if (!(geom.IsRZ() && d == 0)) {
                 limit = std::min(limit, x - geom.ProbLo(d));
             }
@@ -589,7 +726,7 @@ namespace scf {
     }
 
     /// Solve H = C - Phi_eff + b dot x at fixed gravity, subject to M = M_target and Q = 0.
-    void solve_density (Castro& base, int finest_level, Vector<Star>& stars, bool first_iteration)
+    void solve_density (Castro& base, int finest_level, Vector<Region>& regions, bool first_iteration)
     {
         // The potential stays fixed during the Bernoulli solve. Update the state
         // in place, retaining the old density for the convergence test.
@@ -606,11 +743,11 @@ namespace scf {
             }
         }
 
-        for (int star = 0; star < stars.size(); ++star) {
-            const Real cutoff = radial_limit(base.Geom(), stars, star);
+        for (int region = 0; region < regions.size(); ++region) {
+            const Real cutoff = radial_limit(base.Geom(), regions, region);
             const Real depth = effective_potential(base, rho_old, neg_phi_eff,
-                                                   stars[star].center, cutoff);
-            solve_bernoulli(base, rho_old, neg_phi_eff, stars, star,
+                                                   regions[region].center, cutoff);
+            solve_bernoulli(base, rho_old, neg_phi_eff, regions, region,
                             depth, first_iteration);
         }
 
@@ -620,17 +757,17 @@ namespace scf {
     }
 
     /// Reject a converged model truncated by the integration boundary.
-    void check_surface (const Geometry& geom, const Vector<Star>& stars)
+    void check_surface (const Geometry& geom, const Vector<Region>& regions)
     {
-        for (int n = 0; n < stars.size(); ++n) {
-            const Real cutoff = radial_limit(geom, stars, n);
-            if (stars[n].edge >= cutoff) {
+        for (int n = 0; n < regions.size(); ++n) {
+            const Real cutoff = radial_limit(geom, regions, n);
+            if (regions[n].edge >= cutoff) {
                 std::ostringstream msg;
-                msg << "SCF star " << n+1 << " reaches its cutoff at " << cutoff << " cm. ";
-                if (cutoff == detached_limit(stars, n)) {
-                    msg << "Detached stars must fit inside half the separation. Try a longer orbital period.";
-                } else if (cutoff == corotation_radius(stars)) {
-                    msg << "The star reaches corotation. Try a longer rotation period.";
+                msg << "SCF region " << n+1 << " reaches its cutoff at " << cutoff << " cm. ";
+                if (cutoff == detached_limit(regions, n)) {
+                    msg << "Detached regions must fit inside half the separation. Try a longer orbital period.";
+                } else if (cutoff == corotation_radius(regions)) {
+                    msg << "The region reaches corotation. Try a longer rotation period.";
                 } else {
                     msg << "Enlarge the computational domain.";
                 }
@@ -663,43 +800,42 @@ namespace scf {
 
     /// Only differences in the artificial accelerations affect the relative orbit.
     /// The physical residual has the opposite sign from the centering term.
-    auto orbital_residual (Vector<Star>& stars, Centers& residual)
+    auto orbital_residual (Vector<Region>& regions, Centers& residual)
     {
         Real error = 0.0_rt;
         Real change = 0.0_rt;
-        if (stars.size() > 1) {
+        if (regions.size() > 1) {
             Position mean{};
             Real total = 0.0_rt;
-            for (const auto& star : stars) {
-                mean += star.acceleration * star.target_mass;
-                total += star.target_mass;
+            for (const auto& region : regions) {
+                mean += region.acceleration * region.target_mass;
+                total += region.target_mass;
             }
             mean /= total;
-            for (int i = 0; i < stars.size(); ++i) {
-                auto& star = stars[i];
-                const Real scale = amrex::Math::powi<2>(get_omega()) * star.center.vectorLength();
-                residual[i] = mean - star.acceleration;
+            for (int i = 0; i < regions.size(); ++i) {
+                auto& region = regions[i];
+                const Real scale = amrex::Math::powi<2>(get_omega()) * region.center.vectorLength();
+                residual[i] = mean - region.acceleration;
                 error = std::max(error, residual[i].vectorLength() / scale);
-                change = std::max(change, (residual[i] - star.previous_residual).vectorLength() / scale);
-                star.previous_residual = residual[i];
+                change = std::max(change, (residual[i] - region.previous_residual).vectorLength() / scale);
+                region.previous_residual = residual[i];
             }
         }
         return std::pair{error, change};
     }
 
     /// Check equilibrium before moving the stellar centers.
-    bool finalize_iteration (Castro& base, Gravity& grav, int finest, Vector<Star>& stars,
-                             const Vector<Real>& masses, int iter)
+    bool finalize_iteration (Castro& base, Gravity& grav, int finest, Vector<Region>& regions, int iter)
     {
-        const auto [kinetic, potential, pressure] = integrals(base, finest, stars);
+        const auto [kinetic, potential, pressure] = integrals(base, finest, regions);
         const Real virial = std::abs(2.0_rt * kinetic + potential + 3.0_rt * pressure) / std::abs(potential);
-        const bool multiple = stars.size() > 1;
+        const bool multiple = regions.size() > 1;
         Real mass = 0.0_rt;
         Real mass_error = 0.0_rt;
         Real density_error = 0.0_rt;
         Real peak_density = 0.0_rt;
         Real stellar_volume = 0.0_rt;
-        for (const auto& component : stars) {
+        for (const auto& component : regions) {
             mass += component.mass;
             mass_error = std::max(mass_error, std::abs(component.mass / component.target_mass - 1.0_rt));
             density_error = std::max(density_error, component.norm / component.peak);
@@ -711,10 +847,10 @@ namespace scf {
         // the surface without rounding its volume to whole cells.
         const Real radius = do_rotation
             ? std::cbrt(3.0_rt * stellar_volume / (4.0_rt * std::numbers::pi_v<Real>))
-            : -C::Gconst * stars[0].target_mass / stars[0].bernoulli;
+            : -C::Gconst * regions[0].target_mass / regions[0].bernoulli;
 
         Centers residual{};
-        const auto [force_error, force_change] = orbital_residual(stars, residual);
+        const auto [force_error, force_change] = orbital_residual(regions, residual);
 
         {
             amrex::Print os;
@@ -723,12 +859,12 @@ namespace scf {
             os << "   Maximum density change / peak density: " << density_error << "\n";
             os << "   Relative mass error: " << mass_error << "\n";
             if (multiple) {
-                if (stars.size() == 2) {
-                    os << "   Separation (cm): " << (stars[1].center - stars[0].center).vectorLength() << "\n";
+                if (regions.size() == 2) {
+                    os << "   Separation (cm): " << (regions[1].center - regions[0].center).vectorLength() << "\n";
                 }
                 os << "   Component masses (solar masses):";
-                for (const auto& star : stars) {
-                    os << " " << star.mass / C::M_solar;
+                for (const auto& region : regions) {
+                    os << " " << region.mass / C::M_solar;
                 }
                 os << "\n";
                 os << "   Relative acceleration correction: " << force_error << "\n";
@@ -750,10 +886,11 @@ namespace scf {
 
         if (density_error < scf_relax_tol && mass_error < scf_relax_tol &&
             force_error < scf_relax_tol && force_change < scf_relax_tol) {
-            check_surface(base.Geom(), stars);
+            check_surface(base.Geom(), regions);
             update_gravity(base, grav, finest);
-#if __has_include(<problem_scf_check.H>)
-            problem_scf_check(base, finest, stellar_centers(stars), radius, mass, peak_density,
+#if __has_include(<problem_post_scf.H>)
+            problem_post_scf(base, finest, region_centers(regions), static_cast<int>(regions.size()),
+                              radius, mass, peak_density,
                               do_rotation ? rotational_period : 0.0_rt, kinetic, potential, virial);
 #endif
             Print() << "  Relaxation completed!\n";
@@ -774,35 +911,42 @@ namespace scf {
         // Let the density and acceleration settle before correcting the orbit.
         if (density_error < 0.25_rt * scf_relax_tol && force_error >= scf_relax_tol &&
             force_change < 0.15_rt * force_error) {
-            auto centers = stellar_centers(stars);
+            Vector<Real> masses;
+            for (const auto& region : regions) {
+                masses.push_back(region.target_mass);
+            }
+            auto centers = region_centers(regions);
             update_centers(masses, centers, residual);
-            for (int n = 0; n < stars.size(); ++n) {
-                stars[n].center = centers[n];
+            for (int n = 0; n < regions.size(); ++n) {
+                regions[n].center = centers[n];
             }
         }
         return false;
     }
 } // namespace scf
 
-void Castro::scf_relaxation(const Vector<Real>& masses, int first_axis)
+void Castro::scf_relaxation()
 {
     AMREX_ASSERT(level == 0);
     if (!do_grav || !gravity || gravity->get_gravity_type() != "PoissonGrav") {
         amrex::Abort("SCF requires castro.do_grav = 1 and gravity.gravity_type = PoissonGrav");
     }
 
-    Vector<scf::Star> stars;
-    scf::initialize_stars(*this, masses, first_axis, stars);
+    do_hscf_solve();
+}
 
+void Castro::do_hscf_solve()
+{
+    auto regions = scf::initialize_regions(*this, *parent);
     for (int iter = 1; ; ++iter) {
 
         // H_i = C_i - Phi_eff + b_i dot (r - r_i), at fixed mass and center.
-        scf::solve_density(*this, parent->finestLevel(), stars, iter == 1);
+        scf::solve_density(*this, parent->finestLevel(), regions, iter == 1);
 
         // Laplacian(Phi) = 4 pi G rho.
         scf::solve_poisson(*parent, *gravity, state[State_Type].curTime());
 
-        if (scf::finalize_iteration(*this, *gravity, parent->finestLevel(), stars, masses, iter)) {
+        if (scf::finalize_iteration(*this, *gravity, parent->finestLevel(), regions, iter)) {
             return;
         }
     }

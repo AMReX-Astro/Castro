@@ -639,10 +639,15 @@ public:
 
 #ifdef GRAVITY
 #ifdef ROTATION
-    /// Relax a single star or a detached system in rigid corotation.
-    /// @param masses Target masses in grams in cyclic order.
-    /// @param first_axis Zero-based axis for the first star of the initial polygon (negative side).
-    void scf_relaxation(const amrex::Vector<amrex::Real>& masses, int first_axis = 0);
+///
+/// Initialize a model using the self-consistent field method.
+///
+    void scf_relaxation();
+
+///
+/// Perform the Hachisu SCF method.
+///
+    void do_hscf_solve();
 #endif
 #endif
 

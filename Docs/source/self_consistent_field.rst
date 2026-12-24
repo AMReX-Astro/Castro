@@ -40,17 +40,26 @@ to implement. See also :cite:`jackson:2005` for yet another approach.
 Usage and Code Parameters
 =========================
 
-Compile with ``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``. The problem
-constructs an initial density distribution at uniform temperature and
-composition within each star. For a single star, the problem calls
-``scf_relaxation({target_mass})`` in ``Castro::problem_post_init()`` with the
-target stellar mass in grams.
-The ``castro.do_scf_initial_model`` flag controls this call in
-``Exec/scf_tests/stars`` and ``Exec/science/wdmerger``. Other problems
-that use SCF must provide their own call.
+Compile with ``USE_GRAV=TRUE`` and ``USE_ROTATION=TRUE``, select Poisson
+gravity and set ``castro.do_scf_initial_model = 1``. Castro calls
+``scf_relaxation()`` after ``problem_post_init()``. Any compatible problem
+can use this path without calling the solver itself.
 
-The test reads ``problem.mass`` as a list of masses in solar units and converts
-them to grams for both initialization and relaxation. For a rotating star
+Initialize the stars in a uniform ambient medium. Castro uses the minimum
+density on the averaged-down base grid as the ambient density. Cells above
+ambient that share faces form a single fluid region. Each core and the gap
+between neighboring stars must be resolved on the base grid. A bridge of
+material above ambient joins two stars into one region, even if the stars
+are separated on a finer grid.
+
+For each region Castro measures the mass above ambient and the center of
+mass, including the contribution from refined cells. It keeps this mass
+fixed while adjusting the density and orbital positions. Regions are
+identified once, before relaxation. A problem that needs precise target
+masses should normalize its initial profiles on the mesh, as in
+``Exec/scf_tests/stars``.
+
+The test reads ``problem.mass`` in solar masses. For a rotating star
 with a period of 65 seconds, use the following settings::
 
    problem.mass = 0.45
@@ -151,7 +160,7 @@ periods. Use a centered 3D Cartesian domain. The build parameter
 of positions captured by GPU kernels. It defaults to 8. Rebuild after
 changing it.
 
-The solver starts with the masses in the supplied order around a regular
+The stars test starts with the masses in the supplied order around a regular
 polygon. The first vertex lies along the negative x axis for rotation
 about z. A Newton iteration finds point-mass positions satisfying
 
@@ -211,10 +220,9 @@ The period takes precedence over ``problem.roche_radius_factor``. Use a
 3D Cartesian domain centered on the barycenter with zero orbital phase
 and eccentricity. Each star must have uniform composition (no envelope),
 and both share ``problem.stellar_temp``.
-The problem constructs two spherical initial models and calls
-``scf_relaxation({mass_P, mass_S}, axis_1 - 1)`` with both masses in grams.
-The second argument selects the zero-based axis along which the first
-star lies on the negative side of the barycenter. At initialization,
+The problem constructs two spherical initial models along the axis
+specified by ``problem.axis_1``. SCF conserves their measured grid masses,
+which can differ slightly from the input masses. After convergence,
 ``wdmerger`` measures the stellar centers of mass on the relaxed grid and
 uses them to set the initial separation and Roche radii.
 
