@@ -2140,7 +2140,7 @@ Castro::post_timestep (int iteration_local)
     // Check to see if the user-supplied stopping criterion has been met.
 
     if (!castro::stopping_criterion_field.empty() && level == 0) {
-        Real max_field_val = std::numeric_limits<Real>::min();
+        Real max_field_val = std::numeric_limits<Real>::lowest();
 
         for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
             auto mf = getLevel(lev).derive(castro::stopping_criterion_field, state[State_Type].curTime(), 0);
