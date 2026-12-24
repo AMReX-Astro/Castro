@@ -398,8 +398,13 @@ interpolates to the requested endpoint if it falls between timesteps.
 First-step balance
 ^^^^^^^^^^^^^^^^^^
 
-Use a fresh output directory and add ``--one-step`` to either convergence
-command to measure the response to one full Castro update with yt.
+Measure the response to one full Castro update with yt::
+
+   python analysis/scf_convergence.py spin_step --rz --exe stars/CastroHelmRZ.ex --one-step
+   python analysis/scf_convergence.py binary_step --exe ../science/wdmerger/CastroBinary.ex --one-step
+
+The first-step binary sweep uses 48 through 96 cells per side in
+increments of eight. The quarter-orbit sweep uses 48, 56 and 64.
 Use ``--cells 64 --cfl-factor 0.5`` or ``--cells 64 --cfl-factor 0.25``
 to check timestep sensitivity. Keep both plotfiles for each run to
 repeat the analysis with ``--one-step --analyze-only``.
@@ -407,16 +412,20 @@ repeat the analysis with ``--one-step --analyze-only``.
 For these initially stationary models, compute the acceleration in each
 cell from the velocity change divided by the actual timestep. Weight each
 cell by its initial mass above ambient, including the annular volume
-factor in R-Z. For the equal-mass binary, split the domain at the plane
-halfway between the stars. Average the acceleration vector within each
-half, then plot the mass-weighted RMS magnitude of the two averages.
-For the axisymmetric star only the axial component contributes to the
-mean vector. Plot the RMS acceleration after subtracting that mean.
+factor in R-Z. For each star subtract its mean acceleration vector and
+plot the RMS magnitude of the remaining acceleration over all stellar
+material. This measures internal readjustment in both studies. Only the
+axial component contributes to the mean vector in axisymmetry.
+
+For the equal-mass binary, split the domain at the plane halfway between
+the stars. The second panel shows the mass-weighted RMS magnitude of
+the two stellar mean accelerations. This separates motion of the stars
+as a whole from their internal readjustment.
 
 For the spherical control, pressure and gravity balance in isolation.
 Starting it in the rotating frame leaves a centrifugal acceleration
-:math:`\\Omega^2 R` at cylindrical radius :math:`R`. The dashed curve shows
-:math:`\\Omega^2\\sqrt{\\langle R^2\\rangle_M}` computed from each initial
+:math:`\Omega^2 R` at cylindrical radius :math:`R`. The dashed curve shows
+:math:`\Omega^2\sqrt{\langle R^2\rangle_M}` computed from each initial
 spherical profile. This acceleration persists under refinement. A star
 initialized in rotational equilibrium should approach zero acceleration.
 

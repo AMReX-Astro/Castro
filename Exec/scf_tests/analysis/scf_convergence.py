@@ -128,12 +128,15 @@ def analyze(args):
     """Plot paired runs with identical physical domain and cell spacing."""
     rows = []
     key = "density_rate_pct_per_s" if args.rz else "position_error_pct"
+    keys = [key]
     if args.one_step:
-        key = "internal_cm_s2" if args.rz else "bulk_cm_s2"
-    fig, ax = plt.subplots(figsize=(7, 4.4), layout="constrained")
+        keys = ["internal_cm_s2"] if args.rz else ["internal_cm_s2", "bulk_cm_s2"]
+    fig, axes = plt.subplots(1, len(keys), figsize=(7 if len(keys) == 1 else 10, 4.4),
+                             squeeze=False, layout="constrained")
+    ax = axes[0, 0]
     for rotating, label, color, marker in [(0, "Spherical", "#ae501f", "o"),
                                             (1, "Rotating SCF", "#006a89", "s")]:
-        values = []
+        series = []
         for n in args.cells:
             name = f"rotation{rotating}" if args.rz else f"orbit{rotating}"
             path = args.output / str(n) / name
@@ -144,8 +147,10 @@ def analyze(args):
             if not np.isfinite(list(data.values())).all():
                 raise ValueError(f"Invalid diagnostics for {name} at {n}")
             rows.append({"cells": n, "initial_model": label, **data})
-            values.append(data[key])
-        ax.plot(args.cells, values, color=color, marker=marker, linewidth=2, label=label)
+            series.append(data)
+        for panel, field in zip(axes.flat, keys):
+            panel.plot(args.cells, [item[field] for item in series], color=color,
+                       marker=marker, linewidth=2, label=label)
 
     if args.rz:
         ax.set_xscale("log", base=2)
@@ -161,18 +166,21 @@ def analyze(args):
             ax.set_ylabel("Mean absolute peak-density change (% per s)")
             ax.set_title(f"0.45 solar mass star  ·  {args.stop_time:g} s of a {SPIN_PERIOD} s rotation")
     else:
-        ax.set_ylim(bottom=0)
-        ax.set_xlabel("Cells per side")
+        for panel in axes.flat:
+            panel.set_ylim(bottom=0)
+            panel.set_xlabel("Cells per side")
         if args.one_step:
-            ax.set_ylabel("RMS stellar acceleration (cm/s²)")
-            ax.set_title(f"First update  ·  {BINARY_PERIOD} s binary")
+            fig.suptitle(f"First update  ·  {BINARY_PERIOD} s binary")
+            ax.set_ylabel("Internal RMS acceleration (cm/s²)")
+            axes[0, 1].set_ylabel("Bulk RMS acceleration (cm/s²)")
         else:
             ax.set_ylabel("Relative position drift (% of initial separation)")
             ax.set_title(f"Two 0.90 solar mass stars  ·  {args.stop_time:g} s of a {BINARY_PERIOD} s orbit")
-    ax.set_xticks(args.cells, labels=args.cells)
-    ax.grid(alpha=.2)
-    ax.spines[["right", "top"]].set_visible(False)
-    ax.legend(frameon=False)
+    for panel in axes.flat:
+        panel.set_xticks(args.cells, labels=args.cells)
+        panel.grid(alpha=.2)
+        panel.spines[["right", "top"]].set_visible(False)
+        panel.legend(frameon=False)
     fig.savefig(args.output / "convergence.png", dpi=180)
     plt.close(fig)
     with (args.output / "convergence.csv").open("w", newline="") as stream:
@@ -207,7 +215,11 @@ def main():
     if not 0 < args.fraction <= 1:
         parser.error("--fraction must be in (0, 1]")
     args.stop_time = (SPIN_PERIOD if args.rz else BINARY_PERIOD) * args.fraction
-    args.cells = args.cells or ([32, 64, 128, 256, 512] if args.rz else [48, 56, 64])
+    if args.cells is None:
+        if args.rz:
+            args.cells = [32, 64, 128, 256, 512]
+        else:
+            args.cells = list(range(48, 97, 8)) if args.one_step else [48, 56, 64]
     block = 32 if args.rz else 8
     if args.cells != sorted(set(args.cells)) or any(n <= 0 or n % block for n in args.cells):
         parser.error(f"cell counts must be increasing positive multiples of {block}")
