@@ -137,13 +137,12 @@ void Castro::problem_post_init()
     // Measure the relaxed state independently of the iteration history.
     constexpr Real tol = 0.01_rt;
     const int finest = parent->finestLevel();
-    auto regions = scf::initialize_regions(*this, *parent);
+    const auto regions = scf::initialize_regions(*this, *parent);
     if (regions.size() != problem::nstars) {
         amrex::Abort("SCF did not recover all the initial stars. Check the base grid resolution.");
     }
-    const auto [kinetic, binding, pressure, imbalance] = scf::integrals(*this, finest, regions);
-    const Real virial = std::abs(2.0_rt * kinetic + binding + 3.0_rt * pressure) / std::abs(binding);
-    if (!(binding < 0.0_rt && virial < tol)) {
+    const auto model = scf::measure_equilibrium(*this, finest, regions);
+    if (!(model.potential < 0.0_rt && model.virial < tol)) {
         amrex::Abort("SCF equilibrium failed the virial check");
     }
 
@@ -152,7 +151,7 @@ void Castro::problem_post_init()
         return;
     }
 
-    const Real mass = regions[0].mass;
+    const Real mass = model.mass;
     if (!(std::abs(mass / problem::mass[0] - 1.0_rt) < castro::scf_relax_tol)) {
         amrex::Abort("SCF missed the requested stellar mass");
     }
@@ -163,14 +162,14 @@ void Castro::problem_post_init()
             rho_phi += cs.volProductSum(cs.get_new_data(State_Type),
                                         cs.get_new_data(PhiGrav_Type), URHO, 0);
         }
-        if (!(castro::rotational_period > 0.0_rt && kinetic > 0.0_rt &&
-              std::abs(rho_phi / (2.0_rt * binding) - 1.0_rt) < 1.e-7_rt)) {
+        if (!(castro::rotational_period > 0.0_rt && model.kinetic > 0.0_rt &&
+              std::abs(rho_phi / (2.0_rt * model.potential) - 1.0_rt) < 1.e-7_rt)) {
             amrex::Abort("SCF rotating equilibrium failed the energy check");
         }
         return;
     }
 
-    if (kinetic != 0.0_rt) {
+    if (model.kinetic != 0.0_rt) {
         amrex::Abort("Stationary SCF model has nonzero rotational kinetic energy");
     }
 

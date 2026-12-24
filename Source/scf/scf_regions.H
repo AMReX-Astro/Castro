@@ -20,9 +20,6 @@ namespace scf {
         Position center{};
         Real bernoulli{};
         scf_eos_t surface{};
-        Real mass{};
-        Real peak{};
-        Real volume{};
         Real edge{};
     };
 
@@ -304,6 +301,7 @@ namespace scf {
         return limit;
     }
 
+    /// Bound the density solve by corotation, detachment and the physical domain.
     inline Real radial_limit (const Geometry& geom, const Vector<Region>& regions, int region)
     {
         Real limit = std::min(corotation_radius(regions), detached_limit(regions, region));

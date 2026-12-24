@@ -3,9 +3,9 @@
 
 #include <scf_diagnostics.H>
 #include <scf_orbit.H>
-#include <utility>
+#include <numbers>
 
-namespace scf {
+namespace scf::fixed_point {
 
     using namespace amrex;
 
@@ -15,6 +15,9 @@ namespace scf {
         Position previous_residual{};
 
         // Response for the current Bernoulli iterate.
+        Real mass{};
+        Real peak{};
+        Real volume{};
         RealVectND<2> moment{};
         Real dM_dC{};
         RealVectND<2> dM_db{};
@@ -36,14 +39,14 @@ namespace scf {
         const auto accel = correction.acceleration;
 
         // Accumulate over uncovered cells from all levels for this iterate only.
-        component.mass = 0.0_rt;
+        correction.mass = 0.0_rt;
         correction.moment = {};
         correction.dM_dC = 0.0_rt;
         correction.dM_db = {};
         correction.dQ_db = {};
         correction.norm = 0.0_rt;
-        component.peak = 0.0_rt;
-        component.volume = 0.0_rt;
+        correction.peak = 0.0_rt;
+        correction.volume = 0.0_rt;
         component.edge = 0.0_rt;
 
         for (int lev = 0; lev < rho_old.size(); ++lev) {
@@ -108,10 +111,10 @@ namespace scf {
 
             ReduceTuple hv = reduce_data.value();
             correction.norm = amrex::max(correction.norm, amrex::get<0>(hv));
-            component.mass += amrex::get<1>(hv);
+            correction.mass += amrex::get<1>(hv);
             correction.dM_dC += amrex::get<2>(hv);
-            component.peak = amrex::max(component.peak, amrex::get<3>(hv));
-            component.volume += amrex::get<4>(hv);
+            correction.peak = amrex::max(correction.peak, amrex::get<3>(hv));
+            correction.volume += amrex::get<4>(hv);
             component.edge = amrex::max(component.edge, amrex::get<5>(hv));
             correction.moment[0] += amrex::get<6>(hv);
             correction.moment[1] += amrex::get<7>(hv);
@@ -122,7 +125,7 @@ namespace scf {
             correction.dQ_db[2] += amrex::get<12>(hv);
         }
 
-        ParallelDescriptor::ReduceRealSum(component.mass);
+        ParallelDescriptor::ReduceRealSum(correction.mass);
         ParallelDescriptor::ReduceRealSum(correction.dM_dC);
         if (count > 1) {
             ParallelDescriptor::ReduceRealSum(correction.moment.dataPtr(), 2);
@@ -135,7 +138,7 @@ namespace scf {
     /// using dQ/dC = dM/db to obtain the symmetric response at fixed mass.
     inline void newton_step (Region& region, Correction& correction, Real potential_depth, bool constrain_center)
     {
-        Real dC = (region.target_mass - region.mass) / correction.dM_dC;
+        Real dC = (region.target_mass - correction.mass) / correction.dM_dC;
         if (constrain_center) {
             const auto& m = correction.dM_db;
             const auto rhs = -(correction.moment + m * dC);
@@ -172,18 +175,18 @@ namespace scf {
 
         for (int iter = 1; ; ++iter) {
             evaluate_trial(base, rho_old, neg_phi_eff, regions, correction, region);
-            if (std::abs(component.mass / component.target_mass - 1.0_rt) < 0.1_rt * scf_relax_tol &&
+            if (std::abs(correction.mass / component.target_mass - 1.0_rt) < 0.1_rt * scf_relax_tol &&
                 (!multiple || correction.moment.vectorLength() < 1.e-5_rt * scf_relax_tol * moment_scale)) {
-                ParallelDescriptor::ReduceRealMax(component.peak);
+                ParallelDescriptor::ReduceRealMax(correction.peak);
                 ParallelDescriptor::ReduceRealMax(correction.norm);
-                ParallelDescriptor::ReduceRealSum(component.volume);
+                ParallelDescriptor::ReduceRealSum(correction.volume);
                 ParallelDescriptor::ReduceRealMax(component.edge);
                 return;
             }
             if (iter >= 30 || !(correction.dM_dC > 0.0_rt)) {
                 std::ostringstream msg;
                 msg << "SCF region " << region+1 << ", Bernoulli iteration " << iter
-                    << ": mass = " << component.mass / C::M_solar << ", target = "
+                    << ": mass = " << correction.mass / C::M_solar << ", target = "
                     << component.target_mass / C::M_solar << " solar masses";
                 if (multiple) {
                     msg << ", relative first moment = " << correction.moment.vectorLength() / moment_scale;
@@ -230,29 +233,20 @@ namespace scf {
 
     /// Only differences in the artificial accelerations affect the relative orbit.
     /// The physical residual has the opposite sign from the centering term.
-    inline auto orbital_residual (const Vector<Region>& regions, Vector<Correction>& corrections, Centers& residual)
+    inline Centers orbital_residual (const Vector<Region>& regions, const Vector<Correction>& corrections)
     {
-        Real error = 0.0_rt;
-        Real change = 0.0_rt;
-        if (regions.size() > 1) {
-            Position mean{};
-            Real total = 0.0_rt;
-            for (int i = 0; i < regions.size(); ++i) {
-                mean += corrections[i].acceleration * regions[i].target_mass;
-                total += regions[i].target_mass;
-            }
-            mean /= total;
-            for (int i = 0; i < regions.size(); ++i) {
-                const auto& region = regions[i];
-                auto& correction = corrections[i];
-                const Real scale = amrex::Math::powi<2>(get_omega()) * region.center.vectorLength();
-                residual[i] = mean - correction.acceleration;
-                error = std::max(error, residual[i].vectorLength() / scale);
-                change = std::max(change, (residual[i] - correction.previous_residual).vectorLength() / scale);
-                correction.previous_residual = residual[i];
-            }
+        Centers residual{};
+        Position mean{};
+        Real total = 0.0_rt;
+        for (int n = 0; n < regions.size(); ++n) {
+            mean += corrections[n].acceleration * regions[n].target_mass;
+            total += regions[n].target_mass;
         }
-        return std::pair{error, change};
+        mean /= total;
+        for (int n = 0; n < regions.size(); ++n) {
+            residual[n] = mean - corrections[n].acceleration;
+        }
+        return residual;
     }
 
     /// Check equilibrium before moving the stellar centers.
@@ -261,12 +255,22 @@ namespace scf {
     {
         const bool multiple = regions.size() > 1;
         Real density_error = 0.0_rt;
+        Real peak_density = 0.0_rt;
+        Real force_error = 0.0_rt;
+        Real force_change = 0.0_rt;
+        const auto residual = orbital_residual(regions, corrections);
         for (int n = 0; n < regions.size(); ++n) {
-            density_error = std::max(density_error, corrections[n].norm / regions[n].peak);
+            auto& correction = corrections[n];
+            density_error = std::max(density_error, correction.norm / correction.peak);
+            peak_density = std::max(peak_density, correction.peak);
+            if (multiple) {
+                const Real scale = amrex::Math::powi<2>(get_omega()) * regions[n].center.vectorLength();
+                force_error = std::max(force_error, residual[n].vectorLength() / scale);
+                const auto change = residual[n] - correction.previous_residual;
+                force_change = std::max(force_change, change.vectorLength() / scale);
+                correction.previous_residual = residual[n];
+            }
         }
-
-        Centers residual{};
-        const auto [force_error, force_change] = orbital_residual(regions, corrections, residual);
 
         {
             amrex::Print os;
@@ -279,17 +283,21 @@ namespace scf {
                     os << "   Separation (cm): " << (regions[1].center - regions[0].center).vectorLength() << "\n";
                 }
                 os << "   Component masses (solar masses):";
-                for (const auto& region : regions) {
-                    os << " " << region.mass / C::M_solar;
+                for (const Real mass : model.component_masses) {
+                    os << " " << mass / C::M_solar;
                 }
                 os << "\n";
                 os << "   Relative acceleration correction: " << force_error << "\n";
                 os << "   Change in relative correction: " << force_change << "\n";
             } else {
+                // For a sphere H = 0 at C = -GM/R. This avoids rounding the volume to whole cells.
+                const Real radius = do_rotation
+                    ? std::cbrt(3.0_rt * corrections[0].volume / (4.0_rt * std::numbers::pi_v<Real>))
+                    : -C::Gconst * regions[0].target_mass / regions[0].bernoulli;
                 os << (do_rotation ? "   Volume-equivalent radius (cm): " : "   Spherical radius (cm): ")
-                   << model.radius << "\n";
+                   << radius << "\n";
             }
-            os << "   Peak density: " << model.peak_density << "\n";
+            os << "   Peak density: " << peak_density << "\n";
             if (do_rotation) {
                 os << "   Rotational period (s): " << rotational_period << "\n";
             }
@@ -333,8 +341,10 @@ namespace scf {
         return false;
     }
 
-    inline void fixed_point_solve (Castro& base, Amr& hierarchy, Gravity& grav,
-                                   Vector<Region>& regions)
+    /// Relax the density and potential in place at fixed region masses and
+    /// rotation period. Return the converged centers, Bernoulli constants
+    /// and surface extents for the driver to check on the final hierarchy.
+    inline void solve (Castro& base, Amr& hierarchy, Gravity& grav, Vector<Region>& regions)
     {
         Vector<Correction> corrections(regions.size());
         const Real time = base.get_state_data(State_Type).curTime();
@@ -342,8 +352,11 @@ namespace scf {
             // H_i = C_i - Phi_eff + b_i dot (r - r_i), at fixed mass and center.
             solve_density(base, hierarchy.finestLevel(), regions, corrections, iter == 1);
 
-            // Laplacian(Phi) = 4 pi G rho.
-            solve_poisson(hierarchy, grav, time);
+            // Adapt the grid between density iterates, then solve Laplacian(Phi) = 4 pi G rho.
+            if (hierarchy.maxLevel() > 0) {
+                hierarchy.regrid(0, time);
+            }
+            grav.multilevel_solve_for_new_phi(0, hierarchy.finestLevel());
 
             const auto model = measure_equilibrium(base, hierarchy.finestLevel(), regions);
             if (finalize_iteration(regions, corrections, model, iter)) {
@@ -352,5 +365,5 @@ namespace scf {
         }
     }
 
-} // namespace scf
+} // namespace scf::fixed_point
 #endif

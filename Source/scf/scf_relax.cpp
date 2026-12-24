@@ -16,7 +16,7 @@ void Castro::scf_relaxation()
 void Castro::do_hscf_solve()
 {
     auto regions = scf::initialize_regions(*this, *parent);
-    scf::fixed_point_solve(*this, *parent, *gravity, regions);
+    scf::fixed_point::solve(*this, *parent, *gravity, regions);
     scf::check_surface(Geom(), regions);
     scf::update_gravity(*this, *gravity, parent->finestLevel());
     amrex::Print() << "  Relaxation completed!\n";

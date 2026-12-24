@@ -2,8 +2,6 @@
 #define CASTRO_SCF_DIAGNOSTICS_H
 
 #include <scf_gravity.H>
-#include <numbers>
-#include <tuple>
 
 namespace scf {
 
@@ -12,8 +10,7 @@ namespace scf {
     struct Equilibrium {
         Real mass;
         Real mass_error;
-        Real peak_density;
-        Real radius;
+        Vector<Real> component_masses;
         Real kinetic;
         Real potential;
         Real pressure;
@@ -21,29 +18,29 @@ namespace scf {
         Real bernoulli_error;
     };
 
-    /// Integrate the updated state on uncovered cells after the gravity solve.
-    inline auto integrals (Castro& base, int new_finest, Vector<Region>& regions)
+    /// Measure a candidate on the current hierarchy without changing the
+    /// region constraints or advancing the iteration. Count uncovered cells once.
+    inline Equilibrium measure_equilibrium (Castro& base, int finest, const Vector<Region>& regions)
     {
         const auto centers = region_centers(regions);
         const int count = static_cast<int>(regions.size());
-        Real kin_eng = 0.0;
-        Real pot_eng = 0.0;
-        Real pressure_integral = 0.0;
+        Equilibrium model{};
+        model.component_masses.resize(count);
         Real imbalance = 0.0_rt;
         for (int index = 0; index < count; ++index) {
-            auto& region = regions[index];
-            region.mass = 0.0_rt;
+            const auto& region = regions[index];
+            auto& mass = model.component_masses[index];
             const Isotherm isotherm(region.surface);
             const Real bernoulli = region.bernoulli;
             const Real surface_pressure = region.surface.p;
 
-            for (int lev = 0; lev <= new_finest; ++lev) {
+            for (int lev = 0; lev <= finest; ++lev) {
 
                 auto& cs = base.getLevel(lev);
                 const auto geomdata = cs.Geom().data();
                 const auto& state_new = cs.get_new_data(State_Type);
                 const auto& phi_new = cs.get_new_data(PhiGrav_Type);
-                const MultiFab* mask = lev < new_finest ? &base.getLevel(lev+1).build_fine_mask() : nullptr;
+                const MultiFab* mask = lev < finest ? &base.getLevel(lev+1).build_fine_mask() : nullptr;
 
                 ReduceOps<ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum> reduce_op;
                 ReduceData<Real, Real, Real, Real, Real> reduce_data(reduce_op);
@@ -104,44 +101,25 @@ namespace scf {
                 }
 
                 ReduceTuple hv = reduce_data.value();
-                region.mass += amrex::get<0>(hv);
-                kin_eng += amrex::get<1>(hv);
-                pot_eng += amrex::get<2>(hv);
-                pressure_integral += amrex::get<3>(hv);
+                mass += amrex::get<0>(hv);
+                model.kinetic += amrex::get<1>(hv);
+                model.potential += amrex::get<2>(hv);
+                model.pressure += amrex::get<3>(hv);
                 imbalance += amrex::get<4>(hv);
             }
-            ParallelDescriptor::ReduceRealSum(region.mass);
+            ParallelDescriptor::ReduceRealSum(mass);
+            model.mass += mass;
+            model.mass_error = std::max(model.mass_error, std::abs(mass / region.target_mass - 1.0_rt));
         }
 
-        ParallelDescriptor::ReduceRealSum(kin_eng);
-        ParallelDescriptor::ReduceRealSum(pot_eng);
-        ParallelDescriptor::ReduceRealSum(pressure_integral);
+        ParallelDescriptor::ReduceRealSum(model.kinetic);
+        ParallelDescriptor::ReduceRealSum(model.potential);
+        ParallelDescriptor::ReduceRealSum(model.pressure);
         ParallelDescriptor::ReduceRealSum(imbalance);
-        return std::tuple{kin_eng, pot_eng, pressure_integral, imbalance};
-    }
-
-    inline Equilibrium measure_equilibrium (Castro& base, int finest, Vector<Region>& regions)
-    {
-        const auto [kinetic, potential, pressure, imbalance] = integrals(base, finest, regions);
-        const Real virial = std::abs(2.0_rt * kinetic + potential + 3.0_rt * pressure) / std::abs(potential);
-        Real mass = 0.0_rt;
-        Real mass_error = 0.0_rt;
-        Real peak_density = 0.0_rt;
-        Real stellar_volume = 0.0_rt;
-        for (const auto& component : regions) {
-            mass += component.mass;
-            mass_error = std::max(mass_error, std::abs(component.mass / component.target_mass - 1.0_rt));
-            peak_density = std::max(peak_density, component.peak);
-            stellar_volume += component.volume;
-        }
-
-        // For an isolated sphere H = 0 at C = -GM/R. This locates
-        // the surface without rounding its volume to whole cells.
-        const Real radius = do_rotation
-            ? std::cbrt(3.0_rt * stellar_volume / (4.0_rt * std::numbers::pi_v<Real>))
-            : -C::Gconst * regions[0].target_mass / regions[0].bernoulli;
-
-        return {mass, mass_error, peak_density, radius, kinetic, potential, pressure, virial, imbalance / std::abs(potential)};
+        model.virial = std::abs(2.0_rt * model.kinetic + model.potential + 3.0_rt * model.pressure)
+                      / std::abs(model.potential);
+        model.bernoulli_error = imbalance / std::abs(model.potential);
+        return model;
     }
 
 } // namespace scf

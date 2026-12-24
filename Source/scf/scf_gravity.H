@@ -77,14 +77,5 @@ namespace scf {
         }
     }
 
-    /// Regridding may change the finest level before the multilevel Poisson solve.
-    inline void solve_poisson (Amr& hierarchy, Gravity& grav, Real time)
-    {
-        if (hierarchy.maxLevel() > 0) {
-            hierarchy.regrid(0, time);
-        }
-        grav.multilevel_solve_for_new_phi(0, hierarchy.finestLevel());
-    }
-
 } // namespace scf
 #endif
