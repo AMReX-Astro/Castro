@@ -261,11 +261,8 @@ dynamical relaxation damps velocities in the rotating frame and updates
 the period from the gravitational forces on the two stars.
 
 Build in ``Exec/science/wdmerger`` and run ``./Castro3d.gnu.ex inputs.scf``
-for the serial GNU build. This input enables ``problem.check_scf`` to
-check the regression model. The C++ test uses the wdmerger stellar masks
-and final gravity field to check the component masses, barycenter and
-orbital force balance. It also checks the virial error and compares the
-separation with Kepler's law for this detached pair.
+for the serial GNU build. This example stops after initialization.
+The initial stellar diagnostics use the relaxed density distribution.
 
 Viewing rotational deformation
 ==============================

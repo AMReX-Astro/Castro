@@ -108,12 +108,14 @@ def summarize(output, names):
             required.add("radius_error")
         elif name.startswith("spin"):
             required.update(("volume_radius_cm", "kinetic_energy"))
+        elif name.startswith("binary"):
+            required.add("separation_cm")
         else:
             required.add("max_force_error")
-            if name.startswith("binary") or name == "pair":
+            if name == "pair":
                 required.add("separation_cm")
-        if forces:
-            row["max_force_error"] = max(forces)
+            if forces:
+                row["max_force_error"] = max(forces)
         if required - row.keys():
             raise ValueError(f"Missing {required - row.keys()} in {name}/run.log")
         rows.append(row)
