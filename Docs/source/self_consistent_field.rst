@@ -44,11 +44,88 @@ Initial model requirements
   and a common orbital period. Leave room for each star inside the domain
   and within half the distance to its nearest neighbor.
 
-Set ``castro.scf_relax_tol`` for the relative convergence tolerance and
-``castro.scf_max_iterations`` for the iteration limit. Convergence of the
-initial model does not guarantee dynamical stability.
+Equilibrium equations
+=====================
+
+In a frame rotating with angular velocity :math:`\Omega`, a fluid at
+rest satisfies
+
+.. math::
+
+   \frac{\nabla P}{\rho} = -\nabla\Phi_{\rm eff}, \qquad
+   \Phi_{\rm eff} = \Phi - \frac{1}{2}\Omega^2 R^2, \qquad
+   \nabla^2\Phi = 4\pi G\rho,
+
+where :math:`R` is the distance to the rotation axis. Integrating the
+force balance gives one Bernoulli constant :math:`C_i` per star,
+
+.. math::
+
+   H + \Phi_{\rm eff} = C_i, \qquad
+   H(P) = \int_{P_{\rm amb}}^P \frac{dP'}{\rho(P')}.
+
+The surface is where :math:`H=0`. At fixed temperature and composition,
+the specific Gibbs free energy :math:`g=h-Ts` satisfies
+:math:`dg=dP/\rho`. Thus :math:`H=g-g_{\rm amb}`, and the equation of state
+recovers the density from :math:`(T,g_{\rm amb}+H)`. For a cold equation of state
+with constant entropy, :math:`H=h-h_{\rm amb}` also holds.
+
+At fixed potential, Castro adjusts :math:`C_i` to recover each star's
+initial mass above ambient. For multiple stars, a temporary acceleration
+:math:`\mathbf{b}_i` holds each center in place while the density adjusts.
+With :math:`\mathbf{x}` the displacement from that center in the orbital plane,
+the constraints are
+
+.. math::
+
+   H_i = C_i - \Phi_{\rm eff} + \mathbf{b}_i\cdot\mathbf{x}, \qquad
+   dm = (\rho-\rho_{\rm amb})\,dV,
+
+.. math::
+
+   \int_{V_i} dm = M_i, \qquad
+   \int_{V_i} \mathbf{x}\,dm = 0.
+
+The Newton update uses :math:`d\rho/dC_i=\rho/(\partial P/\partial\rho)_T`.
+For a single star only the mass constraint is needed and :math:`\mathbf{b}_i=0`.
+Castro solves Poisson's equation again with the updated density. For
+multiple stars, it adjusts the centers to eliminate the relative
+accelerations :math:`\mathbf{a}_i=\langle\mathbf{b}\rangle_M-\mathbf{b}_i`,
+where the mean is weighted by stellar mass.
+This determines the orbit at the prescribed period.
+
+For an isolated nonrotating sphere, the surface condition gives the
+radius :math:`R=-GM/C` when the potential vanishes at infinity. For a
+rotating star Castro reports the radius of a sphere with the same
+volume as the cells with positive enthalpy.
+
+Convergence and diagnostics
+===========================
+
+Each star's relative mass error and maximum density change divided by
+its peak density must fall below ``castro.scf_relax_tol``. For multiple stars,
+the magnitude of :math:`\mathbf{a}_i` and its change between iterations must also
+fall below this tolerance after division by :math:`\Omega^2|\mathbf{r}_i|`, where
+:math:`\mathbf{r}_i` is the center relative to the barycenter. ``castro.scf_max_iterations``
+limits the number of iterations.
+
+After each gravity solve, Castro also reports the Bernoulli residual
+and virial error. Both use the updated potential and exclude the
+temporary accelerations.
+
+.. math::
+
+   \epsilon_H = \frac{1}{|W|}\sum_i
+     \int_{V_i} |H + \Phi_{\rm eff} - C_i|\,dm, \qquad
+   \epsilon_{\rm vir} = \frac{|2K+W+3\Pi|}{|W|}.
+
+Here :math:`K` is rotational kinetic energy, :math:`W` is gravitational
+binding energy, and :math:`\Pi` is the volume integral of pressure above
+ambient. These diagnostics measure equilibrium independently of the
+iteration stopping criteria. Convergence does not guarantee dynamical
+stability.
 
 See the `Exec/scf_tests README
 <https://github.com/AMReX-Astro/Castro/blob/main/Exec/scf_tests/README.md>`_
-for example inputs, build commands, the equilibrium equations, and tests
-of how closely the models remain at rest during evolution.
+for example inputs, build commands, and tests of how closely the models
+remain at rest during evolution.

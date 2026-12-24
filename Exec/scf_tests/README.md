@@ -9,8 +9,8 @@ Run the commands below from `Exec/scf_tests`. They use serial LLVM builds
 with separate build directories for each dimension and equation of state.
 The analysis scripts require NumPy, Matplotlib and yt.
 
-See the [SCF guide](../../Docs/source/self_consistent_field.rst) for solver
-requirements. To run the full suite, skip to the [equilibrium comparisons](#run-the-equilibrium-comparisons)
+See the [SCF guide](../../Docs/source/self_consistent_field.rst) for the equilibrium
+equations, solver requirements and convergence criteria. To run the full suite, skip to the [equilibrium comparisons](#run-the-equilibrium-comparisons)
 after building the Helmholtz executable below.
 
 ## Start with a spherical white dwarf
@@ -61,6 +61,31 @@ periods. Use a centered 3D Cartesian domain. The build parameter
 `SCF_MAX_STARS` sets the capacity of the orbital matrix and the array
 of positions captured by GPU kernels. It defaults to 8. Rebuild after
 changing it.
+
+### Initial positions and checks for multiple stars
+
+The `stars` test starts with the masses in the supplied order around a regular
+polygon. The first vertex lies along the negative x axis for rotation
+about z. A Newton iteration finds point-mass positions satisfying
+
+$$
+\mathbf{f}_i = \Omega^2 \mathbf{r}_i +
+    \sum_{j\ne i} \frac{G M_j (\mathbf{r}_j - \mathbf{r}_i)}
+    {|\mathbf{r}_j - \mathbf{r}_i|^3} = 0.
+$$
+
+For two stars this gives Kepler's law. More generally, the same masses may
+admit several equilibria. The initial ordering matters and convergence is
+not guaranteed. Every core must be resolved on the base grid. SCF samples
+the common temperature from the first core and the composition from each
+core.
+
+Each star must fit within half the distance to its nearest neighbor and
+clear the domain boundary. A failure at this geometric cutoff does not
+determine the physical onset of mass transfer. The multiple-star test
+checks the component masses, the virial error and the full net force on
+each star using the final gravity field. Convergence at initialization
+does not imply dynamical stability.
 
 ## Run the equilibrium comparisons
 
@@ -244,111 +269,3 @@ side in 3D. To regenerate a figure, use the same directory and grid
 selection with `--analyze-only`. The executable is optional in this mode.
 A shorter `--fraction` can reuse a longer trajectory. The script
 interpolates to the requested endpoint if it falls between timesteps.
-
-## How the equilibrium is computed
-
-### Single star
-
-For a star at rest in the rotating frame, the Bernoulli equation is
-
-$$
-\Phi + \phi + H = \mathrm{constant}
-$$
-
-where $\Phi$ is the gravitational potential, $\phi$ is the
-rotational potential ($\phi = -\omega^2 R^2/2$ for rigid-body rotation,
-where $R$ is distance from the rotation axis), and $H$ is the pressure
-integral along the chosen isotherm.
-
-At fixed temperature and composition the specific Gibbs free energy
-$g = h - Ts$ satisfies $dg = dP/\rho$. We take the minimum
-initial density as the ambient density and set $H=0$ there. Thus
-
-$$
-H = \int_{P_{\rm amb}}^P \frac{dP'}{\rho(P')} = g - g_{\rm amb}.
-$$
-
-Inside the star we call the EOS with $(T, g_{\rm amb} + H)$ to
-recover the density. For a cold EOS with constant entropy we can use
-$(T, h_{\rm amb} + H)$ instead. Exterior cells retain the ambient
-density.
-
-For each gravity solve, keep the effective potential fixed and solve for
-the Bernoulli constant $C$ such that
-
-$$
-M(C) = \int_{H>0} (\rho - \rho_{\rm amb})\,dV = M_{\rm target},
-\qquad H = C - \Phi - \phi.
-$$
-
-The Newton update uses $d\rho/dC = \rho/(\partial P/\partial\rho)_T$.
-Only uncovered cells contribute. Relaxation stops when both the maximum
-density change divided by the peak density and the relative mass error
-are below the requested tolerance.
-
-After each Poisson solve, Castro reports a dimensionless Bernoulli
-residual. For gravitational binding energy $W$, this is
-
-$$
-\epsilon_H = \frac{1}{|W|} \sum_i
-\int_{V_i} |H + \Phi + \phi - C_i|\,(\rho-\rho_{\rm amb})\,dV.
-$$
-
-The integral uses the updated potential and excludes the temporary
-accelerations used to hold the centers fixed. It measures how closely the
-fluid satisfies the equilibrium equation, independently of the stopping
-criteria. Weighting by mass gives tenuous surface layers little influence.
-
-For a stationary, isolated sphere the surface condition gives
-$R=-GM/C$, with the potential set to zero at infinity. For a
-rotating model the reported radius is that of a sphere with the volume
-of the positive-enthalpy cells. The star must fit inside the largest centered
-sphere in the domain and, for rotation, inside the estimated corotation
-radius $(GM/\omega^2)^{1/3}$. This restriction excludes the distant
-region where the centrifugal potential makes the enthalpy positive again.
-
-### Detached systems
-
-The `stars` test starts with the masses in the supplied order around a regular
-polygon. The first vertex lies along the negative x axis for rotation
-about z. A Newton iteration finds point-mass positions satisfying
-
-$$
-\mathbf{f}_i = \Omega^2 \mathbf{r}_i +
-    \sum_{j\ne i} \frac{G M_j (\mathbf{r}_j - \mathbf{r}_i)}
-    {|\mathbf{r}_j - \mathbf{r}_i|^3} = 0.
-$$
-
-For two stars this gives Kepler's law. More generally, the same masses may
-admit several equilibria. The initial ordering matters and convergence is
-not guaranteed. Every core must be resolved on the base grid. SCF samples
-the common temperature from the first core and the composition from each
-core.
-
-At fixed effective potential $\Phi_{\rm eff}=\Phi+\phi$, the solver assigns cells
-to the nearest center. For
-each star it solves for a Bernoulli constant and two components of a
-temporary acceleration in the orbital plane. With $\mathbf{x}$ the
-planar displacement from that star's center, the equations are
-
-$$
-H_i = C_i - \Phi_\mathrm{eff} + \mathbf{b}_i \cdot \mathbf{x},
-\qquad \int (\rho - \rho_\mathrm{amb})\,dV = M_i,
-\qquad \int \mathbf{x}(\rho - \rho_\mathrm{amb})\,dV = 0.
-$$
-
-Once the density and acceleration have settled, the solver uses the
-point-mass Jacobian again to adjust the centers. The acceleration residual
-is $\langle\mathbf{b}\rangle_M - \mathbf{b}_i$, where the mean is
-weighted by target mass. A common acceleration cannot change the relative
-orbit. The center update preserves the barycenter and removes the freedom
-to rotate the whole configuration. For each star, the magnitude of the
-residual and its change must both fall below
-$\Omega^2 |\mathbf{r}_i|$ times `castro.scf_relax_tol`.
-
-Each star must fit within half the distance to its nearest neighbor and
-clear the domain boundary. A failure at this geometric cutoff does not
-determine the physical onset of mass transfer. The multiple-star test
-checks the component masses, the virial error and the full net force on
-each star using the final gravity field. Convergence at initialization
-does not imply dynamical stability.
