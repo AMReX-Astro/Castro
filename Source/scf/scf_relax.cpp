@@ -2,6 +2,7 @@
 #include <limits>
 #include <numbers>
 #include <sstream>
+#include <tuple>
 
 #include <AMReX_GpuPrint.H>
 
@@ -399,38 +400,8 @@ namespace scf {
         }
     }
 
-    struct Diagnostics {
-        Real mass;
-        Real secondary_mass;
-        Real kinetic;
-        Real potential;
-        Real pressure;
-        Real virial;
-        Real radius{};
-        Real peak_density{};
-        Real density_error{};
-        Real mass_error{};
-        Real force_error{};
-        Real force_change{};
-        Real relative_acceleration{};
-
-        /// Both the density distribution and the relative orbit must have settled.
-        bool converged () const
-        {
-            return density_error < scf_relax_tol && mass_error < scf_relax_tol &&
-                   force_error < scf_relax_tol && force_change < scf_relax_tol;
-        }
-
-        /// Let the self-gravity of each displaced star settle before moving it again.
-        bool ready_to_adjust_separation () const
-        {
-            return density_error < 0.25_rt * scf_relax_tol && force_error >= scf_relax_tol &&
-                   force_change < 0.15_rt * force_error;
-        }
-    };
-
     /// Integrate the updated state on uncovered cells after the gravity solve.
-    Diagnostics integrals (Castro& base, int new_finest, const Vector<Star>& stars, int axis)
+    auto integrals (Castro& base, int new_finest, const Vector<Star>& stars, int axis)
     {
         const bool pair = stars.size() == 2;
         const Real split = dividing_plane(stars);
@@ -529,11 +500,10 @@ namespace scf {
         ParallelDescriptor::ReduceRealSum(pressure_integral);
         ParallelDescriptor::ReduceRealSum(mass);
 
-        Real virial_error = std::abs(2.0 * kin_eng + pot_eng + 3.0 * pressure_integral) / std::abs(pot_eng);
         if (pair) {
             ParallelDescriptor::ReduceRealSum(secondary_mass);
         }
-        return {mass, secondary_mass, kin_eng, pot_eng, pressure_integral, virial_error};
+        return std::tuple{mass, secondary_mass, kin_eng, pot_eng, pressure_integral};
     }
 
     /// Keplerian separation for a binary or the corotation limit for one star.
@@ -690,66 +660,6 @@ namespace scf {
         }
     }
 
-    /// Compute and report the equilibrium diagnostics for one SCF iteration.
-    Diagnostics diagnostics (Castro& base, int finest, const Vector<Star>& stars, int axis,
-                             Real separation, int iter, Real previous)
-    {
-        auto diag = integrals(base, finest, stars, axis);
-        const bool pair = stars.size() == 2;
-        const Real target_mass = stars[0].target_mass + (pair ? stars[1].target_mass : 0.0_rt);
-        Real stellar_volume = 0.0_rt;
-        for (const auto& component : stars) {
-            diag.density_error = std::max(diag.density_error, component.norm / component.peak);
-            diag.peak_density = std::max(diag.peak_density, component.peak);
-            stellar_volume += component.volume;
-        }
-
-        // For an isolated sphere H = 0 at C = -GM/R. This locates
-        // the surface without rounding its volume to whole cells.
-        diag.radius = do_rotation
-            ? std::cbrt(3.0_rt * stellar_volume / (4.0_rt * std::numbers::pi_v<Real>))
-            : -C::Gconst * target_mass / stars[0].bernoulli;
-
-        diag.mass_error = std::abs(diag.mass / target_mass - 1.0_rt);
-        if (pair) {
-            const Real primary_mass = diag.mass - diag.secondary_mass;
-            diag.mass_error = std::max(std::abs(primary_mass / stars[0].target_mass - 1.0_rt),
-                                       std::abs(diag.secondary_mass / stars[1].target_mass - 1.0_rt));
-            diag.relative_acceleration = stars[1].acceleration - stars[0].acceleration;
-            // A common acceleration cancels from the relative orbit.
-            const Real orbital_acceleration = amrex::Math::powi<2>(get_omega()) * separation;
-            diag.force_error = std::abs(diag.relative_acceleration) / orbital_acceleration;
-            diag.force_change = std::abs(diag.relative_acceleration - previous) / orbital_acceleration;
-        }
-
-        amrex::Print os;
-        os << "\n\n";
-        os << "   Relaxation iterations completed: " << iter << "\n";
-        os << "   Maximum density change / peak density: " << diag.density_error << "\n";
-        os << "   Relative mass error: " << diag.mass_error << "\n";
-        if (pair) {
-            os << "   Separation (cm): " << separation << "\n";
-            os << "   Component masses (solar masses): " << (diag.mass - diag.secondary_mass) / C::M_solar
-               << " " << diag.secondary_mass / C::M_solar << "\n";
-            os << "   Relative acceleration correction: " << diag.force_error << "\n";
-            os << "   Change in relative correction: " << diag.force_change << "\n";
-        } else {
-            os << (do_rotation ? "   Volume-equivalent radius (cm): " : "   Spherical radius (cm): ")
-               << diag.radius << "\n";
-        }
-        os << "   Peak density: " << diag.peak_density << "\n";
-        if (do_rotation) {
-            os << "   Rotational period (s): " << rotational_period << "\n";
-        }
-        os << "   Kinetic energy: " << diag.kinetic << "\n";
-        os << "   Potential energy: " << diag.potential << "\n";
-        os << "   Pressure integral above ambient: " << diag.pressure << "\n";
-        os << "   Virial error: " << diag.virial << "\n";
-        os << "   Mass: " << diag.mass / C::M_solar << " solar masses\n";
-
-        return diag;
-    }
-
     /// Reject a converged model truncated by the integration boundary.
     void check_surface (const Vector<Star>& stars, Real separation)
     {
@@ -771,10 +681,8 @@ namespace scf {
     }
 
     /// Compute g = -grad(Phi) on the final hierarchy and synchronize coarse levels.
-    void finalize_model (Castro& base, Gravity& grav, int finest, const Vector<Star>& stars, Real separation,
-                         const Diagnostics& diag)
+    void update_gravity (Castro& base, Gravity& grav, int finest)
     {
-        check_surface(stars, separation);
         for (int lev = 0; lev <= finest; ++lev) {
             auto& level = base.getLevel(lev);
             grav.get_new_grav_vector(lev, level.get_new_data(Gravity_Type),
@@ -783,13 +691,6 @@ namespace scf {
         for (int lev = finest-1; lev >= 0; --lev) {
             base.getLevel(lev).avgDown();
         }
-#if __has_include(<problem_scf_check.H>)
-        problem_scf_check(base, finest, diag.radius, diag.mass, diag.peak_density,
-                          do_rotation ? rotational_period : 0.0_rt, diag.kinetic, diag.potential, diag.virial);
-#else
-        amrex::ignore_unused(diag);
-#endif
-        Print() << "  Relaxation completed!\n";
     }
 
     /// Regridding may change the finest level before the multilevel Poisson solve.
@@ -801,17 +702,102 @@ namespace scf {
         grav.multilevel_solve_for_new_phi(0, hierarchy.finestLevel());
     }
 
-    /// Include all residuals in the error even when the iteration log is unavailable.
-    void report_nonconvergence (const Diagnostics& diag, bool pair)
+    /// Check equilibrium at the current separation. For an unconverged binary,
+    /// update the separation only after the density and acceleration have settled.
+    bool finalize_iteration (Castro& base, Gravity& grav, int finest, const Vector<Star>& stars,
+                             int axis, int iter, Real& previous_acceleration, Real& separation)
     {
-        std::ostringstream msg;
-        msg << "SCF reached castro.scf_max_iterations = " << scf_max_iterations
-            << " before meeting castro.scf_relax_tol = " << scf_relax_tol
-            << ". Final relative errors: density = " << diag.density_error << ", mass = " << diag.mass_error;
-        if (pair) {
-            msg << ", acceleration correction = " << diag.force_error << ", change = " << diag.force_change;
+        const auto [mass, secondary_mass, kinetic, potential, pressure] = integrals(base, finest, stars, axis);
+        const Real virial = std::abs(2.0_rt * kinetic + potential + 3.0_rt * pressure) / std::abs(potential);
+        const bool pair = stars.size() == 2;
+        const Real target_mass = stars[0].target_mass + (pair ? stars[1].target_mass : 0.0_rt);
+        Real density_error = 0.0_rt;
+        Real peak_density = 0.0_rt;
+        Real stellar_volume = 0.0_rt;
+        for (const auto& component : stars) {
+            density_error = std::max(density_error, component.norm / component.peak);
+            peak_density = std::max(peak_density, component.peak);
+            stellar_volume += component.volume;
         }
-        amrex::Abort(msg.str());
+
+        // For an isolated sphere H = 0 at C = -GM/R. This locates
+        // the surface without rounding its volume to whole cells.
+        const Real radius = do_rotation
+            ? std::cbrt(3.0_rt * stellar_volume / (4.0_rt * std::numbers::pi_v<Real>))
+            : -C::Gconst * target_mass / stars[0].bernoulli;
+
+        Real relative_acceleration = 0.0_rt;
+        Real force_error = 0.0_rt;
+        Real force_change = 0.0_rt;
+        Real mass_error = std::abs(mass / target_mass - 1.0_rt);
+        if (pair) {
+            const Real primary_mass = mass - secondary_mass;
+            mass_error = std::max(std::abs(primary_mass / stars[0].target_mass - 1.0_rt),
+                                  std::abs(secondary_mass / stars[1].target_mass - 1.0_rt));
+            relative_acceleration = stars[1].acceleration - stars[0].acceleration;
+            // A common acceleration cancels from the relative orbit.
+            const Real orbital_acceleration = amrex::Math::powi<2>(get_omega()) * separation;
+            force_error = std::abs(relative_acceleration) / orbital_acceleration;
+            force_change = std::abs(relative_acceleration - previous_acceleration) / orbital_acceleration;
+            previous_acceleration = relative_acceleration;
+        }
+
+        {
+            amrex::Print os;
+            os << "\n\n";
+            os << "   Relaxation iterations completed: " << iter << "\n";
+            os << "   Maximum density change / peak density: " << density_error << "\n";
+            os << "   Relative mass error: " << mass_error << "\n";
+            if (pair) {
+                os << "   Separation (cm): " << separation << "\n";
+                os << "   Component masses (solar masses): " << (mass - secondary_mass) / C::M_solar
+                   << " " << secondary_mass / C::M_solar << "\n";
+                os << "   Relative acceleration correction: " << force_error << "\n";
+                os << "   Change in relative correction: " << force_change << "\n";
+            } else {
+                os << (do_rotation ? "   Volume-equivalent radius (cm): " : "   Spherical radius (cm): ")
+                   << radius << "\n";
+            }
+            os << "   Peak density: " << peak_density << "\n";
+            if (do_rotation) {
+                os << "   Rotational period (s): " << rotational_period << "\n";
+            }
+            os << "   Kinetic energy: " << kinetic << "\n";
+            os << "   Potential energy: " << potential << "\n";
+            os << "   Pressure integral above ambient: " << pressure << "\n";
+            os << "   Virial error: " << virial << "\n";
+            os << "   Mass: " << mass / C::M_solar << " solar masses\n";
+        }
+
+        if (density_error < scf_relax_tol && mass_error < scf_relax_tol &&
+            force_error < scf_relax_tol && force_change < scf_relax_tol) {
+            check_surface(stars, separation);
+            update_gravity(base, grav, finest);
+#if __has_include(<problem_scf_check.H>)
+            problem_scf_check(base, finest, radius, mass, peak_density,
+                              do_rotation ? rotational_period : 0.0_rt, kinetic, potential, virial);
+#endif
+            Print() << "  Relaxation completed!\n";
+            return true;
+        }
+
+        if (iter >= scf_max_iterations) {
+            std::ostringstream msg;
+            msg << "SCF reached castro.scf_max_iterations = " << scf_max_iterations
+                << " before meeting castro.scf_relax_tol = " << scf_relax_tol
+                << ". Final relative errors: density = " << density_error << ", mass = " << mass_error;
+            if (pair) {
+                msg << ", acceleration correction = " << force_error << ", change = " << force_change;
+            }
+            amrex::Abort(msg.str());
+        }
+
+        // At the Keplerian separation, d(GM/a^2 - omega^2 a)/da = -3 omega^2.
+        if (pair && density_error < 0.25_rt * scf_relax_tol && force_error >= scf_relax_tol &&
+            force_change < 0.15_rt * force_error) {
+            separation += relative_acceleration / (3.0_rt * amrex::Math::powi<2>(get_omega()));
+        }
+        return false;
     }
 } // namespace scf
 
@@ -825,9 +811,9 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
     Vector<scf::Star> stars;
     Real separation = 0.0_rt;
     const int axis = scf::initialize_stars(*this, masses, stars, separation);
-    scf::Diagnostics diag{};
 
-    for (int iter = 1; iter <= scf_max_iterations; ++iter) {
+    Real previous_acceleration = 0.0_rt;
+    for (int iter = 1; ; ++iter) {
 
         // H_i = C_i - Phi_eff + b_i (x - x_i), at fixed mass and center.
         scf::solve_density(*this, parent->finestLevel(), stars, axis, separation, iter == 1);
@@ -835,22 +821,11 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
         // Laplacian(Phi) = 4 pi G rho.
         scf::solve_poisson(*parent, *gravity, state[State_Type].curTime());
 
-        const int finest = parent->finestLevel();
-        diag = scf::diagnostics(*this, finest, stars, axis, separation, iter, diag.relative_acceleration);
-
-        if (diag.converged()) {
-            scf::finalize_model(*this, *gravity, finest, stars, separation, diag);
+        if (scf::finalize_iteration(*this, *gravity, parent->finestLevel(), stars, axis, iter,
+                                    previous_acceleration, separation)) {
             return separation;
         }
-
-        // At the Keplerian separation, d(GM/a^2 - omega^2 a)/da = -3 omega^2.
-        if (stars.size() == 2 && diag.ready_to_adjust_separation()) {
-            separation += diag.relative_acceleration / (3.0_rt * amrex::Math::powi<2>(get_omega()));
-        }
     }
-
-    scf::report_nonconvergence(diag, stars.size() == 2);
-    return 0.0_rt;
 }
 #endif
 #endif
