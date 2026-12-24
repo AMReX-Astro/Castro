@@ -35,6 +35,7 @@ namespace scf {
         Real cutoff{};
         Real bernoulli{};
         Real acceleration{};
+        Real previous_acceleration{};
         scf_eos_t surface{};
 
         // Integrals and extrema for the current Bernoulli iterate.
@@ -49,12 +50,18 @@ namespace scf {
         Real edge{};
     };
 
+    /// Distance between the two stellar centers along the binary axis.
+    Real separation (const Vector<Star>& stars)
+    {
+        return stars[1].center - stars[0].center;
+    }
+
     /// Place both stars about the barycenter.
-    void set_centers (Star& primary, Star& secondary, Real separation)
+    void set_centers (Star& primary, Star& secondary, Real distance)
     {
         const Real total = primary.target_mass + secondary.target_mass;
-        primary.center = -separation * secondary.target_mass / total;
-        secondary.center = separation * primary.target_mass / total;
+        primary.center = -distance * secondary.target_mass / total;
+        secondary.center = distance * primary.target_mass / total;
     }
 
     /// Assign cells to the nearer center along the binary axis.
@@ -364,11 +371,13 @@ namespace scf {
 
     /// Solve the stellar constraints while the gravitational potential stays fixed.
     void solve_bernoulli (Castro& base, const LevelData& state_vec, const LevelData& neg_phi_eff,
-                          Vector<Star>& stars, int star, int axis, Real separation,
+                          Vector<Star>& stars, int star, int axis,
                           Real potential_depth, bool first_iteration)
     {
         auto& component = stars[star];
         const bool pair = stars.size() == 2;
+        component.previous_acceleration = component.acceleration;
+
         // Half the central potential is the surface potential for an n = 1 polytrope.
         if (first_iteration || component.bernoulli <= -potential_depth) {
             component.bernoulli = -0.5_rt * potential_depth;
@@ -377,7 +386,7 @@ namespace scf {
         for (int iter = 1; ; ++iter) {
             evaluate_trial(base, state_vec, neg_phi_eff, stars, star, axis);
             if (std::abs(component.mass / component.target_mass - 1.0_rt) < 0.1_rt * scf_relax_tol &&
-                (!pair || std::abs(component.moment) < 1.e-5_rt * scf_relax_tol * component.target_mass * separation)) {
+                (!pair || std::abs(component.moment) < 1.e-5_rt * scf_relax_tol * component.target_mass * separation(stars))) {
                 ParallelDescriptor::ReduceRealMax(component.peak);
                 ParallelDescriptor::ReduceRealMax(component.norm);
                 ParallelDescriptor::ReduceRealSum(component.volume);
@@ -390,7 +399,7 @@ namespace scf {
                     << ": mass = " << component.mass / C::M_solar << ", target = "
                     << component.target_mass / C::M_solar << " solar masses";
                 if (pair) {
-                    msg << ", first moment / (M a) = " << component.moment / (component.target_mass * separation);
+                    msg << ", first moment / (M a) = " << component.moment / (component.target_mass * separation(stars));
                 }
                 msg << (component.dM_dC > 0.0_rt ? ". Stellar constraints did not converge."
                                              : ". No positive mass response. Check the resolved stellar core.");
@@ -518,7 +527,7 @@ namespace scf {
 
     /// Infer the orbital axis and sample the isotherm once, before any regrids.
     int initialize_stars (Castro& base, std::initializer_list<Real> masses,
-                          Vector<Star>& stars, Real& separation)
+                          Vector<Star>& stars)
     {
         if (masses.size() != 1 && masses.size() != 2) {
             amrex::Abort("SCF requires one or two target masses");
@@ -581,8 +590,7 @@ namespace scf {
             if (axis == rot_axis - 1) {
                 amrex::Abort("The binary separation axis must lie in the orbital plane");
             }
-            separation = corotation_radius(stars);
-            set_centers(stars[0], stars[1], separation);
+            set_centers(stars[0], stars[1], corotation_radius(stars));
         }
         // Keep the same isotherm even if regridding recomputes UTEMP from energy.
         initialize_surfaces(stars, initial_state, geom, axis, rho_surface, use_gibbs);
@@ -604,12 +612,9 @@ namespace scf {
 
     /// Solve H = C - Phi_eff + b x at fixed gravity, subject to M = M_target and Q = 0.
     void solve_density (Castro& base, int finest_level, Vector<Star>& stars,
-                        int axis, Real separation, bool first_iteration)
+                        int axis, bool first_iteration)
     {
         const bool pair = stars.size() == 2;
-        if (pair) {
-            set_centers(stars[0], stars[1], separation);
-        }
         const Real limit = radial_limit(base.Geom(), corotation_radius(stars));
         const int n_levs = finest_level + 1;
 
@@ -638,7 +643,7 @@ namespace scf {
             component.cutoff = limit;
             if (pair) {
                 const Real x = problem::center[axis] + component.center;
-                component.cutoff = std::min({0.5_rt * separation, limit, geom.ProbHi(axis) - x, x - geom.ProbLo(axis)});
+                component.cutoff = std::min({0.5_rt * separation(stars), limit, geom.ProbHi(axis) - x, x - geom.ProbLo(axis)});
                 if (!(component.cutoff > 0.0_rt)) {
                     amrex::Abort("SCF binary lies outside the domain. Enlarge the domain to contain both stars.");
                 }
@@ -647,7 +652,7 @@ namespace scf {
             const Real depth = effective_potential(base, state_vec, neg_phi_eff, axis,
                                                    component.center, component.cutoff);
             solve_bernoulli(base, state_vec, neg_phi_eff, stars, star, axis,
-                            separation, depth, first_iteration);
+                            depth, first_iteration);
         }
 
         // Replace the old density only after measuring the change for both stars.
@@ -661,14 +666,14 @@ namespace scf {
     }
 
     /// Reject a converged model truncated by the integration boundary.
-    void check_surface (const Vector<Star>& stars, Real separation)
+    void check_surface (const Vector<Star>& stars)
     {
         for (int n = 0; n < stars.size(); ++n) {
             const auto& component = stars[n];
             if (component.edge >= component.cutoff) {
                 std::ostringstream msg;
                 msg << "SCF star " << n+1 << " reaches its cutoff at " << component.cutoff << " cm. ";
-                if (stars.size() == 2 && component.cutoff == 0.5_rt * separation) {
+                if (stars.size() == 2 && component.cutoff == 0.5_rt * separation(stars)) {
                     msg << "Detached stars must fit inside half the separation. Try a longer orbital period.";
                 } else if (component.cutoff == corotation_radius(stars)) {
                     msg << "The star reaches corotation. Try a longer rotation period.";
@@ -704,8 +709,8 @@ namespace scf {
 
     /// Check equilibrium at the current separation. For an unconverged binary,
     /// update the separation only after the density and acceleration have settled.
-    bool finalize_iteration (Castro& base, Gravity& grav, int finest, const Vector<Star>& stars,
-                             int axis, int iter, Real& previous_acceleration, Real& separation)
+    bool finalize_iteration (Castro& base, Gravity& grav, int finest, Vector<Star>& stars,
+                             int axis, int iter)
     {
         const auto [mass, secondary_mass, kinetic, potential, pressure] = integrals(base, finest, stars, axis);
         const Real virial = std::abs(2.0_rt * kinetic + potential + 3.0_rt * pressure) / std::abs(potential);
@@ -735,11 +740,11 @@ namespace scf {
             mass_error = std::max(std::abs(primary_mass / stars[0].target_mass - 1.0_rt),
                                   std::abs(secondary_mass / stars[1].target_mass - 1.0_rt));
             relative_acceleration = stars[1].acceleration - stars[0].acceleration;
+            const Real previous_acceleration = stars[1].previous_acceleration - stars[0].previous_acceleration;
             // A common acceleration cancels from the relative orbit.
-            const Real orbital_acceleration = amrex::Math::powi<2>(get_omega()) * separation;
+            const Real orbital_acceleration = amrex::Math::powi<2>(get_omega()) * separation(stars);
             force_error = std::abs(relative_acceleration) / orbital_acceleration;
             force_change = std::abs(relative_acceleration - previous_acceleration) / orbital_acceleration;
-            previous_acceleration = relative_acceleration;
         }
 
         {
@@ -749,7 +754,7 @@ namespace scf {
             os << "   Maximum density change / peak density: " << density_error << "\n";
             os << "   Relative mass error: " << mass_error << "\n";
             if (pair) {
-                os << "   Separation (cm): " << separation << "\n";
+                os << "   Separation (cm): " << separation(stars) << "\n";
                 os << "   Component masses (solar masses): " << (mass - secondary_mass) / C::M_solar
                    << " " << secondary_mass / C::M_solar << "\n";
                 os << "   Relative acceleration correction: " << force_error << "\n";
@@ -771,7 +776,7 @@ namespace scf {
 
         if (density_error < scf_relax_tol && mass_error < scf_relax_tol &&
             force_error < scf_relax_tol && force_change < scf_relax_tol) {
-            check_surface(stars, separation);
+            check_surface(stars);
             update_gravity(base, grav, finest);
 #if __has_include(<problem_scf_check.H>)
             problem_scf_check(base, finest, radius, mass, peak_density,
@@ -795,7 +800,8 @@ namespace scf {
         // At the Keplerian separation, d(GM/a^2 - omega^2 a)/da = -3 omega^2.
         if (pair && density_error < 0.25_rt * scf_relax_tol && force_error >= scf_relax_tol &&
             force_change < 0.15_rt * force_error) {
-            separation += relative_acceleration / (3.0_rt * amrex::Math::powi<2>(get_omega()));
+            const Real da = relative_acceleration / (3.0_rt * amrex::Math::powi<2>(get_omega()));
+            set_centers(stars[0], stars[1], separation(stars) + da);
         }
         return false;
     }
@@ -809,20 +815,17 @@ void Castro::scf_relaxation(std::initializer_list<Real> masses)
     }
 
     Vector<scf::Star> stars;
-    Real separation = 0.0_rt;
-    const int axis = scf::initialize_stars(*this, masses, stars, separation);
+    const int axis = scf::initialize_stars(*this, masses, stars);
 
-    Real previous_acceleration = 0.0_rt;
     for (int iter = 1; ; ++iter) {
 
         // H_i = C_i - Phi_eff + b_i (x - x_i), at fixed mass and center.
-        scf::solve_density(*this, parent->finestLevel(), stars, axis, separation, iter == 1);
+        scf::solve_density(*this, parent->finestLevel(), stars, axis, iter == 1);
 
         // Laplacian(Phi) = 4 pi G rho.
         scf::solve_poisson(*parent, *gravity, state[State_Type].curTime());
 
-        if (scf::finalize_iteration(*this, *gravity, parent->finestLevel(), stars, axis, iter,
-                                    previous_acceleration, separation)) {
+        if (scf::finalize_iteration(*this, *gravity, parent->finestLevel(), stars, axis, iter)) {
             return;
         }
     }
