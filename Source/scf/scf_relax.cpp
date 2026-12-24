@@ -33,23 +33,7 @@ namespace scf {
         Real center{};
         Real bernoulli{};
         Real acceleration{};
-        Real surface_value{};
-        Real surface_pressure{};
-        GpuArray<Real, NumSpec> xn{};
-    };
-
-    // Shared by both components during a fixed-potential solve.
-    struct Model {
-        int axis;
-        bool pair;
-        Real separation;
-        Real split;
-        Real temperature;
-        Real rho_surface;
-        bool use_gibbs;
-        Real period;
-        Real omega2;
-        Real corotation;
+        scf_eos_t surface{};
     };
 
     struct Trial {
@@ -65,21 +49,26 @@ namespace scf {
         Real cutoff{};
     };
 
-    /// Place both stars about the barycenter and return the dividing plane.
-    Real set_centers (Star& primary, Star& secondary, Real separation)
+    /// Place both stars about the barycenter.
+    void set_centers (Star& primary, Star& secondary, Real separation)
     {
         const Real total = primary.mass + secondary.mass;
         primary.center = -separation * secondary.mass / total;
         secondary.center = separation * primary.mass / total;
-        return 0.5_rt * (primary.center + secondary.center);
+    }
+
+    /// Assign cells to the nearer center along the binary axis.
+    Real dividing_plane (const Vector<Star>& stars)
+    {
+        return stars.size() == 2 ? 0.5_rt * (stars[0].center + stars[1].center) : 0.0_rt;
     }
 
     /// Sample the uniform composition of each core and set H = 0 at the ambient density.
-    Real initialize_stars (Star (&stars)[2], int nstars, const MultiFab& initial_state,
-                           const Geometry& geom, int axis, Real rho_surface, bool use_gibbs)
+    void initialize_surfaces (Vector<Star>& stars, const MultiFab& initial_state,
+                              const Geometry& geom, int axis, Real rho_surface, bool use_gibbs)
     {
         Real temperature = 0.0_rt;
-        for (int n = 0; n < nstars; ++n) {
+        for (int n = 0; n < stars.size(); ++n) {
             GpuArray<Real, 3> pos{};
             for (int d = 0; d < AMREX_SPACEDIM; ++d) {
                 pos[d] = problem::center[d];
@@ -100,32 +89,25 @@ namespace scf {
             if (n == 0) {
                 temperature = initial_state.max(core, UTEMP);
             }
+            auto& surface = star.surface;
+            surface.rho = rho_surface;
+            surface.T = temperature;
             for (int k = 0; k < NumSpec; ++k) {
-                star.xn[k] = initial_state.max(core, UFS+k) / rho;
-            }
-
-            scf_eos_t ambient;
-            ambient.rho = rho_surface;
-            ambient.T = temperature;
-            for (int k = 0; k < NumSpec; ++k) {
-                ambient.xn[k] = star.xn[k];
+                surface.xn[k] = initial_state.max(core, UFS+k) / rho;
             }
 #if NAUX_NET > 0 && !defined(AUX_THERMO)
             for (int k = 0; k < NumAux; ++k) {
-                ambient.aux[k] = initial_state.max(core, UFX+k) / rho;
+                surface.aux[k] = initial_state.max(core, UFX+k) / rho;
             }
 #endif
 #ifdef AUX_THERMO
-            set_aux_comp_from_X(ambient);
+            set_aux_comp_from_X(surface);
 #endif
-            eos(eos_input_rt, ambient);
-            if (!use_gibbs && ambient.dsdr != 0.0_rt) {
+            eos(eos_input_rt, surface);
+            if (!use_gibbs && surface.dsdr != 0.0_rt) {
                 amrex::Abort("SCF requires (T,g) for a thermal EOS");
             }
-            star.surface_value = use_gibbs ? ambient.g : ambient.h;
-            star.surface_pressure = ambient.p;
         }
-        return temperature;
     }
 
     /// Store the negative effective potential inside the star's cutoff.
@@ -198,12 +180,22 @@ namespace scf {
 
     /// Evaluate the density, mass, first moment and their derivatives at fixed potential.
     Trial evaluate_trial (Castro& base, const LevelData& state_vec, const LevelData& neg_phi_eff,
-                          const Star& component, int star, const Model& model)
+                          const Vector<Star>& stars, int star, int axis)
     {
         const int finest_level = static_cast<int>(state_vec.size()) - 1;
+        const auto& component = stars[star];
         const Real offset = component.center;
-        const auto composition = component.xn;
-        const Real surface = component.surface_value;
+        const bool pair = stars.size() == 2;
+        const Real split = dividing_plane(stars);
+        const bool use_gibbs = is_input_valid(eos_input_tg);
+        const Real surface_value = use_gibbs ? component.surface.g : component.surface.h;
+        const Real temperature = component.surface.T;
+        const Real rho_surface = component.surface.rho;
+        // Capture only the EOS inputs needed by the device kernel.
+        GpuArray<Real, NumSpec> composition{};
+        for (int n = 0; n < NumSpec; ++n) {
+            composition[n] = component.surface.xn[n];
+        }
         const Real bernoulli = component.bernoulli;
         const Real accel = component.acceleration;
         Trial trial;
@@ -238,9 +230,9 @@ namespace scf {
                     for (int d = 0; d < AMREX_SPACEDIM; ++d) {
                         r[d] -= problem::center[d];
                     }
-                    const bool belongs = !model.pair || (r[model.axis] > model.split) == (star == 1);
-                    r[model.axis] -= offset;
-                    const Real x = r[model.axis];
+                    const bool belongs = !pair || (r[axis] > split) == (star == 1);
+                    r[axis] -= offset;
+                    const Real x = r[axis];
 
                     // Masked coarse cells will be filled by averaging down.
                     if (belongs && state_arr(i,j,k,URHO) > 0.0) {
@@ -252,7 +244,7 @@ namespace scf {
                         scf::scf_eos_t eos_state;
 
                         eos_state.rho = state_arr(i,j,k,URHO); // Initial guess for the EOS
-                        eos_state.T   = model.temperature;
+                        eos_state.T   = temperature;
                         for (int n = 0; n < NumSpec; ++n) {
                             eos_state.xn[n] = composition[n];
                         }
@@ -265,18 +257,18 @@ namespace scf {
                         set_aux_comp_from_X(eos_state);
 #endif
                         if (H <= 0.0_rt) {
-                            eos_state.rho = model.rho_surface;
+                            eos_state.rho = rho_surface;
                             eos(eos_input_rt, eos_state);
-                        } else if (model.use_gibbs) {
-                            eos_state.g = surface + H;
+                        } else if (use_gibbs) {
+                            eos_state.g = surface_value + H;
                             eos(eos_input_tg, eos_state);
                         } else {
-                            eos_state.h = surface + H;
+                            eos_state.h = surface_value + H;
                             eos(eos_input_th, eos_state);
                         }
                         if (!eos_state.converged) {
                             AMREX_DEVICE_PRINTF("SCF star %d, level %d, cell (%d,%d,%d): T = %g, H = %g, rho = %g\n",
-                                                star+1, lev, i, j, k, model.temperature, H, eos_state.rho);
+                                                star+1, lev, i, j, k, temperature, H, eos_state.rho);
                             amrex::Abort("SCF density inversion failed to converge");
                         }
 
@@ -305,7 +297,7 @@ namespace scf {
                         norm = std::abs(rho - old_rho);
                         if (H > 0.0_rt) {
                             dv = geometry_util::volume(i, j, k, geomdata);
-                            dm = (rho - model.rho_surface) * dv;
+                            dm = (rho - rho_surface) * dv;
                             // dH = dP/rho, so d(rho)/dC = rho / (dP/drho)_T.
                             dmdc = rho * dv / eos_state.dpdr;
                             extent = std::sqrt(r[0]*r[0] + r[1]*r[1] + r[2]*r[2]) + geomdata.CellSize(0);
@@ -332,7 +324,7 @@ namespace scf {
 
         ParallelDescriptor::ReduceRealSum(trial.mass);
         ParallelDescriptor::ReduceRealSum(trial.dM_dC);
-        if (model.pair) {
+        if (pair) {
             ParallelDescriptor::ReduceRealSum(trial.moment);
             ParallelDescriptor::ReduceRealSum(trial.dM_db);
             ParallelDescriptor::ReduceRealSum(trial.dQ_db);
@@ -362,18 +354,20 @@ namespace scf {
 
     /// Solve the stellar constraints while the gravitational potential stays fixed.
     Trial solve_bernoulli (Castro& base, const LevelData& state_vec, const LevelData& neg_phi_eff,
-                           Star& component, int star, const Model& model,
+                           Vector<Star>& stars, int star, int axis, Real separation,
                            Real potential_depth, bool first_iteration)
     {
+        auto& component = stars[star];
+        const bool pair = stars.size() == 2;
         // Half the central potential is the surface potential for an n = 1 polytrope.
         if (first_iteration || component.bernoulli <= -potential_depth) {
             component.bernoulli = -0.5_rt * potential_depth;
         }
 
         for (int iter = 1; ; ++iter) {
-            auto trial = evaluate_trial(base, state_vec, neg_phi_eff, component, star, model);
+            auto trial = evaluate_trial(base, state_vec, neg_phi_eff, stars, star, axis);
             if (std::abs(trial.mass / component.mass - 1.0_rt) < 0.1_rt * scf_relax_tol &&
-                (!model.pair || std::abs(trial.moment) < 1.e-5_rt * scf_relax_tol * component.mass * model.separation)) {
+                (!pair || std::abs(trial.moment) < 1.e-5_rt * scf_relax_tol * component.mass * separation)) {
                 ParallelDescriptor::ReduceRealMax(trial.peak);
                 ParallelDescriptor::ReduceRealMax(trial.norm);
                 ParallelDescriptor::ReduceRealSum(trial.volume);
@@ -385,14 +379,14 @@ namespace scf {
                 msg << "SCF star " << star+1 << ", Bernoulli iteration " << iter
                     << ": mass = " << trial.mass / C::M_solar << ", target = "
                     << component.mass / C::M_solar << " solar masses";
-                if (model.pair) {
-                    msg << ", first moment / (M a) = " << trial.moment / (component.mass * model.separation);
+                if (pair) {
+                    msg << ", first moment / (M a) = " << trial.moment / (component.mass * separation);
                 }
                 msg << (trial.dM_dC > 0.0_rt ? ". Stellar constraints did not converge."
                                              : ". No positive mass response. Check the resolved stellar core.");
                 amrex::Abort(msg.str());
             }
-            newton_step(component, trial, potential_depth, model.pair);
+            newton_step(component, trial, potential_depth, pair);
         }
     }
 
@@ -427,10 +421,12 @@ namespace scf {
     };
 
     /// Integrate the updated state on uncovered cells after the gravity solve.
-    Diagnostics integrals (Castro& base, int new_finest, const Model& model,
-                             const Star (&stars)[2])
+    Diagnostics integrals (Castro& base, int new_finest, const Vector<Star>& stars, int axis)
     {
-        const GpuArray<Real, 2> surface_pressure{stars[0].surface_pressure, stars[1].surface_pressure};
+        const bool pair = stars.size() == 2;
+        const Real split = dividing_plane(stars);
+        const Real rho_surface = stars[0].surface.rho;
+        const GpuArray<Real, 2> surface_pressure{stars[0].surface.p, stars.back().surface.p};
         Real kin_eng = 0.0;
         Real pot_eng = 0.0;
         Real pressure_integral = 0.0;
@@ -476,7 +472,7 @@ namespace scf {
                         }
 
                         Real dV = geometry_util::volume(i, j, k, geomdata);
-                        dM = (state_arr(i,j,k,URHO) - model.rho_surface) * dV;
+                        dM = (state_arr(i,j,k,URHO) - rho_surface) * dV;
 
                         auto omega = get_omega_vec(geomdata, j);
                         if (do_rotation) {
@@ -500,7 +496,7 @@ namespace scf {
 
                         eos(eos_input_rt, eos_state);
 
-                        const bool secondary = model.pair && r[model.axis] > model.split;
+                        const bool secondary = pair && r[axis] > split;
                         dM2 = secondary ? dM : 0.0_rt;
                         dE = (eos_state.p - surface_pressure[secondary ? 1 : 0]) * dV;
                     }
@@ -525,29 +521,40 @@ namespace scf {
         ParallelDescriptor::ReduceRealSum(mass);
 
         Real virial_error = std::abs(2.0 * kin_eng + pot_eng + 3.0 * pressure_integral) / std::abs(pot_eng);
-        if (model.pair) {
+        if (pair) {
             ParallelDescriptor::ReduceRealSum(secondary_mass);
         }
         return {mass, secondary_mass, kin_eng, pot_eng, pressure_integral, virial_error};
     }
 
+    /// Keplerian separation for a binary or the corotation limit for one star.
+    Real corotation_radius (const Vector<Star>& stars)
+    {
+        if (!do_rotation) {
+            return std::numeric_limits<Real>::max();
+        }
+        const Real mass = stars[0].mass + (stars.size() == 2 ? stars[1].mass : 0.0_rt);
+        return std::cbrt(C::Gconst * mass / amrex::Math::powi<2>(get_omega()));
+    }
 
     /// Infer the orbital axis and sample the isotherm once, before any regrids.
-    Model initialize_model (Castro& base, std::initializer_list<Real> masses, Star (&stars)[2])
+    int initialize_stars (Castro& base, std::initializer_list<Real> masses,
+                          Vector<Star>& stars, Real& separation)
     {
-        const auto& initial_state = base.get_new_data(State_Type);
-        const auto& geom = base.Geom();
         if (masses.size() != 1 && masses.size() != 2) {
             amrex::Abort("SCF requires one or two target masses");
         }
-        const int nstars = static_cast<int>(masses.size());
-        const bool pair = nstars == 2;
-        for (int n = 0; n < nstars; ++n) {
+        stars.resize(masses.size());
+        for (int n = 0; n < stars.size(); ++n) {
             stars[n].mass = masses.begin()[n];
             if (!(stars[n].mass > 0.0_rt)) {
                 amrex::Abort("SCF requires positive target masses in grams");
             }
         }
+
+        const auto& initial_state = base.get_new_data(State_Type);
+        const auto& geom = base.Geom();
+        const bool pair = stars.size() == 2;
         if (do_rotation && !rotation_include_centrifugal) {
             amrex::Abort("Rotating SCF requires the centrifugal potential");
         }
@@ -572,13 +579,6 @@ namespace scf {
             amrex::Abort("SCF requires a positive ambient density");
         }
 
-        // For two stars the corotation radius gives the initial Keplerian separation.
-        const Real period = do_rotation ? rotational_period : 0.0_rt;
-        const Real omega2 = do_rotation ? get_omega() * get_omega() : 0.0_rt;
-        const Real total_mass = stars[0].mass + stars[1].mass;
-        const Real corotation = do_rotation ? std::cbrt(C::Gconst * total_mass / omega2)
-                                            : std::numeric_limits<Real>::max();
-        const Real separation = pair ? corotation : 0.0_rt;
         int axis = 0;
         if (pair) {
             if (AMREX_SPACEDIM != 3 || geom.Coord() != 0 || !do_rotation) {
@@ -602,12 +602,12 @@ namespace scf {
             if (axis == rot_axis - 1) {
                 amrex::Abort("The binary separation axis must lie in the orbital plane");
             }
+            separation = corotation_radius(stars);
             set_centers(stars[0], stars[1], separation);
         }
         // Keep the same isotherm even if regridding recomputes UTEMP from energy.
-        const Real temperature = initialize_stars(stars, nstars, initial_state, geom, axis,
-                                                  rho_surface, use_gibbs);
-        return {axis, pair, separation, 0.0_rt, temperature, rho_surface, use_gibbs, period, omega2, corotation};
+        initialize_surfaces(stars, initial_state, geom, axis, rho_surface, use_gibbs);
+        return axis;
     }
 
     /// Limit the integration to the central potential well.
@@ -624,13 +624,14 @@ namespace scf {
     }
 
     /// Solve H = C - Phi_eff + b x at fixed gravity, subject to M = M_target and Q = 0.
-    Array<Trial, 2> solve_density (Castro& base, int finest_level, Star (&stars)[2],
-                                   Model& model, bool first_iteration)
+    Array<Trial, 2> solve_density (Castro& base, int finest_level, Vector<Star>& stars,
+                                   int axis, Real separation, bool first_iteration)
     {
-        if (model.pair) {
-            model.split = set_centers(stars[0], stars[1], model.separation);
+        const bool pair = stars.size() == 2;
+        if (pair) {
+            set_centers(stars[0], stars[1], separation);
         }
-        const Real limit = radial_limit(base.Geom(), model.corotation);
+        const Real limit = radial_limit(base.Geom(), corotation_radius(stars));
         const int n_levs = finest_level + 1;
 
         LevelData neg_phi_eff(n_levs);
@@ -653,15 +654,13 @@ namespace scf {
         }
 
         const auto& geom = base.Geom();
-        const int axis = model.axis;
-        const int nstars = model.pair ? 2 : 1;
         Array<Trial, 2> trials{};
-        for (int star = 0; star < nstars; ++star) {
+        for (int star = 0; star < stars.size(); ++star) {
             auto& component = stars[star];
             Real cutoff = limit;
-            if (model.pair) {
+            if (pair) {
                 const Real x = problem::center[axis] + component.center;
-                cutoff = std::min({0.5_rt * model.separation, limit, geom.ProbHi(axis) - x, x - geom.ProbLo(axis)});
+                cutoff = std::min({0.5_rt * separation, limit, geom.ProbHi(axis) - x, x - geom.ProbLo(axis)});
                 if (!(cutoff > 0.0_rt)) {
                     amrex::Abort("SCF binary lies outside the domain. Enlarge the domain to contain both stars.");
                 }
@@ -669,8 +668,8 @@ namespace scf {
 
             const Real depth = effective_potential(base, state_vec, neg_phi_eff, axis,
                                                    component.center, cutoff);
-            trials[star] = solve_bernoulli(base, state_vec, neg_phi_eff, component, star,
-                                           model, depth, first_iteration);
+            trials[star] = solve_bernoulli(base, state_vec, neg_phi_eff, stars, star, axis,
+                                           separation, depth, first_iteration);
             trials[star].cutoff = cutoff;
         }
 
@@ -687,13 +686,14 @@ namespace scf {
     }
 
     /// Measure the density, mass and relative acceleration residuals.
-    Diagnostics diagnostics (Castro& base, int finest, const Model& model, const Star (&stars)[2],
-                             const Array<Trial, 2>& trials, Real previous)
+    Diagnostics diagnostics (Castro& base, int finest, const Vector<Star>& stars, int axis,
+                             Real separation, const Array<Trial, 2>& trials, Real previous)
     {
-        auto diag = integrals(base, finest, model, stars);
-        const Real target_mass = stars[0].mass + stars[1].mass;
+        auto diag = integrals(base, finest, stars, axis);
+        const bool pair = stars.size() == 2;
+        const Real target_mass = stars[0].mass + (pair ? stars[1].mass : 0.0_rt);
         Real stellar_volume = 0.0_rt;
-        for (int n = 0; n < (model.pair ? 2 : 1); ++n) {
+        for (int n = 0; n < stars.size(); ++n) {
             const auto& trial = trials[n];
             diag.density_error = std::max(diag.density_error, trial.norm / trial.peak);
             diag.peak_density = std::max(diag.peak_density, trial.peak);
@@ -707,29 +707,30 @@ namespace scf {
             : -C::Gconst * target_mass / stars[0].bernoulli;
 
         diag.mass_error = std::abs(diag.mass / target_mass - 1.0_rt);
-        if (model.pair) {
+        if (pair) {
             const Real primary_mass = diag.mass - diag.secondary_mass;
             diag.mass_error = std::max(std::abs(primary_mass / stars[0].mass - 1.0_rt),
                                        std::abs(diag.secondary_mass / stars[1].mass - 1.0_rt));
             diag.relative_acceleration = stars[1].acceleration - stars[0].acceleration;
             // A common acceleration cancels from the relative orbit.
-            diag.force_error = std::abs(diag.relative_acceleration) / (model.omega2 * model.separation);
-            diag.force_change = std::abs(diag.relative_acceleration - previous) / (model.omega2 * model.separation);
+            const Real orbital_acceleration = amrex::Math::powi<2>(get_omega()) * separation;
+            diag.force_error = std::abs(diag.relative_acceleration) / orbital_acceleration;
+            diag.force_change = std::abs(diag.relative_acceleration - previous) / orbital_acceleration;
         }
         return diag;
     }
 
     /// Reject a converged model truncated by the integration boundary.
-    void check_surface (const Array<Trial, 2>& trials, const Model& model)
+    void check_surface (const Array<Trial, 2>& trials, const Vector<Star>& stars, Real separation)
     {
-        for (int n = 0; n < (model.pair ? 2 : 1); ++n) {
+        for (int n = 0; n < stars.size(); ++n) {
             const auto& trial = trials[n];
             if (trial.edge >= trial.cutoff) {
                 std::ostringstream msg;
                 msg << "SCF star " << n+1 << " reaches its cutoff at " << trial.cutoff << " cm. ";
-                if (model.pair && trial.cutoff == 0.5_rt * model.separation) {
+                if (stars.size() == 2 && trial.cutoff == 0.5_rt * separation) {
                     msg << "Detached stars must fit inside half the separation. Try a longer orbital period.";
-                } else if (trial.cutoff == model.corotation) {
+                } else if (trial.cutoff == corotation_radius(stars)) {
                     msg << "The star reaches corotation. Try a longer rotation period.";
                 } else {
                     msg << "Enlarge the computational domain.";
@@ -740,15 +741,15 @@ namespace scf {
     }
 
     /// Report the residuals used for convergence and the independent virial check.
-    void print_iteration (int ctr, const Model& model, const Diagnostics& diag)
+    void print_iteration (int ctr, Real separation, const Diagnostics& diag)
     {
         amrex::Print os;
         os << "\n\n";
         os << "   Relaxation iterations completed: " << ctr << "\n";
         os << "   Maximum density change / peak density: " << diag.density_error << "\n";
         os << "   Relative mass error: " << diag.mass_error << "\n";
-        if (model.pair) {
-            os << "   Separation (cm): " << model.separation << "\n";
+        if (separation > 0.0_rt) {
+            os << "   Separation (cm): " << separation << "\n";
             os << "   Component masses (solar masses): " << (diag.mass - diag.secondary_mass) / C::M_solar
                << " " << diag.secondary_mass / C::M_solar << "\n";
             os << "   Relative acceleration correction: " << diag.force_error << "\n";
@@ -758,8 +759,8 @@ namespace scf {
                << diag.radius << "\n";
         }
         os << "   Peak density: " << diag.peak_density << "\n";
-        if (model.period > 0.0_rt) {
-            os << "   Rotational period (s): " << model.period << "\n";
+        if (do_rotation) {
+            os << "   Rotational period (s): " << rotational_period << "\n";
         }
         os << "   Kinetic energy: " << diag.kinetic << "\n";
         os << "   Potential energy: " << diag.potential << "\n";
@@ -769,10 +770,10 @@ namespace scf {
     }
 
     /// Compute g = -grad(Phi) on the final hierarchy and synchronize coarse levels.
-    void finalize_model (Castro& base, Gravity& grav, int finest, const Model& model,
+    void finalize_model (Castro& base, Gravity& grav, int finest, const Vector<Star>& stars, Real separation,
                          const Array<Trial, 2>& trials, const Diagnostics& diag)
     {
-        check_surface(trials, model);
+        check_surface(trials, stars, separation);
         for (int lev = 0; lev <= finest; ++lev) {
             auto& level = base.getLevel(lev);
             grav.get_new_grav_vector(lev, level.get_new_data(Gravity_Type),
@@ -783,7 +784,7 @@ namespace scf {
         }
 #if __has_include(<problem_scf_check.H>)
         problem_scf_check(base, finest, diag.radius, diag.mass, diag.peak_density,
-                          model.period, diag.kinetic, diag.potential, diag.virial);
+                          do_rotation ? rotational_period : 0.0_rt, diag.kinetic, diag.potential, diag.virial);
 #else
         amrex::ignore_unused(diag);
 #endif
@@ -820,34 +821,35 @@ Real Castro::scf_relaxation(std::initializer_list<Real> masses)
         amrex::Abort("SCF requires castro.do_grav = 1 and gravity.gravity_type = PoissonGrav");
     }
 
-    scf::Star stars[2]{};
-    auto model = scf::initialize_model(*this, masses, stars);
+    Vector<scf::Star> stars;
+    Real separation = 0.0_rt;
+    const int axis = scf::initialize_stars(*this, masses, stars, separation);
     scf::Diagnostics diag{};
 
     for (int iter = 1; iter <= scf_max_iterations; ++iter) {
 
         // H_i = C_i - Phi_eff + b_i (x - x_i), at fixed mass and center.
-        const auto trials = scf::solve_density(*this, parent->finestLevel(), stars, model, iter == 1);
+        const auto trials = scf::solve_density(*this, parent->finestLevel(), stars, axis, separation, iter == 1);
 
         // Laplacian(Phi) = 4 pi G rho.
         scf::solve_poisson(*parent, *gravity, state[State_Type].curTime());
 
         const int finest = parent->finestLevel();
-        diag = scf::diagnostics(*this, finest, model, stars, trials, diag.relative_acceleration);
-        scf::print_iteration(iter, model, diag);
+        diag = scf::diagnostics(*this, finest, stars, axis, separation, trials, diag.relative_acceleration);
+        scf::print_iteration(iter, separation, diag);
 
         if (diag.converged()) {
-            scf::finalize_model(*this, *gravity, finest, model, trials, diag);
-            return model.separation;
+            scf::finalize_model(*this, *gravity, finest, stars, separation, trials, diag);
+            return separation;
         }
 
         // At the Keplerian separation, d(GM/a^2 - omega^2 a)/da = -3 omega^2.
-        if (model.pair && diag.ready_to_adjust_separation()) {
-            model.separation += diag.relative_acceleration / (3.0_rt * model.omega2);
+        if (stars.size() == 2 && diag.ready_to_adjust_separation()) {
+            separation += diag.relative_acceleration / (3.0_rt * amrex::Math::powi<2>(get_omega()));
         }
     }
 
-    scf::report_nonconvergence(diag, model.pair);
+    scf::report_nonconvergence(diag, stars.size() == 2);
     return 0.0_rt;
 }
 #endif
