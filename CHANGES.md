@@ -2,6 +2,13 @@
 
 ## 27.01
 
+* CTU hydro
+
+  * don't do flattening and well-balancing together (#3426)
+  * optionlly print Riemann convergence failure on GPUs (#3427)
+  * fix Lagrangian wave speeds in `cg_blend` of 2-shock Riemann (#3461)
+  * fix pressure bisection in Colella-Glaz Riemann solver (#3462)
+
 * MHD
 
   * fix roundoff / cancellation issues in MHD wave speeds (#3456)
@@ -28,13 +35,6 @@
   * fix source term temporal interpolation at coarse-fine boundaries
     by ensuring `Source_Type` only holds the old and new sources and
     not the correctoin (#3487, #3499)
-
-* CTU hydro
-
-  * don't do flattening and well-balancing together (#3426)
-  * optionlly print Riemann convergence failure on GPUs (#3427)
-  * fix Lagrangian wave speeds in `cg_blend` of 2-shock Riemann (#3461)
-  * fix pressure bisection in Colella-Glaz Riemann solver (#3462)
 
 * true-SDC
 
