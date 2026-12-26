@@ -20,7 +20,7 @@
   * fix half-step magnetic field update (there was an error in the
     Miniati and Martin paper eq 46) (#3468)
   * fix the MHD `Div_B` derived variable (#3469)
-  * add chcek that MHD is being run iwth cubic cells only (#3477)
+  * add check that MHD is being run with cubic cells only (#3477)
   * make HLLD solver use a relative tolerance for detecting degeneracy
     of wave speeds (#3478)
   * fix mass flux scaling for MHD (needed for gravity and rotation) (#3479)
