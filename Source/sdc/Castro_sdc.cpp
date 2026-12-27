@@ -182,20 +182,14 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             U_center.resize(bx1, NUM_STATE);
             auto U_center_arr = U_center.array();
 
-            make_cell_center(bx1, Sborder.array(mfi), U_center_arr, domain_lo, domain_hi);
-
-            // sometimes the Laplacian can make the species go negative near discontinuities
-            amrex::ParallelFor(bx1,
-            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
-            {
-                normalize_species_sdc(i, j, k, U_center_arr);
-            });
+            auto const U_avg = Sborder.const_array(mfi);
+            make_cell_center(bx1, U_avg, U_center_arr, domain_lo, domain_hi);
 
             // convert the C source to cell-centers
             C_center.resize(bx1, NUM_STATE);
             auto C_center_arr = C_center.array();
 
-            make_cell_center(bx1, C_source.array(mfi), C_center_arr, domain_lo, domain_hi);
+            make_cell_center(bx1, C_source_arr, C_center_arr, domain_lo, domain_hi);
 
             // solve for the updated cell-center U using our cell-centered C -- we
             // need to do this with one ghost cell
@@ -204,13 +198,27 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
 
             // initialize U_new with our guess for the new state, stored as
             // an average in Sburn
-            make_cell_center(bx1, Sburn.array(mfi), U_new_center_arr, domain_lo, domain_hi);
+            auto const U_guess_avg = Sburn.const_array(mfi);
+            make_cell_center(bx1, U_guess_avg, U_new_center_arr, domain_lo, domain_hi);
 
             auto lsdc_iteration = sdc_iteration;  // avoid capturing this
 
             amrex::ParallelFor(bx1,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
+                // Reactions do not change density, so we can check both endpoints
+                // before the solve. Use averages consistently if centering fails.
+                const Real rho = U_center_arr(i,j,k,URHO);
+                if (rho < small_dens || rho + dt_m * C_center_arr(i,j,k,URHO) < small_dens ||
+                    U_new_center_arr(i,j,k,URHO) < small_dens) {
+                    for (int n = 0; n < NUM_STATE; ++n) {
+                        U_center_arr(i,j,k,n) = U_avg(i,j,k,n);
+                        C_center_arr(i,j,k,n) = C_source_arr(i,j,k,n);
+                        U_new_center_arr(i,j,k,n) = U_guess_avg(i,j,k,n);
+                    }
+                }
+
+                normalize_species_sdc(i, j, k, U_center_arr);
                 sdc_update_centers_o4(i, j, k, U_center_arr, U_new_center_arr, C_center_arr, dt_m, lsdc_iteration);
             });
 
@@ -327,13 +335,18 @@ Castro::construct_old_react_source(MultiFab& U_state,
             U_center.resize(obx, NUM_STATE);
             auto const U_center_arr = U_center.array();
 
-            make_cell_center(obx, U_state.array(mfi), U_center_arr, domain_lo, domain_hi);
+            auto const U_avg = U_state.const_array(mfi);
+            make_cell_center(obx, U_avg, U_center_arr, domain_lo, domain_hi);
 
-            // sometimes the Laplacian can make the species go
-            // negative near discontinuities
+            // A steep gradient can drive the reconstructed density below the floor.
             amrex::ParallelFor(obx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
+                if (U_center_arr(i,j,k,URHO) < small_dens) {
+                    for (int n = 0; n < NUM_STATE; ++n) {
+                        U_center_arr(i,j,k,n) = U_avg(i,j,k,n);
+                    }
+                }
                 normalize_species_sdc(i, j, k, U_center_arr);
             });
 
