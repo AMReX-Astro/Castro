@@ -73,14 +73,12 @@ Castro::apply_sponge(const Box& bx,
                      Array4<Real> const& source,
                      Real dt) {
 
-  const auto rp = params.values();
-
   // alpha is a dimensionless measure of the timestep size; if
   // sponge_timescale < dt, then the sponge will have a larger effect,
   // and if sponge_timescale > dt, then the sponge will have a diminished effect.
   Real alpha;
-  if (rp.castro.sponge_timescale > 0.0_rt) {
-    alpha = dt / rp.castro.sponge_timescale;
+  if (params.castro.sponge_timescale > 0.0_rt) {
+    alpha = dt / params.castro.sponge_timescale;
   } else {
     alpha = 0.0_rt;
   }
@@ -90,7 +88,7 @@ Castro::apply_sponge(const Box& bx,
   auto geomdata = geom.data();
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, rp = params.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real src[NSRC] = {0.0};
