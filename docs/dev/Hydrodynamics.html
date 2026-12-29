@@ -1283,6 +1283,10 @@ and <span class="math notranslate nohighlight">\((\rho v_z)\)</span>.  This latt
 Cartesian value.  We translate between these sets of momentum throughout the code,
 ultimately doing the conservative update in terms of the cylindrical momentum.  Additional
 source terms appear in this formulation, which are written out in <span class="bibtex-citation" id="id17">[<a class="reference internal" href="zreferences.html#id21" title="Z. D. Byerly, B. Adelstein-Lelbach, J. E. Tohline, and D. C. Marcello. A Hybrid Advection Scheme for Conserving Angular Momentum on a Refined Cartesian Mesh. Astrophysical Journal Supplement Series, 212:23, June 2014. arXiv:1404.5942, doi:10.1088/0067-0049/212/2/23.">26</a>]</span>.</p>
+<p>At physical boundaries, Castro applies the boundary conditions to the
+Cartesian momenta and then computes the hybrid momenta at each ghost
+cell’s position. Problem-specific boundary routines only need to set
+the Cartesian components of momentum.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">rotating_torus</span></code> problem gives a good test for this.  This problem
 originated with <span class="bibtex-citation" id="id18">[<a class="reference internal" href="zreferences.html#id22" title="J. C. B. Papaloizou and J. E. Pringle. The dynamical stability of differentially rotating discs with constant specific angular momentum. Monthly Notices of the Royal Astronomical Society, 208:721-750, June 1984. URL: http://adsabs.harvard.edu/abs/1984MNRAS.208..721P.">62</a>]</span>.  The
 problem is initialized as a torus with constant specific angular

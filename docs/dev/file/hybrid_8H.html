@@ -236,6 +236,12 @@
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp">
+<span class="target" id="hybrid_8H_1a29a2c75e93515d8c1c3aeeca4618817d"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_FORCE_INLINE</span> <span class="pre">void</span> <span class="pre">set_hybrid_momentum</span> <span class="pre">(int</span> <span class="pre">i,</span> <span class="pre">int</span> <span class="pre">j,</span> <span class="pre">int</span> <span class="pre">k,</span> <span class="pre">Array4&lt;</span> <span class="pre">Real</span> <span class="pre">&gt;</span> <span class="pre">const</span> <span class="pre">&amp;state,</span> <span class="pre">GeometryData</span> <span class="pre">const</span> <span class="pre">&amp;geomdata)</span></span></dt>
+<dd><p>Project the Cartesian momenta at a cell center into the hybrid state. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp">
 <span class="target" id="hybrid_8H_1a17a4a79407b4406a49695b7be2c5b0fa"></span><span class="sig-name descname"><span class="pre">AMREX_GPU_HOST_DEVICE</span> <span class="pre">AMREX_FORCE_INLINE</span> <span class="pre">void</span> <span class="pre">hybrid_to_linear</span> <span class="pre">(const</span> <span class="pre">GpuArray&lt;</span> <span class="pre">Real,</span> <span class="pre">3</span> <span class="pre">&gt;</span> <span class="pre">&amp;loc,</span> <span class="pre">const</span> <span class="pre">GpuArray&lt;</span> <span class="pre">Real,</span> <span class="pre">3</span> <span class="pre">&gt;</span> <span class="pre">&amp;hybrid_mom,</span> <span class="pre">GpuArray&lt;</span> <span class="pre">Real,</span> <span class="pre">3</span> <span class="pre">&gt;</span> <span class="pre">&amp;linear_mom)</span></span></dt>
 <dd><p>Convert the hybrid / angular momentum back to linear momentum</p>
 <dl class="field-list simple">
