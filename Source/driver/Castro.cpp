@@ -524,14 +524,15 @@ Castro::read_params ()
 
 #ifdef SPONGE
     if (do_sponge == 1) {
-        if (sponge_timescale <= 0.0) {
+        const auto& control = params.castro;
+        if (control.sponge_timescale <= 0.0) {
             amrex::Error("If using the sponge, the sponge_timescale must be positive.");
         }
-        if (amrex::max(sponge_upper_radius, sponge_upper_density, sponge_upper_pressure) < 0.0) {
+        if (amrex::max(control.sponge_upper_radius, control.sponge_upper_density, control.sponge_upper_pressure) < 0.0) {
             amrex::Error("If using the sponge, at least one of the upper radius, density, "
                          "or pressure must be non-negative.");
         }
-        if (amrex::max(sponge_lower_radius, sponge_lower_density, sponge_lower_pressure) < 0.0) {
+        if (amrex::max(control.sponge_lower_radius, control.sponge_lower_density, control.sponge_lower_pressure) < 0.0) {
             amrex::Error("If using the sponge, at least one of the lower radius, density, "
                          "or pressure must be non-negative.");
         }

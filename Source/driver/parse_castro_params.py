@@ -7,7 +7,9 @@ parameter and in the form of a single struct.
 
 parameters have the format:
 
-  name  type  default  ifdef
+  name  type  default  [ifdef]  [struct_only]
+
+Append struct_only after migrating all uses of a parameter to the struct.
 
 the first three (name, type, default) are mandatory:
 
@@ -98,6 +100,10 @@ def read_param_file(infile):
         # single word or a pair in parentheses like "(a, b)"
         fields = re.findall(r'[\w\"\+\.-]+|\([\w+\.-]+\s*,\s*[\w\+\.-]+\)', line)
 
+        struct_only = len(fields) > 3 and fields[-1] == "struct_only"
+        if struct_only:
+            fields.pop()
+
         name = fields[0]
         if name[0] == "(":
             name, cpp_var_name = re.findall(r"\w+", name)
@@ -125,6 +131,7 @@ def read_param_file(infile):
                                namespace=namespace,
                                debug_default=debug_default,
                                ifdef=ifdef))
+        params[-1].struct_only = struct_only
 
 
     return params
@@ -132,6 +139,12 @@ def read_param_file(infile):
 def write_headers_and_source(params, out_directory, struct_name, without_castro_class):
 
     # output
+
+    # Migrated controls have one storage location, including for job_info.
+    owner = struct_name if without_castro_class else f"Castro::{struct_name}"
+    for p in params:
+        if p.struct_only:
+            p.nm_pre = f"{owner}.{p.namespace}."
 
     # find all the namespaces
     namespaces = sorted({q.namespace for q in params})
@@ -158,11 +171,13 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
         for ifdef in ifdefs:
             if ifdef is None:
                 for p in [q for q in params_nm if q.ifdef is None]:
-                    cp.write(p.get_declare_string(with_extern=True))
+                    if not p.struct_only:
+                        cp.write(p.get_declare_string(with_extern=True))
             else:
                 cp.write(f"#ifdef {ifdef}\n")
                 for p in [q for q in params_nm if q.ifdef == ifdef]:
-                    cp.write(p.get_declare_string(with_extern=True))
+                    if not p.struct_only:
+                        cp.write(p.get_declare_string(with_extern=True))
                 cp.write("#endif\n")
         cp.write("}\n\n")
         cp.write("#endif\n")
@@ -185,14 +200,16 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
                 for p in [q for q in params_nm if q.ifdef is None]:
                     cq.write(p.get_default_string())
                     cq.write(p.get_query_string())
-                    cq.write(p.get_query_struct_string(struct_name=struct_name, class_name=class_name))
+                    if not p.struct_only:
+                        cq.write(p.get_query_struct_string(struct_name=struct_name, class_name=class_name))
                     cq.write("\n")
             else:
                 cq.write(f"#ifdef {ifdef}\n")
                 for p in [q for q in params_nm if q.ifdef == ifdef]:
                     cq.write(p.get_default_string())
                     cq.write(p.get_query_string())
-                    cq.write(p.get_query_struct_string(struct_name=struct_name, class_name=class_name))
+                    if not p.struct_only:
+                        cq.write(p.get_query_struct_string(struct_name=struct_name, class_name=class_name))
                     cq.write("\n")
                 cq.write("#endif\n")
             cq.write("\n")
@@ -241,11 +258,13 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
         for ifdef in ifdefs:
             if ifdef is None:
                 for p in [q for q in params_nm if q.ifdef is None]:
-                    pf.write(p.get_declare_string())
+                    if not p.struct_only:
+                        pf.write(p.get_declare_string())
             else:
                 pf.write(f"#ifdef {ifdef}\n")
                 for p in [q for q in params_nm if q.ifdef == ifdef]:
-                    pf.write(p.get_declare_string())
+                    if not p.struct_only:
+                        pf.write(p.get_declare_string())
                 pf.write("#endif\n")
         pf.write("}\n\n")
 
@@ -263,40 +282,36 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
     sf.write(f"#ifndef {struct_name.upper()}_TYPE_H\n")
     sf.write(f"#define {struct_name.upper()}_TYPE_H\n\n")
 
-    sf.write("#include <castro_limits.H>\n\n")
-
+    sf.write("#include <castro_limits.H>\n#include <type_traits>\n\n")
+    # Keep host strings out of the numeric base copied into device lambdas.
     for nm in namespaces:
-
-        params_nm = [q for q in params if q.namespace == nm]
-        # sort by repr since None may be present
-        ifdefs = sorted({q.ifdef for q in params_nm}, key=repr)
-        sf.write(f"struct {nm}_t {{\n")
-        print("namespace = ", nm)
-        for ifdef in ifdefs:
-            params_if = [q for q in params_nm if q.ifdef == ifdef]
-            types = sorted({q.dtype for q in params_if})
-
-            if ifdef is None:
-                for tt in types:
-                    params_type = [q for q in params_if if q.dtype == tt]
-                    for p in params_type:
-                        sf.write(p.get_struct_entry())
+        fields = [p for p in params if p.namespace == nm]
+        for strings in (False, True):
+            if strings:
+                sf.write(f"struct {nm}_t : {nm}_values {{\n")
             else:
-                sf.write(f"#ifdef {ifdef}\n")
-                for tt in types:
-                    params_type = [q for q in params_if if q.dtype == tt]
-                    for p in params_type:
+                sf.write(f"struct {nm}_values {{\n")
+            group = [p for p in fields if (p.dtype == "string") == strings]
+            for flag in sorted({p.ifdef for p in group}, key=repr):
+                if flag:
+                    sf.write(f"#ifdef {flag}\n")
+                for p in sorted(group, key=lambda p: p.dtype):
+                    if p.ifdef == flag:
                         sf.write(p.get_struct_entry())
-                sf.write("#endif\n")
+                if flag:
+                    sf.write("#endif\n")
+            sf.write("};\n\n")
 
-        sf.write("};\n\n")
-
-    # now the parent struct
+    sf.write("struct ParamValues {\n")
+    for nm in namespaces:
+        sf.write(f"    {nm}_values {nm};\n")
+    sf.write("};\nstatic_assert(std::is_trivially_copyable_v<ParamValues>);\n\n")
 
     sf.write(f"struct {struct_name}_t {{\n")
     for nm in namespaces:
         sf.write(f"    {nm}_t {nm};\n")
-    sf.write("};\n\n")
+    sf.write("    [[nodiscard]] ParamValues values() const noexcept {\n")
+    sf.write("        return {" + ", ".join(namespaces) + "};\n    }\n};\n\n")
 
     sf.write("#endif\n")
     sf.close()
