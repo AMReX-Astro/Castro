@@ -300,18 +300,17 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
                         sf.write(p.get_struct_entry())
                 if flag:
                     sf.write("#endif\n")
-            sf.write("};\n\n")
-
-    sf.write("struct ParamValues {\n")
-    for nm in namespaces:
-        sf.write(f"    {nm}_values {nm};\n")
-    sf.write("};\nstatic_assert(std::is_trivially_copyable_v<ParamValues>);\n\n")
+            if strings:
+                sf.write(f"    [[nodiscard]] {nm}_values values() const noexcept {{ return *this; }}\n")
+            sf.write("};\n")
+            if not strings:
+                sf.write(f"static_assert(std::is_trivially_copyable_v<{nm}_values>);\n")
+            sf.write("\n")
 
     sf.write(f"struct {struct_name}_t {{\n")
     for nm in namespaces:
         sf.write(f"    {nm}_t {nm};\n")
-    sf.write("    [[nodiscard]] ParamValues values() const noexcept {\n")
-    sf.write("        return {" + ", ".join(namespaces) + "};\n    }\n};\n\n")
+    sf.write("};\n\n")
 
     sf.write("#endif\n")
     sf.close()

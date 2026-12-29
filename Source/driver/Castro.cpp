@@ -3721,7 +3721,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
         auto tag = tags[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=, castro = params.castro.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             const Real* problo = geomdata.ProbLo();
             const Real* probhi = geomdata.ProbHi();
@@ -3747,7 +3747,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
                 max_dist_hi = amrex::max(max_dist_hi, std::abs(probhi[dim] - problem::center[dim]));
             }
 
-            if (r > castro::max_tagging_radius * amrex::max(max_dist_lo, max_dist_hi)) {
+            if (r > castro.max_tagging_radius * amrex::max(max_dist_lo, max_dist_hi)) {
                 tag(i,j,k) = TagBox::CLEAR;
             }
         });

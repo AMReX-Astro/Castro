@@ -88,7 +88,7 @@ Castro::apply_sponge(const Box& bx,
   auto geomdata = geom.data();
 
   amrex::ParallelFor(bx,
-  [=, rp = params.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, castro = params.castro.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real src[NSRC] = {0.0};
@@ -115,32 +115,32 @@ Castro::apply_sponge(const Box& bx,
     // compute the update factor
 
     // Radial distance between upper and lower boundaries.
-    Real delta_r = rp.castro.sponge_upper_radius - rp.castro.sponge_lower_radius;
+    Real delta_r = castro.sponge_upper_radius - castro.sponge_lower_radius;
 
     // Density difference between upper and lower cutoffs.
-    Real delta_rho = rp.castro.sponge_lower_density - rp.castro.sponge_upper_density;
+    Real delta_rho = castro.sponge_lower_density - castro.sponge_upper_density;
 
     // Pressure difference between upper and lower cutoffs.
-    Real delta_p = rp.castro.sponge_lower_pressure - rp.castro.sponge_upper_pressure;
+    Real delta_p = castro.sponge_lower_pressure - castro.sponge_upper_pressure;
 
 
     // Apply radial sponge. By default sponge_lower_radius will be zero
     // so this sponge is applied only if set by the user.
     Real sponge_factor = 0.0_rt;
 
-    if (rp.castro.sponge_lower_radius >= 0.0_rt && rp.castro.sponge_upper_radius > rp.castro.sponge_lower_radius) {
+    if (castro.sponge_lower_radius >= 0.0_rt && castro.sponge_upper_radius > castro.sponge_lower_radius) {
       Real rad = distance(geomdata, r);
 
-      if (rad < rp.castro.sponge_lower_radius) {
-        sponge_factor = rp.castro.sponge_lower_factor;
+      if (rad < castro.sponge_lower_radius) {
+        sponge_factor = castro.sponge_lower_factor;
 
-      } else if (rad >= rp.castro.sponge_lower_radius && rad <= rp.castro.sponge_upper_radius) {
-        sponge_factor = rp.castro.sponge_lower_factor +
-          0.5_rt * (rp.castro.sponge_upper_factor - rp.castro.sponge_lower_factor) *
-          (1.0_rt - std::cos(std::numbers::pi * (rad - rp.castro.sponge_lower_radius) / delta_r));
+      } else if (rad >= castro.sponge_lower_radius && rad <= castro.sponge_upper_radius) {
+        sponge_factor = castro.sponge_lower_factor +
+          0.5_rt * (castro.sponge_upper_factor - castro.sponge_lower_factor) *
+          (1.0_rt - std::cos(std::numbers::pi * (rad - castro.sponge_lower_radius) / delta_r));
 
       } else {
-        sponge_factor = rp.castro.sponge_upper_factor;
+        sponge_factor = castro.sponge_upper_factor;
       }
     }
 
@@ -149,17 +149,17 @@ Castro::apply_sponge(const Box& bx,
     // Note that because we do this second, the density sponge gets priority
     // over the radial sponge in cases where the two would overlap.
 
-    if (rp.castro.sponge_upper_density > 0.0_rt && rp.castro.sponge_lower_density > 0.0_rt) {
-      if (rho > rp.castro.sponge_upper_density) {
-        sponge_factor = rp.castro.sponge_lower_factor;
+    if (castro.sponge_upper_density > 0.0_rt && castro.sponge_lower_density > 0.0_rt) {
+      if (rho > castro.sponge_upper_density) {
+        sponge_factor = castro.sponge_lower_factor;
 
-      } else if (rho <= rp.castro.sponge_upper_density && rho >= rp.castro.sponge_lower_density) {
-        sponge_factor = rp.castro.sponge_lower_factor +
-          0.5_rt * (rp.castro.sponge_upper_factor - rp.castro.sponge_lower_factor) *
-          (1.0_rt - std::cos(std::numbers::pi * (rho - rp.castro.sponge_upper_density) / delta_rho));
+      } else if (rho <= castro.sponge_upper_density && rho >= castro.sponge_lower_density) {
+        sponge_factor = castro.sponge_lower_factor +
+          0.5_rt * (castro.sponge_upper_factor - castro.sponge_lower_factor) *
+          (1.0_rt - std::cos(std::numbers::pi * (rho - castro.sponge_upper_density) / delta_rho));
 
       } else {
-        sponge_factor = rp.castro.sponge_upper_factor;
+        sponge_factor = castro.sponge_upper_factor;
       }
     }
 
@@ -168,7 +168,7 @@ Castro::apply_sponge(const Box& bx,
     // Note that because we do this third, the pressure sponge gets priority
     // over the radial and density sponges in cases where the two would overlap.
 
-    if (rp.castro.sponge_upper_pressure > 0.0_rt && rp.castro.sponge_lower_pressure >= 0.0_rt) {
+    if (castro.sponge_upper_pressure > 0.0_rt && castro.sponge_lower_pressure >= 0.0_rt) {
 
       eos_rep_t eos_state;
 
@@ -187,16 +187,16 @@ Castro::apply_sponge(const Box& bx,
 
       Real p = eos_state.p;
 
-      if (p > rp.castro.sponge_upper_pressure) {
-        sponge_factor = rp.castro.sponge_lower_factor;
+      if (p > castro.sponge_upper_pressure) {
+        sponge_factor = castro.sponge_lower_factor;
 
-      } else if (p <= rp.castro.sponge_upper_pressure && p >= rp.castro.sponge_lower_pressure) {
-        sponge_factor = rp.castro.sponge_lower_factor +
-          0.5_rt * (rp.castro.sponge_upper_factor - rp.castro.sponge_lower_factor) *
-          (1.0_rt - std::cos(std::numbers::pi * (p - rp.castro.sponge_upper_pressure) / delta_p));
+      } else if (p <= castro.sponge_upper_pressure && p >= castro.sponge_lower_pressure) {
+        sponge_factor = castro.sponge_lower_factor +
+          0.5_rt * (castro.sponge_upper_factor - castro.sponge_lower_factor) *
+          (1.0_rt - std::cos(std::numbers::pi * (p - castro.sponge_upper_pressure) / delta_p));
 
       } else {
-        sponge_factor = rp.castro.sponge_upper_factor;
+        sponge_factor = castro.sponge_upper_factor;
 
       }
     }
@@ -213,7 +213,7 @@ Castro::apply_sponge(const Box& bx,
     // which yields Sr = - (rho v) * (ONE - ONE / (ONE + alpha * sponge_factor)).
 
     Real fac;
-    if (rp.castro.sponge_implicit == 1) {
+    if (castro.sponge_implicit == 1) {
        fac = -(1.0_rt - 1.0_rt / (1.0_rt + alpha * sponge_factor));
 
     } else {
@@ -224,9 +224,9 @@ Castro::apply_sponge(const Box& bx,
 
     // now compute the source
     GpuArray<Real, 3> Sr;
-    GpuArray<Real, 3> sponge_target_velocity = {rp.castro.sponge_target_x_velocity,
-                                                rp.castro.sponge_target_y_velocity,
-                                                rp.castro.sponge_target_z_velocity};
+    GpuArray<Real, 3> sponge_target_velocity = {castro.sponge_target_x_velocity,
+                                                castro.sponge_target_y_velocity,
+                                                castro.sponge_target_z_velocity};
     for (int n = 0; n < 3; n++) {
       Sr[n] = (state_in(i,j,k,UMX+n) - rho * sponge_target_velocity[n]) * fac / dt;
       src[UMX+n] = Sr[n];
