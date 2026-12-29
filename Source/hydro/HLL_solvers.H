@@ -2,153 +2,9 @@
 #define HLL_SOLVERS_H
 
 #include <AMReX_REAL.H>
+#include <riemann_type.H>
 
 namespace HLL {
-
-    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-    void
-    HLLC_state(const int idir, const Real S_k, const Real S_c,
-               const Real* qstate, Real* U) {
-
-      Real u_k = 0.0;
-      if (idir == 0) {
-        u_k = qstate[QU];
-      } else if (idir == 1) {
-        u_k = qstate[QV];
-      } else if (idir == 2) {
-        u_k = qstate[QW];
-      }
-
-      Real hllc_factor = qstate[QRHO]*(S_k - u_k)/(S_k - S_c);
-      U[URHO] = hllc_factor;
-
-      if (idir == 0) {
-        U[UMX]  = hllc_factor*S_c;
-        U[UMY]  = hllc_factor*qstate[QV];
-        U[UMZ]  = hllc_factor*qstate[QW];
-
-      } else if (idir == 1) {
-        U[UMX]  = hllc_factor*qstate[QU];
-        U[UMY]  = hllc_factor*S_c;
-        U[UMZ]  = hllc_factor*qstate[QW];
-
-      } else {
-        U[UMX]  = hllc_factor*qstate[QU];
-        U[UMY]  = hllc_factor*qstate[QV];
-        U[UMZ]  = hllc_factor*S_c;
-      }
-
-      U[UEDEN] = hllc_factor*(qstate[QREINT]/qstate[QRHO] +
-                              0.5_rt*(qstate[QU]*qstate[QU] + qstate[QV]*qstate[QV] + qstate[QW]*qstate[QW]) +
-                              (S_c - u_k)*(S_c + qstate[QPRES]/(qstate[QRHO]*(S_k - u_k))));
-      U[UEINT] = hllc_factor*qstate[QREINT]/qstate[QRHO];
-
-      U[UTEMP] = 0.0; // we don't evolve T
-
-    #ifdef SHOCK_VAR
-      U[USHK] = 0.0;
-    #endif
-
-    #ifdef NSE_NET
-      U[UMUP] = 0.0;
-      U[UMUN] = 0.0;
-    #endif
-
-      for (int ipassive = 0; ipassive < npassive; ipassive++) {
-          const int n  = upassmap(ipassive);
-          const int nqs = qpassmap(ipassive);
-          U[n] = hllc_factor*qstate[nqs];
-      }
-    }
-
-
-    ///
-    /// given a conserved state, compute the flux in direction idir
-    ///
-    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-    void
-    compute_flux(const int idir, const Real bnd_fac, const int coord,
-                 const Real* U, const Real p,
-                 Real* F) {
-
-      Real u_flx = U[UMX+idir]/U[URHO];
-
-      if (bnd_fac == 0) {
-        u_flx = 0.0;
-      }
-
-      F[URHO] = U[URHO]*u_flx;
-
-      F[UMX] = U[UMX]*u_flx;
-      F[UMY] = U[UMY]*u_flx;
-      F[UMZ] = U[UMZ]*u_flx;
-
-      auto mom_check = mom_flux_has_p(idir, idir, coord);
-
-      if (mom_check) {
-        // we do not include the pressure term in any non-Cartesian
-        // coordinate directions
-        F[UMX+idir] = F[UMX+idir] + p;
-      }
-
-      F[UEINT] = U[UEINT]*u_flx;
-      F[UEDEN] = (U[UEDEN] + p)*u_flx;
-
-      F[UTEMP] = 0.0;
-
-    #ifdef SHOCK_VAR
-      F[USHK] = 0.0;
-    #endif
-
-    #ifdef NSE_NET
-      F[UMUP] = 0.0;
-      F[UMUN] = 0.0;
-    #endif
-
-      for (int ipassive=0; ipassive < npassive; ipassive++) {
-          const int n = upassmap(ipassive);
-          F[n] = U[n]*u_flx;
-      }
-    }
-
-    ///
-    /// convert the primitive variable state to the conserved state
-    ///
-    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
-    void
-    cons_state(const Real* qstate, Real* U) {
-
-      U[URHO] = qstate[QRHO];
-
-      // since we advect all 3 velocity components regardless of dimension, this
-      // will be general
-      U[UMX]  = qstate[QRHO]*qstate[QU];
-      U[UMY]  = qstate[QRHO]*qstate[QV];
-      U[UMZ]  = qstate[QRHO]*qstate[QW];
-
-      U[UEDEN] = qstate[QREINT] + 0.5_rt*qstate[QRHO]*(qstate[QU]*qstate[QU] + qstate[QV]*qstate[QV] + qstate[QW]*qstate[QW]);
-      U[UEINT] = qstate[QREINT];
-
-      // we don't care about T here, but initialize it to make NaN
-      // checking happy
-      U[UTEMP] = 0.0;
-
-    #ifdef SHOCK_VAR
-      U[USHK] = 0.0;
-    #endif
-
-    #ifdef NSE_NET
-      U[UMUP] = 0.0;
-      U[UMUN] = 0.0;
-    #endif
-
-      for (int ipassive = 0; ipassive < npassive; ipassive++) {
-          const int n  = upassmap(ipassive);
-          const int nqs = qpassmap(ipassive);
-          U[n] = qstate[QRHO]*qstate[nqs];
-      }
-    }
-
 
     ///
     /// A simple HLL Riemann solver for pure hydrodynamics.  This takes just a
@@ -160,7 +16,7 @@ namespace HLL {
     /// @param cr     sound speed on the right interface
     /// @param idir   coordinate direction for the solve (0 = x, 1 = y, 2 = z)
     /// @param coord  geometry type (0 = Cartesian, 1 = axisymmetric, 2 = spherical)
-    /// @param f      the HLL fluxes
+    /// @param[out] flux_hll   the HLL fluxes
     ///
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
@@ -311,283 +167,112 @@ namespace HLL {
     }
 
 
+#ifndef RADIATION
     ///
-    /// A HLLC Riemann solver for pure hydrodynamics
+    /// Construct the HLLC trace on side K of the contact.
     ///
-    /// @param ql          the left interface state
-    /// @param qr          the right interface state
-    /// @param qaux_arr    the auxiliary state
-    /// @param uflx        the flux through the interface
-    /// @param qint        an approximate Godunov state on the interface
-    /// @param idir        coordinate direction for the solve (0 = x, 1 = y, 2 = z)
+    /// @param q       state ahead of the outer wave
+    /// @param S       outer speed S_K on this side
+    /// @param S_c     contact speed
+    /// @param pstar   common star pressure after applying the pressure floor
+    /// @return Primitive star state in face-local coordinates.
+    ///
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    RiemannState
+    star_state(const RiemannState& q, Real S, Real S_c, Real pstar)
+    {
+        // Across the outer wave, conservation of mass and total energy gives
+        //
+        //   ρ* = χ ρ,     χ = (S_K − u) / (S_K − S_c)
+        //   E* = χ E + (p* S_c − p u) / (S_K − S_c).
+        //
+        // Here E is an energy density.  Subtract the star kinetic energy
+        // analytically.  The transverse terms cancel since v* = v, w* = w.
+        // Write p* S_c − p u = p Δu + S_c Δp.  Keep Δp explicit so
+        // the energy jump also uses the chosen p* if the floor is active.
+        const Real du = S_c - q.un;
+        const Real dp = pstar - q.p;
+        const Real inv_dS = 1.0_rt / (S - S_c);
+        const Real chi = (S - q.un) * inv_dS;
+        const Real work = (q.p * du + S_c * dp) * inv_dS;
+
+        RiemannState star = q;
+        star.rho = chi * q.rho;
+        star.rhoe = chi * (q.rhoe - 0.5_rt * q.rho * du * (S_c + q.un)) + work;
+        star.un = S_c;
+        star.p = pstar;
+        return star;
+    }
+
+    ///
+    /// Sample the HLLC fan at x/t = 0 for pure hydrodynamics.
+    /// See Toro (2009), Eqs. 10.37 and 10.42–10.44.
+    ///
+    /// @param ql          left primitive state
+    /// @param qr          right primitive state
+    /// @param[out] qint   sampled state with independent pressure and ρe
     ///
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
-    HLLC(const int i, const int j, const int k, const int idir,
-         Array4<Real const> const& ql,
-         Array4<Real const> const& qr,
-         Array4<Real const> const& qaux_arr,
-         Array4<Real> const& uflx,
-         Array4<Real> const& qgdnv, const bool store_full_state,
-         const GeometryData& geom,
-         const bool special_bnd_lo, const bool special_bnd_hi,
-         GpuArray<int, 3> const& domlo, GpuArray<int, 3> const& domhi) {
+    HLLC(const RiemannState& ql, const RiemannState& qr, RiemannState& qint)
+    {
+        // Estimate the outer speeds using the local adiabatic sound speeds.
+        const Real c_l = std::sqrt(ql.gamc * ql.p / ql.rho);
+        const Real c_r = std::sqrt(qr.gamc * qr.p / qr.rho);
+        const Real S_l = amrex::min(ql.un - c_l, qr.un - c_r);
+        const Real S_r = amrex::max(ql.un + c_l, qr.un + c_r);
 
-        // this is an implementation of the HLLC solver described in Toro's
-        // book.  it uses the simplest estimate of the wave speeds, since
-        // those should work for a general EOS.  We also initially do the
-        // CGF Riemann construction to get pstar and ustar, since we'll
-        // need to know the pressure and velocity on the interface for the
-        // pdV term in the internal energy update.
-
-        const Real small = 1.e-8_rt;
-
-        int iu;
-        int sx, sy, sz;
-
-        if (idir == 0) {
-            iu = QU;
-            sx = 1;
-            sy = 0;
-            sz = 0;
-
-        } else if (idir == 1) {
-            iu = QV;
-            sx = 0;
-            sy = 1;
-            sz = 0;
-
-        } else {
-            iu = QW;
-            sx = 0;
-            sy = 0;
-            sz = 1;
-
+        if (S_l >= 0.0_rt) {
+            qint = ql;
+            return;
         }
-
-
-        int coord = geom.Coord();
-
-        // deal with hard walls
-        Real bnd_fac = 1.0_rt;
-
-        if (idir == 0) {
-            if ((i == domlo[0] && special_bnd_lo) ||
-                (i == domhi[0]+1 && special_bnd_hi)) {
-                bnd_fac = 0.0_rt;
-            }
-
-        } else if (idir == 1) {
-            if ((j == domlo[1] && special_bnd_lo) ||
-                (j == domhi[1]+1 && special_bnd_hi)) {
-                bnd_fac = 0.0_rt;
-            }
-
-        } else {
-            if ((k == domlo[2] && special_bnd_lo) ||
-                (k == domhi[2]+1 && special_bnd_hi)) {
-                bnd_fac = 0.0_rt;
-            }
-        }
-
-
-        Real rl = std::max(ql(i,j,k,QRHO), small_dens);
-
-        // pick left velocities based on direction
-        Real ul  = ql(i,j,k,iu);
-
-        Real pl = std::max(ql(i,j,k,QPRES), small_pres);
-
-        Real rr = std::max(qr(i,j,k,QRHO), small_dens);
-
-        // pick right velocities based on direction
-        Real ur  = qr(i,j,k,iu);
-
-        Real pr = std::max(qr(i,j,k,QPRES), small_pres);
-
-        // now we essentially do the CGF solver to get p and u on the
-        // interface, but we won't use these in any flux construction.
-        Real csmall = amrex::max(small, small * qaux_arr(i,j,k,QC), small * qaux_arr(i-sx,j-sy,k-sz,QC));
-        Real cavg = 0.5_rt*(qaux_arr(i,j,k,QC) + qaux_arr(i-sx,j-sy,k-sz,QC));
-
-        Real gamcl = qaux_arr(i-sx,j-sy,k-sz,QGAMC);
-        Real gamcr = qaux_arr(i,j,k,QGAMC);
-
-    #ifdef TRUE_SDC
-        if (use_reconstructed_gamma1 == 1) {
-            gamcl = ql(i,j,k,QGC);
-            gamcr = qr(i,j,k,QGC);
-        }
-    #endif
-
-        Real wsmall = small_dens*csmall;
-        Real wl = std::max(wsmall, std::sqrt(std::abs(gamcl*pl*rl)));
-        Real wr = std::max(wsmall, std::sqrt(std::abs(gamcr*pr*rr)));
-
-        Real wwinv = 1.0_rt/(wl + wr);
-        Real pstar = ((wr*pl + wl*pr) + wl*wr*(ul - ur))*wwinv;
-        Real ustar = ((wl*ul + wr*ur) + (pl - pr))*wwinv;
-
-        pstar = std::max(pstar, small_pres);
-        // for symmetry preservation, if ustar is really small, then we
-        // set it to zero
-        if (std::abs(ustar) < riemann_constants::smallu*0.5_rt*(std::abs(ul) + std::abs(ur))){
-            ustar = 0.0_rt;
-        }
-
-        Real ro;
-        Real uo;
-        Real po;
-        Real gamco;
-
-        if (ustar > 0.0_rt) {
-            ro = rl;
-            uo = ul;
-            po = pl;
-            gamco = gamcl;
-
-        } else if (ustar < 0.0_rt) {
-            ro = rr;
-            uo = ur;
-            po = pr;
-            gamco = gamcr;
-
-        } else {
-            ro = 0.5_rt*(rl + rr);
-            uo = 0.5_rt*(ul + ur);
-            po = 0.5_rt*(pl + pr);
-            gamco = 0.5_rt*(gamcl + gamcr);
-        }
-
-        ro = std::max(small_dens, ro);
-
-        Real roinv = 1.0_rt/ro;
-        Real co = std::sqrt(std::abs(gamco*po*roinv));
-        co = std::max(csmall, co);
-        Real co2inv = 1.0_rt/(co*co);
-
-        Real rstar = ro + (pstar - po)*co2inv;
-        rstar = std::max(small_dens, rstar);
-
-        Real cstar = std::sqrt(std::abs(gamco*pstar/rstar));
-        cstar = std::max(cstar, csmall);
-
-        Real sgnm = std::copysign(1.0_rt, ustar);
-        Real spout = co - sgnm*uo;
-        Real spin = cstar - sgnm*ustar;
-        Real ushock = 0.5_rt*(spin + spout);
-
-        if (pstar-po > 0.0_rt) {
-            spin = ushock;
-            spout = ushock;
-        }
-
-        Real scr = spout-spin;
-        if (spout-spin == 0.0_rt) {
-            scr = small*cavg;
-        }
-
-        Real frac = (1.0_rt + (spout + spin)/scr)*0.5_rt;
-        frac = amrex::Clamp(frac, 0.0_rt, 1.0_rt);
-
-        Real qint[NQ] = {0.0};
-
-        qint[QRHO] = frac*rstar + (1.0_rt - frac)*ro;
-        qint[iu] = frac*ustar + (1.0_rt - frac)*uo;
-        qint[QPRES] = frac*pstar + (1.0_rt - frac)*po;
-
-
-        // now we do the HLLC construction
-
-        // use the simplest estimates of the wave speeds
-        Real S_l = std::min(ul - std::sqrt(gamcl*pl/rl), ur - std::sqrt(gamcr*pr/rr));
-        Real S_r = std::max(ul + std::sqrt(gamcl*pl/rl), ur + std::sqrt(gamcr*pr/rr));
-
-        // estimate of the contact speed -- this is Toro Eq. 10.8
-        Real S_c = (pr - pl + rl*ul*(S_l - ul) - rr*ur*(S_r - ur))/
-            (rl*(S_l - ul) - rr*(S_r - ur));
-
-        Real q_zone[NQ];
-        Real U_state[NUM_STATE];
-        Real U_hllc_state[NUM_STATE];
-        Real F_state[NUM_STATE];
-
         if (S_r <= 0.0_rt) {
-            // R region
-            for (int n = 0; n < NQ; n++) {
-                q_zone[n] = qr(i,j,k,n);
-            }
-            cons_state(q_zone, U_state);
-            compute_flux(idir, bnd_fac, coord,
-                         U_state, pr, F_state);
+            qint = qr;
+            return;
+        }
 
-        } else if (S_r > 0.0_rt && S_c <= 0.0_rt) {
-            // R* region
-            for (int n = 0; n < NQ; n++) {
-                q_zone[n] = qr(i,j,k,n);
-            }
-            cons_state(q_zone, U_state);
-            compute_flux(idir, bnd_fac, coord,
-                         U_state, pr, F_state);
-            HLLC_state(idir, S_r, S_c, q_zone, U_hllc_state);
+        // Equate the two momentum jumps
+        //
+        //   p* = p_L + C_L (u_L − S_c) = p_R + C_R (S_c − u_R).
+        //
+        // Group the pressure difference separately so
+        // a large common pressure cannot bury a small velocity.
+        const Real C_l = ql.rho * (ql.un - S_l);
+        const Real C_r = qr.rho * (S_r - qr.un);
+        const Real inv_sum = 1.0_rt / (C_l + C_r);
+        const Real S_c = (C_l * ql.un + C_r * qr.un + (ql.p - qr.p)) * inv_sum;
 
-            // correct the flux
-            for (int n = 0; n < NUM_STATE; n++) {
-                F_state[n] = F_state[n] + S_r*(U_hllc_state[n] - U_state[n]);
-            }
+        // Eliminating S_c gives Toro's common pressure P_LR,
+        //
+        //   p* = [C_R p_L + C_L p_R + C_L C_R (u_L − u_R)] / (C_L + C_R).
+        //
+        // With this pressure the flux from the sampled state satisfies
+        // F* = F_K + S_K (U*_K − U_K) for the Euler equations.  In a
+        // strong expansion the floor can override the momentum jump.
+        // Apply it before constructing the star state so the momentum
+        // flux and pressure work use the same pressure.
+        const Real pstar = amrex::max(small_pres,
+            (C_r * ql.p + C_l * qr.p + C_l * C_r * (ql.un - qr.un)) * inv_sum);
 
-        } else if (S_c > 0.0_rt && S_l < 0.0_rt) {
-            // L* region
-            for (int n = 0; n < NQ; n++) {
-                q_zone[n] = ql(i,j,k,n);
-            }
-            cons_state(q_zone, U_state);
-            compute_flux(idir, bnd_fac, coord,
-                         U_state, pl, F_state);
-            HLLC_state(idir, S_l, S_c, q_zone, U_hllc_state);
-
-            // correct the flux
-            for (int n = 0; n < NUM_STATE; n++) {
-                F_state[n] = F_state[n] + S_l*(U_hllc_state[n] - U_state[n]);
-            }
-
+        if (S_c > 0.0_rt) {
+            qint = star_state(ql, S_l, S_c, pstar);
+        } else if (S_c < 0.0_rt) {
+            qint = star_state(qr, S_r, S_c, pstar);
         } else {
-            // L region
-            for (int n = 0; n < NQ; n++) {
-                q_zone[n] = ql(i,j,k,n);
-            }
-            cons_state(q_zone, U_state);
-            compute_flux(idir, bnd_fac, coord,
-                         U_state, pl, F_state);
+            // No preferred trace at a stationary contact.  Average the
+            // primitive star states, just as we average the passives.
+            const auto lstar = star_state(ql, S_l, S_c, pstar);
+            const auto rstar = star_state(qr, S_r, S_c, pstar);
+            qint.rho = 0.5_rt * (lstar.rho + rstar.rho);
+            qint.rhoe = 0.5_rt * (lstar.rhoe + rstar.rhoe);
+            qint.ut = 0.5_rt * (ql.ut + qr.ut);
+            qint.utt = 0.5_rt * (ql.utt + qr.utt);
+            qint.gamc = 0.5_rt * (ql.gamc + qr.gamc);
+            qint.un = S_c;
+            qint.p = pstar;
         }
-
-        for (int n = 0; n < NUM_STATE; n++) {
-            uflx(i,j,k,n) = F_state[n];
-        }
-
-
-        // now store the state
-
-        if (store_full_state) {
-
-            for (int n = 0; n < NQ; n++) {
-                qgdnv(i,j,k,n) = qint[n];
-            }
-
-        } else {
-
-    #ifdef HYBRID_MOMENTUM
-            qgdnv(i,j,k,GDRHO) = qint[QRHO];
-    #endif
-            qgdnv(i,j,k,GDU) = qint[QU];
-            qgdnv(i,j,k,GDV) = qint[QV];
-            qgdnv(i,j,k,GDW) = qint[QW];
-            qgdnv(i,j,k,GDPRES) = qint[QPRES];
-
-        }
-
-
     }
+#endif
 }
 
 #endif

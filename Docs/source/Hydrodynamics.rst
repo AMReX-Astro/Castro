@@ -1000,13 +1000,39 @@ parameters apply:
 
    -  1: the Colella & Glaz solver
 
-   -  2: the HLLC solver.
+   -  2: HLLC for pure hydrodynamics. Castro samples the wave fan at
+      :math:`x/t=0` and uses the same flux and geometric pressure
+      treatment as the two-shock solvers. This also works in cylindrical
+      and spherical coordinates.
 
-      .. note::
+      For outer speeds :math:`S_L, S_R` and normal velocities
+      :math:`u_L, u_R`, define :math:`C_L=\rho_L(u_L-S_L)` and
+      :math:`C_R=\rho_R(S_R-u_R)`. Equating the normal momentum
+      jumps gives the common star pressure
 
-         HLLC should only be used with Cartesian
-         geometries because it relies on the pressure term being part of the flux
-         in the momentum equation.
+      .. math::
+
+         p_* = \max\left(p_\mathrm{floor},
+           \frac{C_R p_L + C_L p_R + C_L C_R (u_L-u_R)}
+                {C_L+C_R}\right).
+
+      When the floor ``castro.small_pres`` is inactive, the sampled
+      state gives the standard HLLC Euler fluxes for the same input
+      states and wave speeds. The floor can change the momentum
+      jump in strong expansions.
+
+      The total energy jump uses this same pressure. Subtracting the
+      kinetic energy gives the sampled :math:`\rho e`. Recomputing the
+      pressure from this energy with the EOS would change the flux.
+      The auxiliary internal energy equation advects the sampled
+      :math:`\rho e` and includes pressure work separately.
+
+      With HLLC, CTU includes waves traveling away from each face
+      following `Stone et al. (2008), Eqs. 44–45 and §4.2.3, step 10
+      <https://arxiv.org/pdf/0804.0402#page=7>`_. PLM uses the local
+      limited slope. PPM retains the parabolic integrals for incoming
+      waves and uses the difference between the two reconstructed edge
+      values in the same cell for the outgoing correction.
 
    The default is to use the solver based on an unpublished Colella,
    Glaz, & Ferguson manuscript (it also appears in :cite:`pember:1996`),

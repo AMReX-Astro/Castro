@@ -412,12 +412,6 @@ Castro::read_params ()
     }
 #endif
 
-#if AMREX_SPACEDIM == 1
-    if (riemann_solver > 1) {
-        amrex::Error("ERROR: HLLC not implemented for 1-d");
-    }
-#endif
-
 #ifndef SHOCK_VAR
    if (disable_shock_burning != 0) {
        amrex::Error("ERROR: disable_shock_burning requires compiling with USE_SHOCK_VAR=TRUE");

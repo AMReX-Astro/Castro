@@ -201,6 +201,15 @@ Castro::trace_plm(const Box& bx, const int idir,
     e[1] = un;
     e[2] = un + cc;
 
+    // Stone et al. (2008), Eqs. 44–45.  For HLLC, include waves
+    // traveling away from each face.  For PLM the correction uses
+    // exactly the same limited slope as the incoming waves,
+    //
+    //   ½ (Δt/Δx) (λ_ref − λ) (l · Δq) r.
+    //
+    // Thus we can simply remove the sign restriction for HLLC.
+    const bool hllc = castro::riemann_solver == 2;
+
     // construct the right state on the i interface
 
     Real ref_fac = 0.5_rt*(1.0_rt + dtdL*amrex::min(e[0], 0.0_rt));
@@ -213,8 +222,8 @@ Castro::trace_plm(const Box& bx, const int idir,
 
     // this is -(1/2) ( 1 + dt/dx lambda) (l . dq) r
     Real trace_fac0 = 0.0_rt; //  FOURTH*dtdx*(e(1) - e(1))*(1.0_rt - sign(1.0_rt, e(1)))
-    Real trace_fac1 = 0.25_rt*dtdL*(e[0] - e[1])*(1.0_rt - std::copysign(1.0_rt, e[1]));
-    Real trace_fac2 = 0.25_rt*dtdL*(e[0] - e[2])*(1.0_rt - std::copysign(1.0_rt, e[2]));
+    Real trace_fac1 = 0.25_rt*dtdL*(e[0] - e[1])*(hllc ? 2.0_rt : 1.0_rt - std::copysign(1.0_rt, e[1]));
+    Real trace_fac2 = 0.25_rt*dtdL*(e[0] - e[2])*(hllc ? 2.0_rt : 1.0_rt - std::copysign(1.0_rt, e[2]));
 
     Real apright = trace_fac2*alphap;
     Real amright = trace_fac0*alpham;
@@ -256,8 +265,8 @@ Castro::trace_plm(const Box& bx, const int idir,
     p_ref = p + ref_fac*dq[IEIGN_P];
     rhoe_ref = rhoe + ref_fac*dq[IEIGN_RE];
 
-    trace_fac0 = 0.25_rt*dtdL*(e[2] - e[0])*(1.0_rt + std::copysign(1.0_rt, e[0]));
-    trace_fac1 = 0.25_rt*dtdL*(e[2] - e[1])*(1.0_rt + std::copysign(1.0_rt, e[1]));
+    trace_fac0 = 0.25_rt*dtdL*(e[2] - e[0])*(hllc ? 2.0_rt : 1.0_rt + std::copysign(1.0_rt, e[0]));
+    trace_fac1 = 0.25_rt*dtdL*(e[2] - e[1])*(hllc ? 2.0_rt : 1.0_rt + std::copysign(1.0_rt, e[1]));
     trace_fac2 = 0.0_rt; //  FOURTH*dtdx*(e(3) - e(3))*(1.0_rt + sign(1.0_rt, e(3)))
 
     Real apleft = trace_fac2*alphap;
@@ -371,12 +380,12 @@ Castro::trace_plm(const Box& bx, const int idir,
           (idir == 1 && j >= vlo[1]) ||
           (idir == 2 && k >= vlo[2])) {
 
-        Real spzero = un >= 0.0_rt ? -1.0_rt : un*dtdL;
+        Real spzero = !hllc && un >= 0.0_rt ? -1.0_rt : un*dtdL;
         qp(i,j,k,n) = s[i0] + 0.5_rt*(-1.0_rt - spzero)*dX;
       }
 
       // Left state
-      Real spzero = un >= 0.0_rt ? un*dtdL : 1.0_rt;
+      Real spzero = hllc || un >= 0.0_rt ? un*dtdL : 1.0_rt;
       Real acmpleft = 0.5_rt*(1.0_rt - spzero )*dX;
 
       if (idir == 0 && i <= vhi[0]) {
