@@ -6,6 +6,17 @@
 #include <rad_util.H>
 #include <filt_prim.H>
 
+#include <opacity.H>
+
+#include <format>
+#include <iostream>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+using namespace amrex;
+
 // Problem hooks may opt in to the parameter snapshot.
 template <typename... Args>
 AMREX_GPU_DEVICE AMREX_INLINE
@@ -17,18 +28,6 @@ void call_filt_prim(castro_values const& cp, Args const&... args)
         filt_prim(args...);
     }
 }
-
-
-#include <opacity.H>
-
-#include <format>
-#include <iostream>
-
-#ifdef _OPENMP
-#include <omp.h>
-#endif
-
-using namespace amrex;
 
 Radiation::Solver_Type Radiation::SolverType = Radiation::InvalidSolver;
 
