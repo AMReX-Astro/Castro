@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+  * Use a single GPU stream and skip implicit synchronizations in the
+    Poisson gravity solve by default. Set `gravity.mlmg_no_gpu_sync = 0`
+    to restore the previous behavior (PR number pending).
+
   * Check the CFL condition using each updated true SDC node, including
     the final state of the step (#3400, PR number pending).
 
