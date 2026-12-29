@@ -73,12 +73,14 @@ Castro::apply_sponge(const Box& bx,
                      Array4<Real> const& source,
                      Real dt) {
 
+  const auto& castro = params.castro;
+
   // alpha is a dimensionless measure of the timestep size; if
   // sponge_timescale < dt, then the sponge will have a larger effect,
   // and if sponge_timescale > dt, then the sponge will have a diminished effect.
   Real alpha;
-  if (params.castro.sponge_timescale > 0.0_rt) {
-    alpha = dt / params.castro.sponge_timescale;
+  if (castro.sponge_timescale > 0.0_rt) {
+    alpha = dt / castro.sponge_timescale;
   } else {
     alpha = 0.0_rt;
   }

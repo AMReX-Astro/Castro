@@ -5,17 +5,6 @@
 #include <AMReX_ParmParse.H>
 #include <castro_limits.H>
 
-#ifdef DIFFUSION
-#include <diffusion_params.H>
-#endif
-#ifdef GRAVITY
-#include <gravity_params.H>
-#endif
-#ifdef RADIATION
-#include <radsolve_params.H>
-#include <radiation_params.H>
-#endif
-
 ///
 /// Initialize all of the runtime parameters defined in _cpp_parameters
 /// regardless of the namespace

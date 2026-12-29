@@ -6,17 +6,10 @@
 #include <state_indices.H>
 
 // runtime parameters
-#include <castro_params.H>
 #include <prob_parameters.H>
 #include <Castro_io.H>
 #include <Castro_util.H>
 #include <timestep.H>
-
-using namespace castro;
-
-#ifdef AMREX_PARTICLES
-#include <particles_params.H>
-#endif
 
 #include <fundamental_constants.H>
 

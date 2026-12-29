@@ -61,14 +61,12 @@ $(CASTRO_AUTO_SOURCE_DIR)/prob_parameters.H: $(wildcard $(PROB_PARAMETERS))
 # Castro C++ parameters
 #------------------------------------------------------------------------------
 
-CEXE_headers += castro_params.H
+CEXE_headers += params_type.H
 
 # for dependency resolution
-AUTO_BUILD_SOURCES += $(CASTRO_AUTO_SOURCE_DIR)/castro_params.H
+AUTO_BUILD_SOURCES += $(CASTRO_AUTO_SOURCE_DIR)/params_type.H
 
 CPP_PARAMETERS := $(TOP)/Source/driver/_cpp_parameters
-
-$(CASTRO_AUTO_SOURCE_DIR)/runtime_params.cpp: $(CASTRO_AUTO_SOURCE_DIR)/castro_params.H
 
 STRUCT_USE_CASTRO_CLASS ?= TRUE
 PARSE_ARGS :=
@@ -76,12 +74,12 @@ ifneq ($(STRUCT_USE_CASTRO_CLASS), TRUE)
    PARSE_ARGS += --without-castro-class
 endif
 
-$(CASTRO_AUTO_SOURCE_DIR)/castro_params.H: $(CPP_PARAMETERS)
+$(CASTRO_AUTO_SOURCE_DIR)/params_type.H: $(CPP_PARAMETERS) $(TOP)/Source/driver/parse_castro_params.py
 	@if [ ! -d $(CASTRO_AUTO_SOURCE_DIR) ]; then mkdir -p $(CASTRO_AUTO_SOURCE_DIR); fi
 	PYTHONPATH=$(MICROPHYSICS_HOME)/util/build_scripts $(TOP)/Source/driver/parse_castro_params.py $(PARSE_ARGS) -o $(CASTRO_AUTO_SOURCE_DIR) $(CPP_PARAMETERS)
 
 # for debugging
-test_cxx_params: $(CASTRO_AUTO_SOURCE_DIR)/castro_params.H
+test_cxx_params: $(CASTRO_AUTO_SOURCE_DIR)/params_type.H
 
 #------------------------------------------------------------------------------
 # state variable info

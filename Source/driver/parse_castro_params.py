@@ -1,15 +1,11 @@
 #!/usr/bin/env python
 
-"""This script parses the list of C++ runtime parameters and writes
-the necessary header and source files to make them available in
-Castro's C++ routines.  They are available in 2 ways: as global
-parameter and in the form of a single struct.
+"""Generate the host parameter struct and per-namespace numeric snapshots.
+The query and job_info headers both access the owning struct.
 
 parameters have the format:
 
-  name  type  default  [ifdef]  [struct_only]
-
-Append struct_only after migrating all uses of a parameter to the struct.
+  name  type  default  [ifdef]
 
 the first three (name, type, default) are mandatory:
 
@@ -38,21 +34,8 @@ Note: categories listed in the input file aren't used for code generation
 but are used for the documentation generation
 
 
-For a namespace, name, we write out:
-
-  -- name_params.H  (for castro, included in Castro.H):
-     sets up the namespace and extern parameters
-
-  -- name_queries.H  (for castro, included in Castro.cpp):
-     does the parmparse query to override the default in C++
-
-  -- name_job_info_tests.H
-     this tests the current value against the default and outputs
-     into a file
-
-  -- runtime_params.cpp
-     has the actual definition of the variables (without extern)
-
+The generated files are <struct_name>_type.H and, for each namespace,
+<name>_queries.H and <name>_job_info_tests.H.
 """
 
 import argparse
@@ -100,10 +83,6 @@ def read_param_file(infile):
         # single word or a pair in parentheses like "(a, b)"
         fields = re.findall(r'[\w\"\+\.-]+|\([\w+\.-]+\s*,\s*[\w\+\.-]+\)', line)
 
-        struct_only = len(fields) > 3 and fields[-1] == "struct_only"
-        if struct_only:
-            fields.pop()
-
         name = fields[0]
         if name[0] == "(":
             name, cpp_var_name = re.findall(r"\w+", name)
@@ -131,20 +110,15 @@ def read_param_file(infile):
                                namespace=namespace,
                                debug_default=debug_default,
                                ifdef=ifdef))
-        params[-1].struct_only = struct_only
 
 
     return params
 
 def write_headers_and_source(params, out_directory, struct_name, without_castro_class):
 
-    # output
-
-    # Migrated controls have one storage location, including for job_info.
     owner = struct_name if without_castro_class else f"Castro::{struct_name}"
     for p in params:
-        if p.struct_only:
-            p.nm_pre = f"{owner}.{p.namespace}."
+        p.nm_pre = f"{owner}.{p.namespace}."
 
     # find all the namespaces
     namespaces = sorted({q.namespace for q in params})
@@ -155,120 +129,22 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
         # sort by repr since None may be present
         ifdefs = sorted({q.ifdef for q in params_nm}, key=repr)
 
-        # write name_params.H
-        try:
-            cp = open(f"{out_directory}/{nm}_params.H", "w", encoding="UTF-8")
-        except OSError:
-            sys.exit(f"unable to open {nm}_params.H for writing")
-
-        cp.write(CWARNING)
-        cp.write(f"#ifndef {nm.upper()}_PARAMS_H\n")
-        cp.write(f"#define {nm.upper()}_PARAMS_H\n")
-
-        cp.write("\n")
-        cp.write(f"namespace {nm} {{\n")
-
-        for ifdef in ifdefs:
-            if ifdef is None:
-                for p in [q for q in params_nm if q.ifdef is None]:
-                    if not p.struct_only:
-                        cp.write(p.get_declare_string(with_extern=True))
-            else:
-                cp.write(f"#ifdef {ifdef}\n")
-                for p in [q for q in params_nm if q.ifdef == ifdef]:
-                    if not p.struct_only:
-                        cp.write(p.get_declare_string(with_extern=True))
-                cp.write("#endif\n")
-        cp.write("}\n\n")
-        cp.write("#endif\n")
-        cp.close()
-
-        # write name_queries.H
-        try:
-            cq = open(f"{out_directory}/{nm}_queries.H", "w", encoding="UTF-8")
-        except OSError:
-            sys.exit(f"unable to open {nm}_queries.H for writing")
-
-        cq.write(CWARNING)
-
-        class_name = "Castro"
-        if without_castro_class:
-            class_name = None
-
-        for ifdef in ifdefs:
-            if ifdef is None:
-                for p in [q for q in params_nm if q.ifdef is None]:
-                    cq.write(p.get_default_string())
-                    cq.write(p.get_query_string())
-                    if not p.struct_only:
-                        cq.write(p.get_query_struct_string(struct_name=struct_name, class_name=class_name))
-                    cq.write("\n")
-            else:
-                cq.write(f"#ifdef {ifdef}\n")
-                for p in [q for q in params_nm if q.ifdef == ifdef]:
-                    cq.write(p.get_default_string())
-                    cq.write(p.get_query_string())
-                    if not p.struct_only:
-                        cq.write(p.get_query_struct_string(struct_name=struct_name, class_name=class_name))
-                    cq.write("\n")
-                cq.write("#endif\n")
-            cq.write("\n")
-        cq.close()
-
-        # write the job info tests
-        try:
-            jo = open(f"{out_directory}/{nm}_job_info_tests.H", "w", encoding="UTF-8")
-        except OSError:
-            sys.exit(f"unable to open {nm}_job_info_tests.H")
-
-        for ifdef in ifdefs:
-            if ifdef is None:
-                for p in [q for q in params_nm if q.ifdef is None]:
-                    jo.write(p.get_job_info_test())
-            else:
-                jo.write(f"#ifdef {ifdef}\n")
-                for p in [q for q in params_nm if q.ifdef == ifdef]:
-                    jo.write(p.get_job_info_test())
-                jo.write("#endif\n")
-
-        jo.close()
-
-    # write a single C++ source file that actually defines the parameters
-    # (one file for all namespaces)
-    try:
-        pf = open(f"{out_directory}/runtime_params.cpp", "w", encoding="UTF-8")
-    except OSError:
-        sys.exit(f"unable to open runtime_params.cpp")
-
-    pf.write("#include <AMReX_REAL.H>\n")
-    pf.write("#include <AMReX_Gpu.H>\n")
-    pf.write("#include <castro_limits.H>\n\n")
-
-    for nm in namespaces:
-        pf.write(f"#include <{nm}_params.H>\n")
-    pf.write("\n")
-
-    for nm in namespaces:
-        params_nm = [q for q in params if q.namespace == nm]
-        # sort by repr since None may be present
-        ifdefs = sorted({q.ifdef for q in params_nm}, key=repr)
-
-        pf.write(f"namespace {nm} {{\n")
-
-        for ifdef in ifdefs:
-            if ifdef is None:
-                for p in [q for q in params_nm if q.ifdef is None]:
-                    if not p.struct_only:
-                        pf.write(p.get_declare_string())
-            else:
-                pf.write(f"#ifdef {ifdef}\n")
-                for p in [q for q in params_nm if q.ifdef == ifdef]:
-                    if not p.struct_only:
-                        pf.write(p.get_declare_string())
-                pf.write("#endif\n")
-        pf.write("}\n\n")
-
-    pf.close()
+        with open(f"{out_directory}/{nm}_queries.H", "w", encoding="UTF-8") as queries, \
+             open(f"{out_directory}/{nm}_job_info_tests.H", "w", encoding="UTF-8") as job_info:
+            queries.write(CWARNING)
+            for flag in ifdefs:
+                if flag:
+                    queries.write(f"#ifdef {flag}\n")
+                    job_info.write(f"#ifdef {flag}\n")
+                for p in params_nm:
+                    if p.ifdef == flag:
+                        queries.write(p.get_default_string())
+                        queries.write(p.get_query_string())
+                        queries.write("\n")
+                        job_info.write(p.get_job_info_test())
+                if flag:
+                    queries.write("#endif\n")
+                    job_info.write("#endif\n")
 
     # now write a single file that contains all of the parameter structs
     # to minimize padding, we want to sort on type

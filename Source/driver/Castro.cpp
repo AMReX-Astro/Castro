@@ -216,8 +216,6 @@ Castro::read_params ()
     ParmParse pp("castro");
     ParmParse ppa("amr");
 
-    using namespace castro;
-
     // Lagged source prediction needs both full source time levels on restart.
     if (source_term_predictor == 1) {
         dump_old = true;
@@ -523,16 +521,16 @@ Castro::read_params ()
 #endif
 
 #ifdef SPONGE
-    if (do_sponge == 1) {
-        const auto& control = params.castro;
-        if (control.sponge_timescale <= 0.0) {
+    const auto& castro = params.castro;
+    if (castro.do_sponge == 1) {
+        if (castro.sponge_timescale <= 0.0) {
             amrex::Error("If using the sponge, the sponge_timescale must be positive.");
         }
-        if (amrex::max(control.sponge_upper_radius, control.sponge_upper_density, control.sponge_upper_pressure) < 0.0) {
+        if (amrex::max(castro.sponge_upper_radius, castro.sponge_upper_density, castro.sponge_upper_pressure) < 0.0) {
             amrex::Error("If using the sponge, at least one of the upper radius, density, "
                          "or pressure must be non-negative.");
         }
-        if (amrex::max(control.sponge_lower_radius, control.sponge_lower_density, control.sponge_lower_pressure) < 0.0) {
+        if (amrex::max(castro.sponge_lower_radius, castro.sponge_lower_density, castro.sponge_lower_pressure) < 0.0) {
             amrex::Error("If using the sponge, at least one of the lower radius, density, "
                          "or pressure must be non-negative.");
         }
