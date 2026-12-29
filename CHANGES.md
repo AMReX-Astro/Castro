@@ -46,6 +46,8 @@
   * document side-effect in `do_sdc_update` (#3505)
   * add abort if we try to do self-gravity + true-SDC (#3507)
   * fix post-stage CFL violation check (#3510)
+  * fix MOL hybrid-momentum compilation (#3512)
+  * enforce positive cell-center density before species norm (#3513)
 
 * gravity
 
