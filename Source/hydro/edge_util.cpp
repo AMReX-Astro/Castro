@@ -7,12 +7,6 @@ Castro::reset_edge_state_thermo(const Box& bx,
                                 Array4<Real> const& qedge)
 {
 
-    int use_eos = transverse_use_eos;
-    int reset_rhoe = transverse_reset_rhoe;
-
-    Real small_t = small_temp;
-    Real small_p = small_pres;
-
     amrex::ParallelFor(bx,
     [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
@@ -23,12 +17,12 @@ Castro::reset_edge_state_thermo(const Box& bx,
 
         eos_rep_t eos_state;
 
-        if (reset_rhoe == 1) {
+        if (transverse_reset_rhoe == 1) {
             // if we are still negative, then we need to reset
             if (qedge(i,j,k,QREINT) < 0.0_rt) {
 
                 eos_state.rho = qedge(i,j,k,QRHO);
-                eos_state.T = small_t;
+                eos_state.T = small_temp;
                 for (int n = 0; n < NumSpec; ++n) {
                     eos_state.xn[n] = qedge(i,j,k,QFS+n);
                 }
@@ -45,10 +39,10 @@ Castro::reset_edge_state_thermo(const Box& bx,
             }
         }
 
-        if (use_eos == 1) {
+        if (transverse_use_eos == 1) {
             eos_state.rho = qedge(i,j,k,QRHO);
             eos_state.e   = qedge(i,j,k,QREINT) / qedge(i,j,k,QRHO);
-            eos_state.T   = small_t;
+            eos_state.T   = small_temp;
             for (int n = 0; n < NumSpec; ++n) {
                 eos_state.xn[n] = qedge(i,j,k,QFS+n);
             }
@@ -61,7 +55,7 @@ Castro::reset_edge_state_thermo(const Box& bx,
             eos(eos_input_re, eos_state);
 
             qedge(i,j,k,QREINT) = eos_state.e * eos_state.rho;
-            qedge(i,j,k,QPRES) = amrex::max(eos_state.p, small_p);
+            qedge(i,j,k,QPRES) = amrex::max(eos_state.p, small_pres);
         }
 
 #ifdef RADIATION

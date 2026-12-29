@@ -576,7 +576,8 @@ affect their behavior. Additionally, there are some general
 runtime parameters for hydrodynamics:
 
 -  ``castro.do_hydro``: time-advance the fluid dynamical
-   equations (0 or 1; must be set)
+   equations (0 or 1; must be set). Setting this to 0 also disables
+   the centrifugal source term in the hybrid radial momentum equation.
 
 -  ``castro.add_ext_src``: include additional user-specified
    source term (0 or 1; default 0)
@@ -1189,11 +1190,17 @@ spreads out into a disk:
    timesteps, using :math:`64^3` zones.  Notice that the initial torus
    has become disrupted into a disk.
 
-The hybrid momentum algorithm is enabled by setting::
+To build Castro with hybrid momentum support, set the following in
+your ``GNUmakefile`` and rebuild::
 
    USE_HYBRID_MOMENTUM = TRUE
 
-in your ``GNUmakefile``.  With this enabled, we see that the torus remains intact:
+Hybrid momentum advection is off by default. To enable it at runtime,
+add the following to your ``inputs`` file::
+
+   castro.hybrid_hydro = 1
+
+With hybrid momentum advection enabled, the torus remains largely intact.
 
 .. figure:: rotating_torus_hybrid_00200_density.png
    :alt: rotating torus with hybrid momentum
