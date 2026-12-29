@@ -1,5 +1,5 @@
 // This sets up the Gresho vortex problem as described in
-// Miczek, Roeple, and Edelmann 2015
+// Miczek, Röpke, and Edelmann (2015), A&A 576, A50, Section 4.
 //
 // By choosing the reference pressure, p0, we can specify the
 // Mach number
@@ -41,18 +41,24 @@ void problem_initialize_state_data (int i, int j, int k,
     Real u_phi;
     Real p;
 
+    // The dimensionless velocity profile below gives a physical speed
+    // q_r u_phi.  Radial balance dp/dr = rho0 (q_r u_phi)^2 / r therefore
+    // scales the pressure variation in Eq. (13) by rho0 q_r^2.
+    // problem::p0 is already dimensional (see problem_initialize.H).
+    const Real p_scale = problem::rho0 * amrex::Math::powi<2>(problem::q_r);
+
     if (r < 0.2_rt) {
         u_phi = 5.0_rt * r;
-        p = problem::p0 + 12.5_rt * r * r;
+        p = problem::p0 + p_scale * 12.5_rt * r * r;
 
     } else if (r < 0.4_rt) {
         u_phi = 2.0_rt - 5.0_rt * r;
-        p = problem::p0 + 12.5_rt * r * r + 4.0_rt *
-            (1.0_rt - 5.0_rt * r - std::log(0.2_rt) + std::log(r));
+        p = problem::p0 + p_scale * (12.5_rt * r * r + 4.0_rt *
+            (1.0_rt - 5.0_rt * r - std::log(0.2_rt) + std::log(r)));
 
     } else {
         u_phi = 0.0_rt;
-        p = problem::p0 - 2.0_rt + 4.0_rt * std::log(2.0_rt);
+        p = problem::p0 + p_scale * (-2.0_rt + 4.0_rt * std::log(2.0_rt));
     }
 
     reint = p / (eos_rp::eos_gamma - 1.0_rt);
