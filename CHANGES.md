@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Compute hybrid momenta in physical ghost cells from the Cartesian
+    boundary conditions (PR number pending).
+
   * Avoid host reads of managed runtime parameters between GPU kernel
     launches in hydrodynamics and initialization (#2685, #3518).
 

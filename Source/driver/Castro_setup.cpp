@@ -474,8 +474,7 @@ Castro::variableSetUp ()
   bcs[UML] = bc;
   name[UML] = "lmom";
 
-  set_scalar_bc(bc, phys_bc);
-  bcs[UMP] = bc;
+  bcs[UMP] = bcs[UMZ];
   name[UMP] = "pmom";
 
 #endif
