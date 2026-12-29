@@ -1189,11 +1189,17 @@ spreads out into a disk:
    timesteps, using :math:`64^3` zones.  Notice that the initial torus
    has become disrupted into a disk.
 
-The hybrid momentum algorithm is enabled by setting::
+To build Castro with hybrid momentum support, set the following in
+your ``GNUmakefile`` and rebuild::
 
    USE_HYBRID_MOMENTUM = TRUE
 
-in your ``GNUmakefile``.  With this enabled, we see that the torus remains intact:
+Hybrid momentum advection is off by default. To enable it at runtime,
+add the following to your ``inputs`` file::
+
+   castro.hybrid_hydro = 1
+
+With hybrid momentum advection enabled, the torus remains largely intact.
 
 .. figure:: rotating_torus_hybrid_00200_density.png
    :alt: rotating torus with hybrid momentum

@@ -1303,11 +1303,17 @@ timesteps, using <span class="math notranslate nohighlight">\(64^3\)</span> zone
 has become disrupted into a disk.</span><a class="headerlink" href="#id24" title="Link to this image"></a></p>
 </figcaption>
 </figure>
-<p>The hybrid momentum algorithm is enabled by setting:</p>
+<p>To build Castro with hybrid momentum support, set the following in
+your <code class="docutils literal notranslate"><span class="pre">GNUmakefile</span></code> and rebuild:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">USE_HYBRID_MOMENTUM</span> <span class="o">=</span> <span class="n">TRUE</span>
 </pre></div>
 </div>
-<p>in your <code class="docutils literal notranslate"><span class="pre">GNUmakefile</span></code>.  With this enabled, we see that the torus remains intact:</p>
+<p>Hybrid momentum advection is off by default. To enable it at runtime,
+add the following to your <code class="docutils literal notranslate"><span class="pre">inputs</span></code> file:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">castro</span><span class="o">.</span><span class="n">hybrid_hydro</span> <span class="o">=</span> <span class="mi">1</span>
+</pre></div>
+</div>
+<p>With hybrid momentum advection enabled, the torus remains largely intact.</p>
 <figure class="align-default" id="id25">
 <img alt="rotating torus with hybrid momentum" src="_images/rotating_torus_hybrid_00200_density.png" />
 <figcaption>
