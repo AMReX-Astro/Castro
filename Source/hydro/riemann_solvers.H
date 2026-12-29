@@ -4,6 +4,7 @@
 #include <Castro_util.H>
 #include <riemann_type.H>
 #include <riemann_2shock_solvers.H>
+#include <HLL_solvers.H>
 #ifdef HYBRID_MOMENTUM
 #include <hybrid.H>
 #endif
@@ -165,6 +166,9 @@ compute_flux_q(const int i, const int j, const int k, const int idir,
         }
 
         qgdnv(i,j,k,QTEMP) = 0.0_rt;
+#ifdef TRUE_SDC
+        qgdnv(i,j,k,QGC) = qint.gamc;
+#endif
 
 #ifdef RADIATION
         qgdnv(i,j,k,QPRES) = qint.p_g;
@@ -329,6 +333,10 @@ riemann_state(const int i, const int j, const int k, const int idir,
 
 #ifndef RADIATION
       TwoShock::riemanncg(ql, qr, raux, qint);
+
+  } else if (riemann_solver == 2) {
+      HLL::HLLC(ql, qr, qint);
+      qint.un *= raux.bnd_fac;
 #endif
 
 #ifndef AMREX_USE_GPU

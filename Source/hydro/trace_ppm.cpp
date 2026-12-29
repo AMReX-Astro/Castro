@@ -218,6 +218,8 @@ Castro::trace_ppm(const Box& bx,
     ppm_reconstruct(s, flat, sm, sp);
     ppm_int_profile(sm, sp, s[i0], un, cc, dtdL, Ip_rho, Im_rho);
 
+    const Real delta_rho = sp - sm;
+
     // reconstruct normal velocity
 
     Real Ip_un_0;
@@ -229,6 +231,8 @@ Castro::trace_ppm(const Box& bx,
     ppm_reconstruct(s, flat, sm, sp);
     ppm_int_profile_single(sm, sp, s[i0], un-cc, dtdL, Ip_un_0, Im_un_0);
     ppm_int_profile_single(sm, sp, s[i0], un+cc, dtdL, Ip_un_2, Im_un_2);
+
+    const Real delta_un = sp - sm;
 
     // reconstruct pressure
 
@@ -275,6 +279,9 @@ Castro::trace_ppm(const Box& bx,
         ppm_int_profile(sm, sp, s[i0], un, cc, dtdL, Ip_p, Im_p);
     }
 
+    // In well-balanced mode this is the jump in perturbational pressure.
+    const Real delta_p = sp - sm;
+
     // reconstruct rho e
 
     Real Ip_rhoe[3];
@@ -283,6 +290,37 @@ Castro::trace_ppm(const Box& bx,
     load_stencil(q_arr, idir, i, j, k, QREINT, s);
     ppm_reconstruct(s, flat, sm, sp);
     ppm_int_profile(sm, sp, s[i0], un, cc, dtdL, Ip_rhoe, Im_rhoe);
+
+    const Real delta_rhoe = sp - sm;
+
+    // Stone et al. (2008), §4.2.3, step 10.  HLL fluxes can depend on
+    // both predicted states even for a wave moving away from the face.
+    // Keep the incoming PPM integrals.  For an outgoing wave add
+    //
+    //   ½ (Δt/Δx) (λ_ref − λ) (l · Δq) r
+    //
+    // to the reference state, with Δq = q₊ − q₋ from this cell (Eq. 47).
+    // The reference speeds are u−c on the left and u+c on the right.
+    // Thus the factors for the contact are ∓½ c Δt/Δx and those for
+    // the opposite acoustic wave are twice as large.
+    const bool hllc = castro::riemann_solver == 2;
+    const Real half_cfl = 0.5_rt * cc * dtdL;
+
+    // Transverse velocities and passives live entirely on the u wave.
+    // Their projection is the identity, so apply the correction directly.
+    auto trace_contact = [=] (Real qm_edge, Real qp_edge, Real q0,
+                              Real& Ip, Real& Im) {
+        if (hllc) {
+            Real plus[3];
+            Real minus[3];
+            ppm_int_profile(qm_edge, qp_edge, q0, un, cc, dtdL, plus, minus);
+            const Real correction = half_cfl * (qp_edge - qm_edge);
+            Ip = un < 0.0_rt ? plus[2] + correction : plus[1];
+            Im = un > 0.0_rt ? minus[0] - correction : minus[1];
+        } else {
+            ppm_int_profile_single(qm_edge, qp_edge, q0, un, dtdL, Ip, Im);
+        }
+    };
 
     // reconstruct transverse velocities
 
@@ -293,11 +331,11 @@ Castro::trace_ppm(const Box& bx,
 
     load_stencil(q_arr, idir, i, j, k, QUT, s);
     ppm_reconstruct(s, flat, sm, sp);
-    ppm_int_profile_single(sm, sp, s[i0], un, dtdL, Ip_ut_1, Im_ut_1);
+    trace_contact(sm, sp, s[i0], Ip_ut_1, Im_ut_1);
 
     load_stencil(q_arr, idir, i, j, k, QUTT, s);
     ppm_reconstruct(s, flat, sm, sp);
-    ppm_int_profile_single(sm, sp, s[i0], un, dtdL, Ip_utt_1, Im_utt_1);
+    trace_contact(sm, sp, s[i0], Ip_utt_1, Im_utt_1);
 
     // gamma_c
 
@@ -448,8 +486,6 @@ Castro::trace_ppm(const Box& bx,
 
     // do the passives separately
 
-    // the passive stuff is the same regardless of the tracing
-
     Real Ip_passive;
     Real Im_passive;
 
@@ -460,22 +496,13 @@ Castro::trace_ppm(const Box& bx,
 
         load_passive_stencil(U_arr, rho_inv_arr, idir, i, j, k, nc, s);
         ppm_reconstruct(s, flat, sm, sp);
-        ppm_int_profile_single(sm, sp, s[i0], un, dtdL, Ip_passive, Im_passive);
+        trace_contact(sm, sp, s[i0], Ip_passive, Im_passive);
 
         // Plus state on face i
 
         if ((idir == 0 && i >= vlo[0]) ||
             (idir == 1 && j >= vlo[1]) ||
             (idir == 2 && k >= vlo[2])) {
-
-            // We have
-            //
-            // q_l = q_ref - Proj{(q_ref - I)}
-            //
-            // and Proj{} represents the characteristic projection.
-            // But for these, there is only 1-wave that matters, the u
-            // wave, so no projection is needed.  Since we are not
-            // projecting, the reference state doesn't matter
 
             qp(i,j,k,n) = Im_passive;
         }
@@ -565,6 +592,16 @@ Castro::trace_ppm(const Box& bx,
       alpha0r = un > 0.0_rt ? 0.0_rt : -alpha0r;
       alpha0e_g = un > 0.0_rt ? 0.0_rt : -alpha0e_g;
 
+      // Right state at i−½ (Eq. 45).  The u−c projection already
+      // equals the reference state and needs no correction.
+      if (hllc && un+cc > 0.0_rt) {
+          alphap = -half_cfl * (delta_p*rho_ref_inv*cc_ref_inv + delta_un)*rho_ref*cc_ref_inv;
+          if (un > 0.0_rt) {
+              alpha0r = -half_cfl * (delta_rho - delta_p/csq_ref);
+              alpha0e_g = -half_cfl * (delta_rhoe - delta_p*h_g_ref/csq_ref);
+          }
+      }
+
       // The final interface states are just
       // q_s = q_ref - sum(l . dq) r
       // note that the a{mpz}right as defined above have the minus already
@@ -574,13 +611,6 @@ Castro::trace_ppm(const Box& bx,
                                     rhoe_g_ref + (alphap + alpham)*h_g_ref + alpha0e_g);
       qp(i,j,k,QPRES) = std::max(lsmall_pres, p_m_hse + p_ref + (alphap + alpham)*csq_ref);
 
-      // Transverse velocities -- there's no projection here, so we
-      // don't need a reference state.  We only care about the state
-      // traced under the middle wave
-
-      // Recall that I already takes the limit of the parabola
-      // in the event that the wave is not moving toward the
-      // interface
       qp(i,j,k,QUT) = Im_ut_1 + hdt * Im_src_ut_1;
       qp(i,j,k,QUTT) = Im_utt_1 + hdt * Im_src_utt_1;
 
@@ -636,10 +666,22 @@ Castro::trace_ppm(const Box& bx,
       Real alpha0r = drho - dptot/csq_ref;
       Real alpha0e_g = drhoe_g - dptot*h_g_ref/csq_ref;
 
-      alpham = un-cc > 0.0_rt ? -alpham : 0.0_rt;
+      // A stationary wave has the edge value on both faces for HLLC.
+      const bool trace_m = un-cc > 0.0_rt || (hllc && un == cc);
+      const bool trace_0 = un > 0.0_rt || (hllc && un == 0.0_rt);
+      alpham = trace_m ? -alpham : 0.0_rt;
       alphap = un+cc > 0.0_rt ? -alphap : 0.0_rt;
-      alpha0r = un > 0.0_rt ? -alpha0r : 0.0_rt;
-      alpha0e_g = un > 0.0_rt ? -alpha0e_g : 0.0_rt;
+      alpha0r = trace_0 ? -alpha0r : 0.0_rt;
+      alpha0e_g = trace_0 ? -alpha0e_g : 0.0_rt;
+
+      // Left state at i+½ (Eq. 44), with u+c as the reference speed.
+      if (hllc && un-cc < 0.0_rt) {
+          alpham = half_cfl * (delta_p*rho_ref_inv*cc_ref_inv - delta_un)*rho_ref*cc_ref_inv;
+          if (un < 0.0_rt) {
+              alpha0r = half_cfl * (delta_rho - delta_p/csq_ref);
+              alpha0e_g = half_cfl * (delta_rhoe - delta_p*h_g_ref/csq_ref);
+          }
+      }
 
       // The final interface states are just
       // q_s = q_ref - sum (l . dq) r

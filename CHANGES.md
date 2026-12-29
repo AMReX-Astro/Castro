@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+  * Reformulate HLLC as an approximate-state solver, enable it in 1D
+    and curvilinear geometries, and include outgoing wave corrections
+    in CTU following Stone et al. (2008) (PR number pending).
+
   * Check the CFL condition using each updated true SDC node, including
     the final state of the step (#3400, PR number pending).
 
