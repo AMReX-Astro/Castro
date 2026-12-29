@@ -776,7 +776,8 @@ affect their behavior. Additionally, there are some general
 runtime parameters for hydrodynamics:</p>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">castro.do_hydro</span></code>: time-advance the fluid dynamical
-equations (0 or 1; must be set)</p></li>
+equations (0 or 1; must be set). Setting this to 0 also disables
+the centrifugal source term in the hybrid radial momentum equation.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">castro.add_ext_src</span></code>: include additional user-specified
 source term (0 or 1; default 0)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">castro.do_sponge</span></code>: call the sponge routine
