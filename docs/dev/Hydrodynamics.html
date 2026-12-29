@@ -1283,6 +1283,10 @@ and <span class="math notranslate nohighlight">\((\rho v_z)\)</span>.  This latt
 Cartesian value.  We translate between these sets of momentum throughout the code,
 ultimately doing the conservative update in terms of the cylindrical momentum.  Additional
 source terms appear in this formulation, which are written out in <span class="bibtex-citation" id="id17">[<a class="reference internal" href="zreferences.html#id21" title="Z. D. Byerly, B. Adelstein-Lelbach, J. E. Tohline, and D. C. Marcello. A Hybrid Advection Scheme for Conserving Angular Momentum on a Refined Cartesian Mesh. Astrophysical Journal Supplement Series, 212:23, June 2014. arXiv:1404.5942, doi:10.1088/0067-0049/212/2/23.">26</a>]</span>.</p>
+<p>If a cell center lies on the rotation axis, the radial and azimuthal
+directions are undefined. In that cell Castro keeps the Cartesian
+<span class="math notranslate nohighlight">\(x\)</span> and <span class="math notranslate nohighlight">\(y\)</span> momentum updates and skips the centrifugal
+source in the radial momentum equation.</p>
 <p>At physical boundaries, Castro applies the boundary conditions to the
 Cartesian momenta and then computes the hybrid momenta at each ghost
 cell’s position. Problem-specific boundary routines only need to set
