@@ -659,6 +659,8 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 
 #ifdef HYBRID_MOMENTUM
         auto dx_arr = geom.CellSizeArray();
+        auto const qx_arr = qe[0].const_array();
+        auto const qy_arr = qe[1].const_array();
 
         amrex::ParallelFor(bx,
         [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
