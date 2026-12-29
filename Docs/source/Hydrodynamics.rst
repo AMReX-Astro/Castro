@@ -576,7 +576,8 @@ affect their behavior. Additionally, there are some general
 runtime parameters for hydrodynamics:
 
 -  ``castro.do_hydro``: time-advance the fluid dynamical
-   equations (0 or 1; must be set)
+   equations (0 or 1; must be set). Setting this to 0 also disables
+   the centrifugal source term in the hybrid radial momentum equation.
 
 -  ``castro.add_ext_src``: include additional user-specified
    source term (0 or 1; default 0)
