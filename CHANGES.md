@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+  * Use a single GPU stream and skip implicit synchronizations in the
+    Poisson gravity solve by default. Set `gravity.mlmg_no_gpu_sync = 0`
+    to restore the previous behavior (#3519).
+
+  * Skip the hybrid radial momentum source when hydrodynamics is disabled
+    (PR number pending).
+
   * Avoid host reads of managed runtime parameters between GPU kernel
     launches in hydrodynamics and initialization (#2685, #3518).
 

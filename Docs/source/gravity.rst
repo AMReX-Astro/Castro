@@ -148,6 +148,13 @@ solves:
    for ``rel_tol``, one for each possible level in the
    simulation. This replaces the old parameter ``gravity.ml_tol``.
 
+-  ``gravity.mlmg_no_gpu_sync`` controls GPU execution of the Poisson
+   solve. By default (1), AMReX uses a single GPU stream and skips
+   implicit synchronizations within the solve. This can reduce overhead
+   on coarse multigrid levels. Set this to 0 to restore AMReX's default
+   behavior if your problem benefits from multiple streams. This
+   parameter has no effect on CPU builds.
+
 -  ``gravity.max_multipole_order`` : if ``gravity.gravity_type`` =
    ``PoissonGrav``, this is the max :math:`\ell` value to use for
    multipole BCs (must be :math:`\geq 0`; default: 0)

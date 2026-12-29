@@ -73,7 +73,9 @@ Castro::source_flag(int src)
 
 #ifdef HYBRID_MOMENTUM
     case hybrid_src:
-        return true;
+        // The centrifugal term is part of momentum advection. Applying it
+        // without the hydro fluxes would spuriously change radial momentum.
+        return cp.do_hydro;
 #endif
 
 #ifdef GRAVITY
@@ -320,7 +322,9 @@ Castro::construct_source(int src, MultiFab& source, MultiFab& state_in, Real tim
 
 #ifdef HYBRID_MOMENTUM
     case hybrid_src:
-        construct_old_hybrid_source(source, state_in, time, dt);
+        if (source_flag(src)) {
+            construct_old_hybrid_source(source, state_in, time, dt);
+        }
         break;
 #endif
 
