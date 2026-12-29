@@ -119,7 +119,10 @@ void ca_statefill(Box const& bx, FArrayBox& data,
     const auto geomdata = geom.data();
 
 #ifdef HYBRID_MOMENTUM
-    // Include periodic images so we only modify physical ghost cells.
+    // Ignore periodic directions when testing whether a cell is outside
+    // the domain. For example, if x is periodic and y is reflecting,
+    // recompute hybrid momenta in the y ghost cells, including the
+    // x-y corners, but leave the x-only ghost cells unchanged.
     Box domain = geom.Domain();
     for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
         if (geom.isPeriodic(dir)) {
