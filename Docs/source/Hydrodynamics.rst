@@ -1169,6 +1169,11 @@ Cartesian value.  We translate between these sets of momentum throughout the cod
 ultimately doing the conservative update in terms of the cylindrical momentum.  Additional
 source terms appear in this formulation, which are written out in :cite:`byerly:2014`.
 
+If a cell center lies on the rotation axis, the radial and azimuthal
+directions are undefined. In that cell Castro keeps the Cartesian
+:math:`x` and :math:`y` momentum updates and skips the centrifugal
+source in the radial momentum equation.
+
 At physical boundaries, Castro applies the boundary conditions to the
 Cartesian momenta and then computes the hybrid momenta at each ghost
 cell's position. Problem-specific boundary routines only need to set
