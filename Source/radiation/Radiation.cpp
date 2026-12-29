@@ -17,7 +17,7 @@
 
 using namespace amrex;
 
-// Problem hooks may opt in to the parameter snapshot.
+/// Pass the launch-time snapshot when the problem hook accepts it as its first argument.
 template <typename... Args>
 AMREX_GPU_DEVICE AMREX_INLINE
 void call_filt_prim(castro_values const& cp, Args const&... args)

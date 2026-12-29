@@ -138,6 +138,7 @@ def write_struct(stream, name, fields):
     stream.write(f"static_assert(std::is_trivially_copyable_v<{name}_values>);\n\n")
     stream.write(f"struct {name}_t : {name}_values {{\n")
     write_group(stream, strings, lambda p: p.get_struct_entry())
+    stream.write("    /// Copy the numeric fields for capture by a device lambda.\n")
     stream.write(f"    [[nodiscard]] {name}_values values() const noexcept {{ return *this; }}\n")
     stream.write("};\n\n")
 
@@ -159,6 +160,7 @@ def write_globals(source, out_directory, name, fields):
 
 
 def write_headers_and_source(params, out_directory, struct_name, without_castro_class):
+    """Generate parameter storage, input queries and job_info output for each group."""
     members = {"castro": "cp", "gravity": "gp"}
     owner = "" if without_castro_class else "Castro::"
 

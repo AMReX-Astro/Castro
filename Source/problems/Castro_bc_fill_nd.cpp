@@ -5,7 +5,7 @@
 #include <Castro_generic_fill.H>
 #include <problem_bc_fill.H>
 
-// Problem hooks may opt in to the parameter snapshot.
+/// Pass the launch-time snapshot when the problem hook accepts it as its first argument.
 template <typename... Args>
 AMREX_GPU_DEVICE AMREX_INLINE
 void call_problem_bc_fill(castro_values const& cp, Args const&... args)
