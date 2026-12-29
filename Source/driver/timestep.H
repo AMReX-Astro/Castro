@@ -267,10 +267,6 @@ namespace timestep {
             // dt < 0.5 dx**2 / D
             // where D = k/(rho c_v), and k is the conductivity
 
-            const Real ldiffuse_cutoff_density = castro::diffuse_cutoff_density;
-            const Real lmax_dt = castro::max_dt;
-            const Real lcfl = castro::cfl;
-
             auto r = amrex::ParReduce(TypeList<ReduceOpMin>{}, TypeList<ValLocPair<Real, IntVect>>{}, stateMF,
             [=] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) -> GpuTuple<ValLocPair<Real, IntVect>>
             {
@@ -284,7 +280,7 @@ namespace timestep {
                 const auto coord = geomdata.Coord();
 #endif
 
-                if (ustate(i,j,k,URHO) > ldiffuse_cutoff_density) {
+                if (ustate(i,j,k,URHO) > castro::diffuse_cutoff_density) {
 
                     Real rho_inv = 1.0_rt/ustate(i,j,k,URHO);
 
@@ -334,7 +330,7 @@ namespace timestep {
                     return {ValLocPair<Real, IntVect>{amrex::min(dt1, dt2, dt3), idx}};
 
                 } else {
-                    return {ValLocPair<Real, IntVect>{lmax_dt/lcfl, idx}};
+                    return {ValLocPair<Real, IntVect>{castro::max_dt/castro::cfl, idx}};
                 }
             });
 

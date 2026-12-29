@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Avoid host reads of managed runtime parameters between GPU kernel
+    launches in hydrodynamics and initialization (#2685, PR number pending).
+
   * Check the CFL condition using each updated true SDC node, including
     the final state of the step (#3400, PR number pending).
 
