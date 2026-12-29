@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Compute hybrid momenta in physical ghost cells from the Cartesian
+    boundary conditions (PR number pending).
+
   * Use a single GPU stream and skip implicit synchronizations in the
     Poisson gravity solve by default. Set `gravity.mlmg_no_gpu_sync = 0`
     to restore the previous behavior (#3519).
