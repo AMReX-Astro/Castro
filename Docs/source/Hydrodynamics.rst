@@ -1169,6 +1169,11 @@ Cartesian value.  We translate between these sets of momentum throughout the cod
 ultimately doing the conservative update in terms of the cylindrical momentum.  Additional
 source terms appear in this formulation, which are written out in :cite:`byerly:2014`.
 
+At physical boundaries, Castro applies the boundary conditions to the
+Cartesian momenta and then computes the hybrid momenta at each ghost
+cell's position. Problem-specific boundary routines only need to set
+the Cartesian components of momentum.
+
 The ``rotating_torus`` problem gives a good test for this.  This problem
 originated with :cite:`papaloizoupringle`.  The
 problem is initialized as a torus with constant specific angular

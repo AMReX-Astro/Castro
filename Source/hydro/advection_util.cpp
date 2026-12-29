@@ -709,27 +709,7 @@ Castro::do_enforce_minimum_density(const Box& bx,
       state_arr(i,j,k,UEDEN) = state_arr(i,j,k,UEINT);
 
 #ifdef HYBRID_MOMENTUM
-      GpuArray<Real, 3> loc;
-
-      position(i, j, k, geomdata, loc);
-
-      for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-        loc[dir] -= problem::center[dir];
-      }
-
-      GpuArray<Real, 3> linear_mom;
-
-      for (int dir = 0; dir < 3; ++dir) {
-        linear_mom[dir] = state_arr(i,j,k,UMX+dir);
-      }
-
-      GpuArray<Real, 3> hybrid_mom;
-
-      linear_to_hybrid(loc, linear_mom, hybrid_mom);
-
-      for (int dir = 0; dir < 3; ++dir) {
-        state_arr(i,j,k,UMR+dir) = hybrid_mom[dir];
-      }
+      set_hybrid_momentum(i, j, k, state_arr, geomdata);
 #endif
     }
   });
