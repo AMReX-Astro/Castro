@@ -73,6 +73,8 @@ Castro::source_flag(int src)
 
 #ifdef HYBRID_MOMENTUM
     case hybrid_src:
+        // The centrifugal term is part of momentum advection. Applying it
+        // without the hydro fluxes would spuriously change radial momentum.
         return do_hydro;
 #endif
 
