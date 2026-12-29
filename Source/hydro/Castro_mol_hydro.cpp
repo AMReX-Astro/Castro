@@ -33,7 +33,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 
   const Real strt_time = ParallelDescriptor::second();
 
-  if (cp.verbose && ParallelDescriptor::IOProcessor()) {
+  if (verbose && ParallelDescriptor::IOProcessor()) {
     std::cout << "... construct advection term, SDC iteration: " << sdc_iteration << "; current node: " << current_sdc_node << std::endl;
   }
 
@@ -67,8 +67,8 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
   // A zero weight means this evaluation does not contribute to the saved
   // integral.  The same coefficient applies to the dt-scaled radial pressure.
   Real stage_weight = 0.0_rt;
-  if (cp.time_integration_method == SpectralDeferredCorrections) {
-      const int last_iteration = cp.sdc_order + cp.sdc_extra - 1;
+  if (time_integration_method == SpectralDeferredCorrections) {
+      const int last_iteration = sdc_order + sdc_extra - 1;
       const int m = current_sdc_node;
 
       // dt_sdc contains node times normalized to the full timestep.
@@ -130,7 +130,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
     MultiFab& old_source = get_old_data(Source_Type);
 
     // The fourth order stuff cannot do tiling because of the Laplacian corrections
-    for (MFIter mfi(S_new, (cp.sdc_order == 4) ? no_tile_size : hydro_tile_size); mfi.isValid(); ++mfi)
+    for (MFIter mfi(S_new, (sdc_order == 4) ? no_tile_size : hydro_tile_size); mfi.isValid(); ++mfi)
       {
         const Box& bx  = mfi.tilebox();
 
@@ -243,7 +243,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
         auto avis_arr = avis.array();
 
 #ifndef AMREX_USE_GPU
-        if (cp.sdc_order == 4) {
+        if (sdc_order == 4) {
 
           // -----------------------------------------------------------------
           // fourth order method
@@ -309,7 +309,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
                                 shk_arr,
                                 idir, true);
 
-            if (cp.do_hydro == 0) {
+            if (do_hydro == 0) {
                 amrex::ParallelFor(ibx[idir], NUM_STATE,
                 [=] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
                 {
@@ -322,7 +322,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
             // add diffusive flux to F(<q>) if needed
             // Note: this can act even if do_hydro = 0
             // operate on ibx[idir]
-            if (cp.diffuse_temp == 1) {
+            if (diffuse_temp == 1) {
               bool is_avg = true;
               fourth_add_diffusive_flux(ibx[idir],
                                         q_arr, QTEMP,
@@ -378,7 +378,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 
             compute_flux_from_q(nbx, q_fc_arr, f_arr, idir);
 
-            if (cp.do_hydro == 0) {
+            if (do_hydro == 0) {
 
               amrex::ParallelFor(nbx, NUM_STATE,
               [=] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
@@ -390,7 +390,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 
 
 #ifdef DIFFUSION
-            if (cp.diffuse_temp == 1) {
+            if (diffuse_temp == 1) {
               // add the diffusive flux to F(q_fc) if needed
               bool is_avg = false;
               fourth_add_diffusive_flux(nbx,
@@ -418,7 +418,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 #endif
 
             // add artificial viscosity
-            if (cp.do_hydro == 1) {
+            if (do_hydro == 1) {
 
               // avisc_coefficient is the coefficient we use.  The
               // McCorquodale & Colella paper suggest alpha = 0.3, but
@@ -427,7 +427,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
               // that value, to allow for adjustments
               const Real alpha = 0.3;
 
-              Real avisc_coeff = alpha * (cp.difmag / 0.1);
+              Real avisc_coeff = alpha * (difmag / 0.1);
 
               auto q_bar_arr = q_bar.array(mfi);
               auto qaux_bar_arr = qaux_bar.array(mfi);
@@ -757,11 +757,11 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 
   BL_PROFILE_VAR_STOP(CA_UMDRV);
 
-  if (cp.print_update_diagnostics) {
+  if (print_update_diagnostics) {
       evaluate_and_print_source_change(A_update, dt, "hydro source");
     }
 
-    if (cp.verbose > 0)
+    if (verbose > 0)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;

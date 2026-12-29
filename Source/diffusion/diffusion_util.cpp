@@ -4,7 +4,7 @@
 
 #include <state_indices.H>
 
-#include <params_type.H>
+#include <castro_params.H>
 #include <eos.H>
 #include <conductivity.H>
 

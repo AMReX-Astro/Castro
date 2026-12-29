@@ -1,7 +1,6 @@
 #ifndef problem_diagnostics_H
 #define problem_diagnostics_H
 
-#include <Castro.H>
 #include <AMReX_REAL.H>
 
 AMREX_INLINE
@@ -63,7 +62,7 @@ Castro::problem_diagnostics ()
 
     if (ParallelDescriptor::IOProcessor()) {
 
-        if (Castro::cp.verbose > 0) {
+        if (verbose > 0) {
             std::cout << '\n';
             std::cout << "TIME= " << time << " FLAME WIDTH = "   << flame_width << '\n';
             std::cout << "TIME= " << time << " FLAME SPEED = "   << flame_speed << '\n';

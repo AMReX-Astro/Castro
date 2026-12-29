@@ -21,7 +21,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
   advance_status status {};
 
-  if (!cp.do_hydro) {
+  if (!do_hydro) {
       return status;
   }
 
@@ -34,7 +34,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
   // this constructs the hydrodynamic source (essentially the flux
   // divergence) using the CTU framework for unsplit hydrodynamics
 
-  if (cp.verbose) {
+  if (verbose) {
       amrex::Print() << "... Entering construct_ctu_hydro_source() on level " << level << std::endl << std::endl;
   }
 
@@ -52,8 +52,8 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
   // Read the current iteration count before launching kernels. Retries
   // can change sdc_iters from the value read at startup.
-  const bool simplified_sdc = cp.time_integration_method == SimplifiedSpectralDeferredCorrections;
-  const bool add_fluxes = !simplified_sdc || sdc_iteration == cp.sdc_iters - 1;
+  const bool simplified_sdc = time_integration_method == SimplifiedSpectralDeferredCorrections;
+  const bool add_fluxes = !simplified_sdc || sdc_iteration == sdc_iters - 1;
 
   MultiFab& S_new = get_new_data(State_Type);
 
@@ -1450,7 +1450,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #ifdef GRAVITY
   // Must define new value of "center" after advecting on the grid
 
-  if (cp.moving_center == 1) {
+  if (moving_center == 1) {
       define_new_center(S_new, time);
   }
 #endif
@@ -1458,17 +1458,17 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
   // Perform reflux (for non-subcycling advances).
 
   if (parent->subcyclingMode() == "None") {
-      if (cp.do_reflux == 1) {
+      if (do_reflux == 1) {
           FluxRegCrseInit();
           FluxRegFineAdd();
       }
   }
 
-  if (cp.verbose) {
+  if (verbose) {
       amrex::Print() << "... Leaving construct_ctu_hydro_source() on level " << level << std::endl << std::endl;
   }
 
-  if (cp.verbose > 0)
+  if (verbose > 0)
     {
       const int IOProc = ParallelDescriptor::IOProcessorNumber();
       amrex::Real run_time = ParallelDescriptor::second() - strt_time;

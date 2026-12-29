@@ -6,7 +6,7 @@
 #include <prob_parameters.H>
 #include <extern_parameters.H>
 #include <global.H>
-#include <params_type.H>
+#include <gravity_params.H>
 #include <problem_util.H>
 
 using namespace amrex;

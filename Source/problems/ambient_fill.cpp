@@ -9,12 +9,12 @@ ambient_denfill(const Box& bx, Array4<Real> const& state,
 
     // Make a copy of the BC that can be passed by value to the ParallelFor.
 
-    if (! Castro::cp.fill_ambient_bc) {
+    if (! castro::fill_ambient_bc) {
         return;
     }
 
     const BCRec bc = bcr[URHO];
-    const int dir = Castro::cp.ambient_fill_dir;
+    const int dir = castro::ambient_fill_dir;
 
     const auto domlo = geom.Domain().loVect3d();
     const auto domhi = geom.Domain().hiVect3d();
@@ -69,12 +69,12 @@ ambient_fill(const Box& bx, Array4<Real> const& state,
     // Make a copy of the BC that can be passed by value to the ParallelFor.
     // even though this fills all components, we only check the density BCs
 
-    if (! Castro::cp.fill_ambient_bc) {
+    if (! castro::fill_ambient_bc) {
         return;
     }
 
     const BCRec bc = bcr[URHO];
-    const int dir = Castro::cp.ambient_fill_dir;
+    const int dir = castro::ambient_fill_dir;
 
     const auto domlo = geom.Domain().loVect3d();
     const auto domhi = geom.Domain().hiVect3d();

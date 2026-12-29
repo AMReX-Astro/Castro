@@ -34,7 +34,7 @@ Castro::construct_new_sponge_source(MultiFab& source, const MultiFab& state_old,
 
     const Real strt_time = ParallelDescriptor::second();
 
-    if (!cp.do_sponge) {
+    if (!do_sponge) {
         return;
     }
 
@@ -48,7 +48,7 @@ Castro::construct_new_sponge_source(MultiFab& source, const MultiFab& state_old,
         apply_sponge(bx, state_new.array(mfi), source.array(mfi), dt);
     }
 
-    if (cp.verbose > 1)
+    if (verbose > 1)
     {
         const int IOProc   = ParallelDescriptor::IOProcessorNumber();
         Real      run_time = ParallelDescriptor::second() - strt_time;
@@ -77,8 +77,8 @@ Castro::apply_sponge(const Box& bx,
   // sponge_timescale < dt, then the sponge will have a larger effect,
   // and if sponge_timescale > dt, then the sponge will have a diminished effect.
   Real alpha;
-  if (cp.sponge_timescale > 0.0_rt) {
-    alpha = dt / cp.sponge_timescale;
+  if (sponge_timescale > 0.0_rt) {
+    alpha = dt / sponge_timescale;
   } else {
     alpha = 0.0_rt;
   }

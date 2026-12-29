@@ -18,10 +18,10 @@ Castro::do_energy_diagnostics()
 {
   int finest_level = parent->finestLevel();
 
-  int v = Castro::cp.verbose;
-  v = (Castro::cp.do_radiation && radiation->verbose > v) ? radiation->verbose : v;
+  int v = verbose;
+  v = (do_radiation && radiation->verbose > v) ? radiation->verbose : v;
 
-  if (Castro::cp.do_radiation && (v > 2 || (level == 0 && v > 0))) {
+  if (do_radiation && (v > 2 || (level == 0 && v > 0))) {
     Real prev_time = state[State_Type].prevTime();
     Real dt = parent->dtLevel(level);
 

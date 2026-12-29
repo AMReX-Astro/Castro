@@ -47,15 +47,15 @@ specific choices of conductivity routines available.
    module in Castro to evolve a radiation field.
 
 Now :math:`\kth` is reset to 0 unless
-:math:`\rho \gt \mathrm{castro.diffuse\_cutoff\_density}`.
-And if :math:`\rho \lt \mathrm{castro.diffuse\_cutoff\_density\_hi}`,
+:math:`\rho \gt \mathrm{castro::diffuse\_cutoff\_density}`.
+And if :math:`\rho \lt \mathrm{castro::diffuse\_cutoff\_density\_hi}`,
 a linear scaling of :math:`\kth` is done as:
 
 .. math::
 
    \kth = \kth \cdot \frac{\rho - \mathtt{castro.diffuse\_cutoff\_density}}{\mathtt{castro.diffuse\_cutoff\_density\_hi} - \mathtt{castro.diffuse\_cutoff\_density}}
 
-Lastly, :math:`\kth` is scaled with ``castro.diffuse_cond_scale_fac``,
+Lastly, :math:`\kth` is scaled with ``castro::diffuse_cond_scale_fac``,
 a runtime parameter controlled by the user.
 
 After obtaining cell-centered :math:`\kth`, we do an average along

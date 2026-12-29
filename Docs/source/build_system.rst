@@ -244,9 +244,10 @@ This is the current build system process.
 
   * Input names such as ``castro.small_dens`` and ``gravity.const_grav``
     are unchanged. In C++ the numeric parameters belong to ``Castro::cp`` and
-    ``Castro::gp``. Inside a Castro member function, use ``cp.small_dens``
-    and ``gp.const_grav``. Make any host-side updates directly on these
-    objects so the next kernel sees the updated values.
+    ``Castro::gp``. Existing host names such as ``castro::small_dens`` and
+    ``gravity::const_grav`` are references to the corresponding fields.
+    Writing through a reference updates the value captured at the next
+    launch. The references are host-only.
 
   * Capture the numeric fields by value when launching a kernel. For
     example, in a Castro member function with gravity enabled:
@@ -266,7 +267,8 @@ This is the current build system process.
     ``cp = Castro::cp`` or ``gp = Castro::gp``.
     The host-only strings ``Castro::job_name``, ``Castro::stopping_criterion_field``
     and ``Castro::gravity_type`` are individual static members generated in
-    ``params_members.H``. Device helpers take the captured values
+    ``params_members.H`` and have the same host aliases as numeric fields.
+    Device helpers take the captured values
     by const reference (``castro_values const& cp`` or
     ``gravity_values const& gp``). The problem hooks
     ``problem_initialize_state_data``, ``problem_bc_fill``,

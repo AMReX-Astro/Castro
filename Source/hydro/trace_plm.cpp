@@ -49,7 +49,7 @@ Castro::trace_plm(const Box& bx, const int idir,
   auto vhi = vbx.hiVect3d();
 
 #ifndef AMREX_USE_GPU
-  if (Castro::cp.ppm_type != 0) {
+  if (ppm_type != 0) {
     std::cout << "Oops -- shouldn't be in tracexy with ppm_type != 0" << std::endl;
     amrex::Error("Error:: trace_3d.f90 :: tracexy");
   }

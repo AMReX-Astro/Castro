@@ -20,7 +20,7 @@ Castro::construct_old_diff_source(MultiFab& source, MultiFab& state_in, Real tim
 
     add_temp_diffusion_to_source(source, state_in, TempDiffTerm, time);
 
-    if (cp.verbose > 1)
+    if (verbose > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -58,7 +58,7 @@ Castro::construct_new_diff_source(MultiFab& source, MultiFab& state_old, MultiFa
 
     add_temp_diffusion_to_source(source, state_old, TempDiffTerm, old_time, mult_factor);
 
-    if (cp.verbose > 1)
+    if (verbose > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -86,11 +86,11 @@ Castro::add_temp_diffusion_to_source (MultiFab& ext_src, MultiFab& state_in, Mul
 
     // Define an explicit temperature update.
     DiffTerm.setVal(0.);
-    if (cp.diffuse_temp == 1) {
+    if (diffuse_temp == 1) {
         getTempDiffusionTerm(t, state_in, DiffTerm);
     }
 
-    if (cp.diffuse_temp == 1) {
+    if (diffuse_temp == 1) {
        MultiFab::Saxpy(ext_src,mult_factor,DiffTerm,0,UEDEN,1,0);  // NOLINT(readability-suspicious-call-argument)
        MultiFab::Saxpy(ext_src,mult_factor,DiffTerm,0,UEINT,1,0);  // NOLINT(readability-suspicious-call-argument)
     }
@@ -164,7 +164,7 @@ Castro::getTempDiffusionTerm (Real time, MultiFab& state_in, MultiFab& TempDiffT
 
    MultiFab CrseTemp;
 
-   if (cp.diffuse_use_amrex_mlmg) {
+   if (diffuse_use_amrex_mlmg) {
 
        if (level > 0) {
            // Fill temperature at next coarser level, if it exists.

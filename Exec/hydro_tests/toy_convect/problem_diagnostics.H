@@ -39,7 +39,7 @@ Castro::problem_diagnostics ()
     }
 
 
-    if (Castro::cp.verbose > 0 && ParallelDescriptor::IOProcessor())
+    if (verbose > 0 && ParallelDescriptor::IOProcessor())
     {
         std::cout << '\n';
         std::cout << "TIME= " << time << " MASS  = "   << mass  << '\n';

@@ -1,7 +1,6 @@
 #ifndef INITIAL_MODEL_H
 #define INITIAL_MODEL_H
 
-#include <Castro.H>
 #include <prob_parameters.H>
 #include <network.H>
 #include <eos.H>
@@ -34,7 +33,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
     // compute the pressure scale height (for an isothermal, ideal-gas
     // atmosphere)
 
-    amrex::Real pres_base = model_params.scale_height * model_params.dens_base * std::abs(Castro::gp.const_grav);
+    amrex::Real pres_base = model_params.scale_height * model_params.dens_base * std::abs(gravity::const_grav);
 
     // create the grid -- cell centers
 
@@ -69,7 +68,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         // initial guess
 
-        amrex::Real temp = Castro::cp.T_guess;
+        amrex::Real temp = T_guess;
 
         eos_t eos_state;
         eos_state.p = pressure;

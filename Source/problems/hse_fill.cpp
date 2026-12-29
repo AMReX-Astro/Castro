@@ -38,7 +38,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].lo(0) == amrex::BCType::ext_dir && lo[0] < domlo[0]) {
 
-        if (Castro::cp.xl_ext_bc_type == EXT_HSE) {
+        if (xl_ext_bc_type == EXT_HSE) {
 
             // we need to integrate in the i direction from adv_lo[0]
             // to domlo[0]-1, but we want that to be handled by a
@@ -238,7 +238,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].hi(0) == amrex::BCType::ext_dir && hi[0] > domhi[0]) {
 
-       if (Castro::cp.xr_ext_bc_type == EXT_HSE) {
+       if (xr_ext_bc_type == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(domhi[0]+1, lo[1], lo[2])),
                     IntVect(AMREX_D_DECL(domhi[0]+1, hi[1], hi[2])));
@@ -434,7 +434,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].lo(1) == amrex::BCType::ext_dir && lo[1] < domlo[1]) {
 
-        if (Castro::cp.yl_ext_bc_type == EXT_HSE) {
+        if (yl_ext_bc_type == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(lo[0], domlo[1]-1, lo[2])),
                     IntVect(AMREX_D_DECL(hi[0], domlo[1]-1, hi[2])));
@@ -628,7 +628,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].hi(1) == amrex::BCType::ext_dir && hi[1] > domhi[1]) {
 
-        if (Castro::cp.yr_ext_bc_type == EXT_HSE) {
+        if (yr_ext_bc_type == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(lo[0], domhi[1]+1, lo[2])),
                     IntVect(AMREX_D_DECL(hi[0], domhi[1]+1, hi[2])));
@@ -823,7 +823,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].lo(2) == amrex::BCType::ext_dir && lo[2] < domlo[2]) {
 
-        if (Castro::cp.zl_ext_bc_type == EXT_HSE) {
+        if (zl_ext_bc_type == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(lo[0], lo[1], domlo[2]-1)),
                     IntVect(AMREX_D_DECL(hi[0], hi[1], domlo[2]-1)));
@@ -1014,7 +1014,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].hi(2) == amrex::BCType::ext_dir && hi[2] > domhi[2]) {
 
-        if (Castro::cp.zr_ext_bc_type == EXT_HSE) {
+        if (zr_ext_bc_type == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(lo[0], lo[1], domhi[2]+1)),
                     IntVect(AMREX_D_DECL(hi[0], hi[1], domhi[2]+1)));

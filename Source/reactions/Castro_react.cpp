@@ -25,7 +25,7 @@ Castro::do_old_reactions (Real time, Real dt) {  // NOLINT(readability-convert-m
     MultiFab& R_old = get_old_data(Reactions_Type);
     MultiFab& R_new = get_new_data(Reactions_Type);
 
-    if (cp.time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
         // The result of the reactions is added directly to Sborder.
         burn_success = react_state(Sborder, R_old, time, 0.5 * dt, 0);
 
@@ -65,9 +65,9 @@ Castro::do_new_reactions (Real time, Real dt)
 #ifdef SIMPLIFIED_SDC
     MultiFab& R_old = get_old_data(Reactions_Type);
 
-    if (cp.time_integration_method == SimplifiedSpectralDeferredCorrections) {
+    if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
 
-        if (cp.do_react) {
+        if (do_react) {
 
             // Do the ODE integration to capture the reaction source terms.
 
@@ -103,7 +103,7 @@ Castro::do_new_reactions (Real time, Real dt)
 
 #else // SIMPLIFIED_SDC
 
-    if (cp.time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
 
         burn_success = react_state(S_new, R_new, time - 0.5 * dt, 0.5 * dt, 1);
 
@@ -139,7 +139,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     // Sanity check: should only be in here if we're doing CTU.
 
-    if (cp.time_integration_method != CornerTransportUpwind) {
+    if (time_integration_method != CornerTransportUpwind) {
         amrex::Error("Strang reactions are only supported for the CTU advance.");
     }
 
@@ -149,7 +149,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     int burn_success = 1;
 
-    if (cp.do_react != 1) {
+    if (do_react != 1) {
 
         // Ensure we always have valid data, even if we don't do the burn.
         r.setVal(0.0, r.nGrow());
@@ -171,7 +171,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     const int ng = s.nGrow();
 
-    if (cp.verbose) {
+    if (verbose) {
         amrex::Print() << "... Entering burner on level " << level << " and doing half-timestep of burning." << std::endl << std::endl;
     }
 
@@ -433,7 +433,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     ParallelDescriptor::ReduceIntMin(burn_success);
 
-    if (cp.print_update_diagnostics) {
+    if (print_update_diagnostics) {
 
         Real e_added = r.sum(0);
 
@@ -443,11 +443,11 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     }
 
-    if (cp.verbose) {
+    if (verbose) {
         amrex::Print() << "... Leaving burner on level " << level << " after completing half-timestep of burning." << std::endl << std::endl;
     }
 
-    if (cp.verbose > 0)
+    if (verbose > 0)
     {
         const int IOProc   = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -495,13 +495,13 @@ Castro::react_state(Real time, Real dt)
 
     // Sanity check: should only be in here if we're doing simplified SDC.
 
-    if (cp.time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
         amrex::Error("This react_state interface is only supported for simplified SDC.");
     }
 
     const Real strt_time = ParallelDescriptor::second();
 
-    if (cp.verbose) {
+    if (verbose) {
         amrex::Print() << "... Entering burner on level " << level << " and doing full timestep of burning." << std::endl << std::endl;
     }
 
@@ -845,7 +845,7 @@ Castro::react_state(Real time, Real dt)
     Real cur_time = get_state_data(Simplified_SDC_React_Type).curTime();
     AmrLevel::FillPatch(*this, SDC_react, SDC_react.nGrow(), cur_time, Simplified_SDC_React_Type, 0, SDC_react.nComp());
 
-    if (cp.print_update_diagnostics) {
+    if (print_update_diagnostics) {
 
         Real e_added = reactions.sum(0);
 
@@ -854,7 +854,7 @@ Castro::react_state(Real time, Real dt)
 
     }
 
-    if (cp.verbose) {
+    if (verbose) {
 
         amrex::Print() << "... Leaving burner on level " << level << " after completing full timestep of burning." << std::endl << std::endl;
 
@@ -892,13 +892,13 @@ Castro::valid_zones_to_burn(const MultiFab& State)
 
     // Check whether we are limiting on either rho or T.
 
-    bool limit_small_rho = cp.react_rho_min >= small;
-    bool limit_large_rho = cp.react_rho_max <= large;
+    bool limit_small_rho = react_rho_min >= small;
+    bool limit_large_rho = react_rho_max <= large;
 
     bool limit_rho = limit_small_rho || limit_large_rho;
 
-    bool limit_small_T = cp.react_T_min >= small;
-    bool limit_large_T = cp.react_T_max <= large;
+    bool limit_small_T = react_T_min >= small;
+    bool limit_large_T = react_T_max <= large;
 
     bool limit_T = limit_small_T || limit_large_T;
 
@@ -984,17 +984,17 @@ Castro::valid_zones_to_burn(const MultiFab& State)
     // and large respectively, so if the limiters
     // are not on, these checks will not be triggered.
 
-    if (largedens >= cp.react_rho_min &&
-        smalldens <= cp.react_rho_max &&
-        large_T >= cp.react_T_min &&
-        small_T <= cp.react_T_max) {
+    if (largedens >= react_rho_min &&
+        smalldens <= react_rho_max &&
+        large_T >= react_T_min &&
+        small_T <= react_T_max) {
         return true;
     }
 
     // If we got to this point, we did not survive the limiters,
     // so there are no zones to burn.
 
-    if (cp.verbose > 1) {
+    if (verbose > 1) {
         amrex::Print() << "  No valid zones to burn, skipping react_state()." << std::endl;
     }
 

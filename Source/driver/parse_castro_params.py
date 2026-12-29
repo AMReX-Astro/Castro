@@ -138,26 +138,37 @@ def write_struct(stream, name, fields):
     stream.write(f"static_assert(std::is_trivially_copyable_v<{name}_values>);\n\n")
 
 
-def write_globals(source, out_directory, name, fields):
-    """Keep the namespace API for groups that still use managed globals."""
+def write_globals(source, out_directory, name, fields, member=None, owner="Castro::"):
+    """Expose struct fields as host references and leave other groups managed."""
+    def declaration(p, external=False):
+        """Declare a host alias or bind it to the parameter's only storage."""
+        if member is None:
+            return p.get_declare_string(with_extern=external)
+        var = p.cpp_var_name
+        alias = f"{p.get_cxx_decl()}& {var}"
+        if external:
+            return f"extern {alias};\n"
+        prefix = "" if p.dtype == "string" else f"{member}."
+        return f"{alias} = {owner}{prefix}{var};\n"
+
     with open(f"{out_directory}/{name}_params.H", "w", encoding="UTF-8") as header:
         header.write(CWARNING)
         header.write("#pragma once\n#include <AMReX_REAL.H>\n#include <AMReX_Gpu.H>\n")
         header.write("#include <castro_limits.H>\n#include <string>\n\n")
         header.write(f"namespace {name} {{\n")
-        write_group(header, fields, lambda p: p.get_declare_string(with_extern=True))
+        write_group(header, fields, lambda p: declaration(p, external=True))
         header.write("}\n")
 
     source.write(f"#include <{name}_params.H>\n")
     source.write(f"namespace {name} {{\n")
-    write_group(source, fields, lambda p: p.get_declare_string())
+    write_group(source, fields, declaration)
     source.write("}\n\n")
 
 
 def write_headers_and_source(params, out_directory, struct_name, without_castro_class):
     """Generate parameter storage, input queries and job_info output for each group."""
     members = {"castro": "cp", "gravity": "gp"}
-    owner = "" if without_castro_class else "Castro::"
+    owner = "::" if without_castro_class else "Castro::"
 
     storage = "inline " if without_castro_class else "inline static "
     with open(f"{out_directory}/{struct_name}_members.H", "w", encoding="UTF-8") as declarations, \
@@ -169,18 +180,16 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
         types.write("#include <string>\n#include <type_traits>\n\n")
         types.write('using amrex::literals::operator""_rt;\n\n')
         source.write(CWARNING)
+        source.write("#include <struct_params.H>\n" if without_castro_class else "#include <Castro.H>\n")
 
         for name in sorted({p.namespace for p in params}):
             fields = [p for p in params if p.namespace == name]
             if name in members:
-                for p in fields:
-                    p.nm_pre = owner if p.dtype == "string" else f"{owner}{members[name]}."
                 declarations.write(f"{storage}{name}_values {members[name]};\n")
                 strings = [p for p in fields if p.dtype == "string"]
                 write_group(declarations, strings, lambda p: f"{storage}{p.get_struct_entry(indent=0)}")
                 write_struct(types, name, fields)
-            else:
-                write_globals(source, out_directory, name, fields)
+            write_globals(source, out_directory, name, fields, members.get(name), owner)
 
             with open(f"{out_directory}/{name}_queries.H", "w", encoding="UTF-8") as queries:
                 queries.write(CWARNING)

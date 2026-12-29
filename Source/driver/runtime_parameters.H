@@ -4,8 +4,12 @@
 #include <AMReX_Print.H>
 #include <AMReX_ParmParse.H>
 #include <castro_limits.H>
+
 #ifdef DIFFUSION
 #include <diffusion_params.H>
+#endif
+#ifdef GRAVITY
+#include <gravity_params.H>
 #endif
 #ifdef RADIATION
 #include <radsolve_params.H>
@@ -107,7 +111,7 @@ validate_runparams()
                 amrex::Print() << p << "\n";
             }
             amrex::Print() << ResetDisplay << std::endl;
-            if (Castro::cp.abort_on_invalid_params) {
+            if (castro::abort_on_invalid_params) {
                 amrex::Error("Error: invalid parameters");
             }
         }

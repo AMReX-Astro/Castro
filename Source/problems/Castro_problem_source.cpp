@@ -21,7 +21,7 @@ Castro::construct_old_ext_source(MultiFab& source, const MultiFab& state_in, Rea
 {
     const Real strt_time = ParallelDescriptor::second();
 
-    if (!cp.add_ext_src) {
+    if (!add_ext_src) {
         return;
     }
 
@@ -35,7 +35,7 @@ Castro::construct_old_ext_source(MultiFab& source, const MultiFab& state_in, Rea
 
     MultiFab::Saxpy(source, mult_factor, ext_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
 
-    if (cp.verbose > 1)
+    if (verbose > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -59,7 +59,7 @@ Castro::construct_new_ext_source(MultiFab& source, const MultiFab& state_old, co
 {
     const Real strt_time = ParallelDescriptor::second();
 
-    if (!cp.add_ext_src) {
+    if (!add_ext_src) {
         return;
     }
 
@@ -82,7 +82,7 @@ Castro::construct_new_ext_source(MultiFab& source, const MultiFab& state_old, co
 
     Real old_time = time - dt;
 
-    if (cp.ext_src_implicit) {
+    if (ext_src_implicit) {
         mult_factor = -1.0;
     } else {
         mult_factor = -0.5;
@@ -96,7 +96,7 @@ Castro::construct_new_ext_source(MultiFab& source, const MultiFab& state_old, co
 
     ext_src.setVal(0.0);
 
-    if (cp.ext_src_implicit) {
+    if (ext_src_implicit) {
         mult_factor = 1.0;
     } else {
         mult_factor = 0.5;
@@ -106,7 +106,7 @@ Castro::construct_new_ext_source(MultiFab& source, const MultiFab& state_old, co
 
     MultiFab::Saxpy(source, mult_factor, ext_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
 
-    if (cp.verbose > 1)
+    if (verbose > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;

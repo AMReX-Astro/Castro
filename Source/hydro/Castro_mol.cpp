@@ -63,7 +63,7 @@ Castro::mol_plm_reconstruct(const Box& bx,
     dq(i,j,k,n) = uslope(cp, s, flat, lo_bc_test && vtest, hi_bc_test && vtest);
   });
 
-  if (cp.use_pslope == 1) {
+  if (use_pslope == 1) {
 
     amrex::ParallelFor(bx,
     [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept

@@ -41,7 +41,7 @@ Castro::problem_diagnostics ()
 
     if (ParallelDescriptor::IOProcessor())
     {
-        if (Castro::cp.verbose > 0) {
+        if (verbose > 0) {
             std::cout << '\n';
             std::cout << "TIME= " << time << " MASS  = "   << mass  << '\n';
             std::cout << "TIME= " << time << " RHO*E = "   << rho_E     << '\n';
@@ -64,7 +64,7 @@ Castro::problem_diagnostics ()
         datalog << std::setw(14) <<  std::setprecision(6) << rho_E;
         datalog << std::endl;
 
-        if (Castro::cp.verbose > 0) {
+        if (verbose > 0) {
             std::cout<<'\n';
         }
     }

@@ -6,9 +6,13 @@
 #include <state_indices.H>
 
 // runtime parameters
+#include <castro_params.H>
 #include <prob_parameters.H>
 #include <Castro_io.H>
 #include <Castro_util.H>
+
+using namespace castro;
+
 #ifdef AMREX_PARTICLES
 #include <particles_params.H>
 #endif
@@ -1529,7 +1533,7 @@ inline
 int
 Castro::get_output_at_completion()
 {
-    return cp.output_at_completion;
+    return output_at_completion;
 }
 
 #ifdef GRAVITY
@@ -1537,14 +1541,14 @@ inline
 amrex::Real
 Castro::get_point_mass ()
 {
-    return cp.point_mass;
+    return point_mass;
 }
 
 inline
 int
 Castro::using_point_mass ()
 {
-    return cp.use_point_mass;
+    return use_point_mass;
 }
 #endif
 

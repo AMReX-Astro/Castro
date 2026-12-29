@@ -341,7 +341,7 @@ namespace timestep {
 #ifdef REACTIONS
         else if constexpr (T == burning) {
 
-            if (Castro::cp.dtnuc_e > 1.e199_rt && Castro::cp.dtnuc_X > 1.e199_rt) {
+            if (castro::dtnuc_e > 1.e199_rt && castro::dtnuc_X > 1.e199_rt) {
                 IntVect idx(AMREX_D_DECL(0,0,0));
                 return {ValLocPair<Real, IntVect>{1.e200_rt, idx}};
             }

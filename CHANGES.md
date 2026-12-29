@@ -3,7 +3,8 @@
 ## Unreleased
 
   * Store numeric Castro and gravity parameters in `Castro::cp` and `Castro::gp`
-    and capture numeric values at kernel launch (#2685, #3525).
+    with host references for existing names and by-value kernel captures
+    (#2685, #3525).
 
   * Compute hybrid momenta in physical ghost cells from the Cartesian
     boundary conditions (PR number pending).
