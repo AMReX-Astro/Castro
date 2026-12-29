@@ -151,13 +151,13 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
         Array4<Real const> const q_arr = q.array(mfi);
         Array4<Real> const flatn_arr = flatn.array();
 
-        if (first_order_hydro == 1) {
+        if (params.castro.first_order_hydro == 1) {
             amrex::ParallelFor(obx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 flatn_arr(i,j,k) = 0.0;
             });
-        } else if (use_flattening == 1) {
+        } else if (params.castro.use_flattening == 1) {
             amrex::ParallelFor(obx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
@@ -184,7 +184,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
         src_q.resize(srcbx, NQSRC);
         Array4<Real> const src_q_arr = src_q.array();
 
-        if (sdc_order == 2) {
+        if (params.castro.sdc_order == 2) {
 
             amrex::ParallelFor(srcbx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -202,7 +202,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
         // Used for the hybrid Riemann solver
 
 
-        if (hybrid_riemann == 1 || compute_shock) {
+        if (params.castro.hybrid_riemann == 1 || compute_shock) {
             shock(obx, q_arr, source_in_arr, shk_arr);
         }
         else {
@@ -487,7 +487,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
           div.resize(obx, 1);
           auto div_arr = div.array();
 
-          if (do_hydro) {
+          if (params.castro.do_hydro) {
             divu(obx, q_arr, div_arr);
           }
 
@@ -503,9 +503,9 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 
           for (int idir = 0; idir < AMREX_SPACEDIM; ++idir) {
 
-            if (do_hydro) {
+            if (params.castro.do_hydro) {
 
-              if (ppm_type == 0) {
+              if (params.castro.ppm_type == 0) {
 
                 dq.resize(obx, NQ);
                 auto dq_arr = dq.array();
@@ -523,7 +523,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
               }
 
               // ppm_temp_fix = 1
-              if (ppm_temp_fix == 1) {
+              if (params.castro.ppm_temp_fix == 1) {
                   edge_state_temp_to_pres(obx, qm.array(), qp.array());
               }
 
@@ -581,7 +581,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 
 #ifdef DIFFUSION
             // Thermal diffusion can run independently of hydrodynamics.
-            if (diffuse_temp) {
+            if (params.castro.diffuse_temp) {
                 cond.resize(obx, 1);
                 auto cond_arr = cond.array();
 
@@ -601,7 +601,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
         } // end of 4th vs 2nd order MOL update
 #endif
 
-        if (do_hydro) {
+        if (params.castro.do_hydro) {
 
             for (int idir = 0; idir < AMREX_SPACEDIM; ++idir) {
 
@@ -610,7 +610,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
                 Array4<Real> const flux_arr = (flux[idir]).array();
 
                 // apply the density flux limiter
-                if (limit_fluxes_on_small_dens == 1) {
+                if (params.castro.limit_fluxes_on_small_dens == 1) {
                     limit_hydro_fluxes_on_small_dens(nbx, idir,
                                                      Sborder.array(mfi),
                                                      volume.array(mfi),
@@ -659,6 +659,8 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
 
 #ifdef HYBRID_MOMENTUM
         auto dx_arr = geom.CellSizeArray();
+        auto const qx_arr = qe[0].const_array();
+        auto const qy_arr = qe[1].const_array();
 
         amrex::ParallelFor(bx,
         [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept

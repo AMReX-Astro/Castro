@@ -1212,9 +1212,6 @@ Castro::initData ()
 
            auto S_arr = S_new.array(mfi);
 
-           Real lsmall_temp = small_temp;
-           Real lsmall_dens = small_dens;
-
            reduce_op.eval(bx, reduce_data,
            [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
            {
@@ -1223,12 +1220,12 @@ Castro::initData ()
                // This is dangerous and we should recommend a smaller
                // small_temp
                int T_failed = 0;
-               if (S_arr(i,j,k,UTEMP) < lsmall_temp * 1.001) {
+               if (S_arr(i,j,k,UTEMP) < small_temp * 1.001) {
                    T_failed = 1;
                }
 
                int rho_failed = 0;
-               if (S_arr(i,j,k,URHO) < lsmall_dens * 1.001) {
+               if (S_arr(i,j,k,URHO) < small_dens * 1.001) {
                    rho_failed = 1;
                }
 
@@ -3204,8 +3201,6 @@ Castro::normalize_species (MultiFab& S_new, int ng)
 {
     BL_PROFILE("Castro::normalize_species()");
 
-    Real lsmall_x = network_rp::small_x;
-
     ReduceOps<ReduceOpSum> reduce_op;
     ReduceData<int> reduce_data(reduce_op);
     using ReduceTuple = typename decltype(reduce_data)::Type;
@@ -3252,7 +3247,7 @@ Castro::normalize_species (MultiFab& S_new, int ng)
                     }
                 }
 
-                U_cell[UFS+n] = amrex::Clamp(U_cell[UFS+n], lsmall_x * rho, rho);
+                U_cell[UFS+n] = amrex::Clamp(U_cell[UFS+n], network_rp::small_x * rho, rho);
                 rhoX_sum += U_cell[UFS+n];
             }
 
@@ -3356,7 +3351,7 @@ Castro::enforce_min_density (MultiFab& state_in, int ng)
     for (MFIter mfi(state_in, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
         const Box& bx = mfi.growntilebox(ng);
 
-        do_enforce_minimum_density(bx, state_in.array(mfi), verbose);
+        do_enforce_minimum_density(bx, state_in.array(mfi));
     }
 
     if (print_update_diagnostics)
@@ -3878,9 +3873,6 @@ Castro::reset_internal_energy(const Box& bx,
 {
     BL_PROFILE("Castro::reset_internal_energy(Fab)");
 
-    Real lsmall_temp = small_temp;
-    Real ldual_energy_eta2 = dual_energy_eta2;
-
     amrex::ParallelFor(bx,
     [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
@@ -3896,7 +3888,7 @@ Castro::reset_internal_energy(const Box& bx,
         eos_re_t eos_state;
 
         eos_state.rho = U_cell[URHO];
-        eos_state.T   = lsmall_temp;
+        eos_state.T   = small_temp;
         for (int n = 0; n < NumSpec; ++n) {
             eos_state.xn[n] = U_cell[UFS+n] * rhoInv;
         }
@@ -3932,7 +3924,7 @@ Castro::reset_internal_energy(const Box& bx,
 
         const Real rho_eint = U_cell[UEDEN] - U_cell[URHO] * ke - B_ener;
 
-        if (rho_eint > ldual_energy_eta2 * U_cell[UEDEN]) {
+        if (rho_eint > dual_energy_eta2 * U_cell[UEDEN]) {
             U_cell[UEINT] = rho_eint;
         }
     });

@@ -202,7 +202,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
         auto U = s.array(mfi);
         auto reactions = r.array(mfi);
-        auto weights = store_burn_weights ? burn_weights.array(mfi) : Array4<Real>{};
+        auto weights = params.castro.store_burn_weights ? burn_weights.array(mfi) : Array4<Real>{};
         Array4<Real> empty_arr{};
         const auto& mask = mask_covered_zones ? mask_mf.array(mfi) : empty_arr;
 
@@ -558,7 +558,7 @@ Castro::react_state(Real time, Real dt)
 #endif
         auto I     = SDC_react.array(mfi);
         auto react_src = reactions.array(mfi);
-        auto weights = store_burn_weights ? burn_weights.array(mfi) : Array4<Real>{};
+        auto weights = params.castro.store_burn_weights ? burn_weights.array(mfi) : Array4<Real>{};
         Array4<Real> empty_arr{};
         const auto& mask = mask_covered_zones ? mask_mf.array(mfi) : empty_arr;
 

@@ -4,6 +4,7 @@
 
 * CTU hydro
 
+  * Avoid host reads of managed runtime parameters between (#3518)
   * don't do flattening and well-balancing together (#3426)
   * optionlly print Riemann convergence failure on GPUs (#3427)
   * fix Lagrangian wave speeds in `cg_blend` of 2-shock Riemann (#3461)
