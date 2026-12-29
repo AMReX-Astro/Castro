@@ -1,6 +1,7 @@
 #ifndef problem_initialize_H
 #define problem_initialize_H
 
+#include <Castro.H>
 #include <prob_parameters.H>
 #include <eos.H>
 #include <model_parser.H>
@@ -38,7 +39,7 @@ void problem_initialize ()
 
     // Set up Castro data logs for this problem
 
-    if (castro::sum_interval > 0 && amrex::ParallelDescriptor::IOProcessor()) {
+    if (Castro::cp.sum_interval > 0 && amrex::ParallelDescriptor::IOProcessor()) {
 
         Castro::problem_data_logs.resize(1);
 

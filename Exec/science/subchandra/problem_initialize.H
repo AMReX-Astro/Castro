@@ -1,6 +1,7 @@
 #ifndef problem_initialize_H
 #define problem_initialize_H
 
+#include <Castro.H>
 #include <prob_parameters.H>
 #include <eos.H>
 #include <global.H>
@@ -21,7 +22,7 @@ void problem_initialize ()
     // check to make sure that small_dens is less than low_density_cutoff
     // if not, funny things can happen above the atmosphere
 
-    if (small_dens >= 0.99_rt * problem::low_density_cutoff) {
+    if (Castro::cp.small_dens >= 0.99_rt * problem::low_density_cutoff) {
         amrex::Error("ERROR: small_dens should be set lower than low_density_cutoff");
     }
 

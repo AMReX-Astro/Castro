@@ -1,6 +1,7 @@
 #ifndef advection_util_H
 #define advection_util_H
 
+#include <params_type.H>
 #include <Castro_util.H>
 
 #ifdef HYBRID_MOMENTUM
@@ -14,7 +15,7 @@
 namespace hydro {
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void src_to_prim(int i, int j, int k, const Real dt,
+void src_to_prim(castro_values const& cp, int i, int j, int k, const Real dt,
                  Array4<Real const> const& U_arr,
                  Array4<Real const> const& q_arr,
                  Array4<Real const> const& old_src,
@@ -37,11 +38,11 @@ void src_to_prim(int i, int j, int k, const Real dt,
     for (int n = 0; n < NSRC; n++) {
 
 #ifndef TRUE_SDC
-        if (time_integration_method == CornerTransportUpwind && source_term_predictor == 1) {
+        if (cp.time_integration_method == CornerTransportUpwind && cp.source_term_predictor == 1) {
             if (n == UMX || n == UMY || n == UMZ) {
                 srcU[n] += 0.5 * dt * src_corr(i,j,k,n);
             }
-        } else if (time_integration_method == SimplifiedSpectralDeferredCorrections  && source_term_predictor == 1) {
+        } else if (cp.time_integration_method == SimplifiedSpectralDeferredCorrections  && cp.source_term_predictor == 1) {
             srcU[n] += src_corr(i,j,k,n);
         }
 #endif
@@ -97,7 +98,7 @@ void src_to_prim(int i, int j, int k, const Real dt,
 
 template<class T, class U>
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void conservative_to_primitive(int i, int j, int k,
+void conservative_to_primitive(castro_values const& cp, int i, int j, int k,
                                Array4<Real const> const& uin,
 #ifdef MHD
                                Array4<Real const> const& Bx,
@@ -116,7 +117,7 @@ void conservative_to_primitive(int i, int j, int k,
         std::cout << ">>> Error: conservative_to_primitive " << i << " " << j << " " << k << std::endl;
         std::cout << ">>> ... negative density " << uin(i,j,k,URHO) << std::endl;
         amrex::Error("Error:: hydro::conservative_to_primitive()");
-    } else if (uin(i,j,k,URHO) < castro::small_dens) {
+    } else if (uin(i,j,k,URHO) < cp.small_dens) {
         std::cout << std::endl;
         std::cout << ">>> Error: conservative_to_primitive " << i << " " << j << " " << k << std::endl;
         std::cout << ">>> ... small density " << uin(i,j,k,URHO) << std::endl;
@@ -155,7 +156,7 @@ void conservative_to_primitive(int i, int j, int k,
     const Real kineng = 0.5_rt * q(QRHO) * (q(QU) * q(QU) + q(QV) * q(QV) + q(QW) * q(QW));
     const Real rho_eint = uin(i,j,k,UEDEN) - kineng - B_ener;
 
-    if (rho_eint > castro::dual_energy_eta1 * uin(i,j,k,UEDEN)) {
+    if (rho_eint > cp.dual_energy_eta1 * uin(i,j,k,UEDEN)) {
         q(QREINT) = rho_eint * rhoinv;
     } else {
         q(QREINT) = uin(i,j,k,UEINT) * rhoinv;

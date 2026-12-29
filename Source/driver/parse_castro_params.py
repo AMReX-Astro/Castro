@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 
-"""Generate the host parameter struct and per-namespace numeric snapshots.
+"""Generate runtime parameters and numeric snapshots for device captures.
 The query and job_info headers both access the owning struct.
 
 parameters have the format:
@@ -34,8 +34,8 @@ Note: categories listed in the input file aren't used for code generation
 but are used for the documentation generation
 
 
-The generated files are <struct_name>_type.H and, for each namespace,
-<name>_queries.H and <name>_job_info_tests.H.
+All groups get query and job_info headers. Struct groups live in
+<struct_name>_type.H. Other groups retain their namespace globals.
 """
 
 import argparse
@@ -114,89 +114,77 @@ def read_param_file(infile):
 
     return params
 
+
+def write_group(stream, fields, render):
+    """Keep the same preprocessor guards in each generated file."""
+    for flag in sorted({p.ifdef for p in fields}, key=repr):
+        if flag:
+            stream.write(f"#ifdef {flag}\n")
+        for p in fields:
+            if p.ifdef == flag:
+                stream.write(render(p))
+        if flag:
+            stream.write("#endif\n")
+
+
+def write_struct(stream, name, fields):
+    """Store each field once. Only the numeric base is copied into kernels."""
+    numeric = sorted((p for p in fields if p.dtype != "string"), key=lambda p: p.dtype)
+    strings = [p for p in fields if p.dtype == "string"]
+
+    stream.write(f"struct {name}_values {{\n")
+    write_group(stream, numeric, lambda p: p.get_struct_entry())
+    stream.write("};\n")
+    stream.write(f"static_assert(std::is_trivially_copyable_v<{name}_values>);\n\n")
+    stream.write(f"struct {name}_t : {name}_values {{\n")
+    write_group(stream, strings, lambda p: p.get_struct_entry())
+    stream.write(f"    [[nodiscard]] {name}_values values() const noexcept {{ return *this; }}\n")
+    stream.write("};\n\n")
+
+
+def write_globals(source, out_directory, name, fields):
+    """Keep the namespace API for groups that still use managed globals."""
+    with open(f"{out_directory}/{name}_params.H", "w", encoding="UTF-8") as header:
+        header.write(CWARNING)
+        header.write("#pragma once\n#include <AMReX_REAL.H>\n#include <AMReX_Gpu.H>\n")
+        header.write("#include <castro_limits.H>\n#include <string>\n\n")
+        header.write(f"namespace {name} {{\n")
+        write_group(header, fields, lambda p: p.get_declare_string(with_extern=True))
+        header.write("}\n")
+
+    source.write(f"#include <{name}_params.H>\n")
+    source.write(f"namespace {name} {{\n")
+    write_group(source, fields, lambda p: p.get_declare_string())
+    source.write("}\n\n")
+
+
 def write_headers_and_source(params, out_directory, struct_name, without_castro_class):
+    members = {"castro": "cp", "gravity": "gp"}
+    owner = "" if without_castro_class else "Castro::"
 
-    # Static members of Castro, keyed by the input file namespace.
-    members = {"castro": "cp", "gravity": "gp", "radiation": "rp",
-               "diffusion": "dp", "particles": "partp", "radsolve": "rsp"}
-    for p in params:
-        if without_castro_class:
-            p.nm_pre = f"{struct_name}.{p.namespace}."
-        else:
-            p.nm_pre = f"Castro::{members[p.namespace]}."
+    with open(f"{out_directory}/{struct_name}_type.H", "w", encoding="UTF-8") as types, \
+         open(f"{out_directory}/runtime_params.cpp", "w", encoding="UTF-8") as source:
+        types.write(CWARNING)
+        types.write("#pragma once\n#include <AMReX_REAL.H>\n#include <castro_limits.H>\n")
+        types.write("#include <string>\n#include <type_traits>\n\n")
+        types.write('using amrex::literals::operator""_rt;\n\n')
+        source.write(CWARNING)
 
-    # find all the namespaces
-    namespaces = sorted({q.namespace for q in params})
-
-    for nm in namespaces:
-
-        params_nm = [q for q in params if q.namespace == nm]
-        # sort by repr since None may be present
-        ifdefs = sorted({q.ifdef for q in params_nm}, key=repr)
-
-        with open(f"{out_directory}/{nm}_queries.H", "w", encoding="UTF-8") as queries, \
-             open(f"{out_directory}/{nm}_job_info_tests.H", "w", encoding="UTF-8") as job_info:
-            queries.write(CWARNING)
-            for flag in ifdefs:
-                if flag:
-                    queries.write(f"#ifdef {flag}\n")
-                    job_info.write(f"#ifdef {flag}\n")
-                for p in params_nm:
-                    if p.ifdef == flag:
-                        queries.write(p.get_default_string())
-                        queries.write(p.get_query_string())
-                        queries.write("\n")
-                        job_info.write(p.get_job_info_test())
-                if flag:
-                    queries.write("#endif\n")
-                    job_info.write("#endif\n")
-
-    # now write a single file that contains all of the parameter structs
-    # to minimize padding, we want to sort on type
-
-    try:
-        sf = open(f"{out_directory}/{struct_name}_type.H", "w", encoding="UTF-8")
-    except OSError:
-        sys.exit(f"unable to open {struct_name}_type.H for writing")
-
-    sf.write(CWARNING)
-    sf.write(f"#ifndef {struct_name.upper()}_TYPE_H\n")
-    sf.write(f"#define {struct_name.upper()}_TYPE_H\n\n")
-
-    sf.write("#include <castro_limits.H>\n#include <type_traits>\n\n")
-    # Keep host strings out of the numeric base copied into device lambdas.
-    for nm in namespaces:
-        fields = [p for p in params if p.namespace == nm]
-        for strings in (False, True):
-            if strings:
-                sf.write(f"struct {nm}_t : {nm}_values {{\n")
+        for name in sorted({p.namespace for p in params}):
+            fields = [p for p in params if p.namespace == name]
+            if name in members:
+                for p in fields:
+                    p.nm_pre = f"{owner}{members[name]}."
+                write_struct(types, name, fields)
             else:
-                sf.write(f"struct {nm}_values {{\n")
-            group = [p for p in fields if (p.dtype == "string") == strings]
-            for flag in sorted({p.ifdef for p in group}, key=repr):
-                if flag:
-                    sf.write(f"#ifdef {flag}\n")
-                for p in sorted(group, key=lambda p: p.dtype):
-                    if p.ifdef == flag:
-                        sf.write(p.get_struct_entry())
-                if flag:
-                    sf.write("#endif\n")
-            if strings:
-                sf.write(f"    [[nodiscard]] {nm}_values values() const noexcept {{ return *this; }}\n")
-            sf.write("};\n")
-            if not strings:
-                sf.write(f"static_assert(std::is_trivially_copyable_v<{nm}_values>);\n")
-            sf.write("\n")
+                write_globals(source, out_directory, name, fields)
 
-    # Standalone utilities have no Castro class to own the groups.
-    if without_castro_class:
-        sf.write(f"struct {struct_name}_t {{\n")
-        for nm in namespaces:
-            sf.write(f"    {nm}_t {nm};\n")
-        sf.write("};\n\n")
+            with open(f"{out_directory}/{name}_queries.H", "w", encoding="UTF-8") as queries:
+                queries.write(CWARNING)
+                write_group(queries, fields, lambda p: p.get_default_string() + p.get_query_string() + "\n")
 
-    sf.write("#endif\n")
-    sf.close()
+            with open(f"{out_directory}/{name}_job_info_tests.H", "w", encoding="UTF-8") as job_info:
+                write_group(job_info, fields, lambda p: p.get_job_info_test())
 
 
 def main():
@@ -205,8 +193,8 @@ def main():
     parser.add_argument("-o", type=str, default=None,
                         help="output directory for the generated files")
     parser.add_argument("-s", type=str, default="params",
-                        help="name for the name struct that will hold the parameters")
-    parser.add_argument("--without-castro-class", action="store_true", help="don't include Castro:: in the struct namespace")
+                        help="prefix of the generated type header")
+    parser.add_argument("--without-castro-class", action="store_true", help="use standalone cp and gp objects")
     parser.add_argument("input_file", type=str, nargs=1,
                         help="input file containing the list of parameters we will define")
 

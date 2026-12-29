@@ -15,7 +15,7 @@ Castro::rsrc(const Box& bx,
   const auto coord = geomdata.Coord();
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real Sr[3] = {};
@@ -32,7 +32,7 @@ Castro::rsrc(const Box& bx,
       loc[dir] -= problem::center[dir];
     }
 
-    auto omega = get_omega_vec(geomdata, j);
+    auto omega = get_omega_vec(cp, geomdata, j);
 
     Real rho = uold(i,j,k,URHO);
     Real rhoInv = 1.0_rt / rho;
@@ -50,7 +50,7 @@ Castro::rsrc(const Box& bx,
     v[2] = uold(i,j,k,UMZ) * rhoInv;
 
     bool coriolis = true;
-    rotational_acceleration(loc, v, omega, coord, coriolis, Sr);
+    rotational_acceleration(cp, loc, v, omega, coord, coriolis, Sr);
 
     for (auto& e : Sr) {
         e *= rho;
@@ -88,18 +88,18 @@ Castro::rsrc(const Box& bx,
 
     Real SrE;
 
-    if (rot_source_type == 1 || rot_source_type == 2) {  // NOLINT(bugprone-branch-clone)
+    if (cp.rot_source_type == 1 || cp.rot_source_type == 2) {  // NOLINT(bugprone-branch-clone)
 
       SrE = uold(i,j,k,UMX) * rhoInv * Sr[0] +
             uold(i,j,k,UMY) * rhoInv * Sr[1] +
             uold(i,j,k,UMZ) * rhoInv * Sr[2];
 
-    } else if (rot_source_type == 3) {
+    } else if (cp.rot_source_type == 3) {
 
       Real new_ke = 0.5_rt * (snew[UMX] * snew[UMX] + snew[UMY] * snew[UMY] + snew[UMZ] * snew[UMZ]) * rhoInv;
       SrE = new_ke - old_ke;
 
-    } else if (rot_source_type == 4) {
+    } else if (cp.rot_source_type == 4) {
 
       // The conservative energy formulation does not strictly require
       // any energy source-term here, because it depends only on the
@@ -181,7 +181,7 @@ Castro::corrrsrc(const Box& bx,
   }
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real Sr_old[3] = {};
@@ -200,7 +200,7 @@ Castro::corrrsrc(const Box& bx,
       loc[dir] -= problem::center[dir];
     }
 
-    auto omega = get_omega_vec(geomdata, j);
+    auto omega = get_omega_vec(cp, geomdata, j);
 
     Real rhoo = uold(i,j,k,URHO);
     Real rhooinv = 1.0_rt / uold(i,j,k,URHO);
@@ -224,7 +224,7 @@ Castro::corrrsrc(const Box& bx,
     vold[2] = uold(i,j,k,UMZ) * rhooinv;
 
     bool coriolis = true;
-    rotational_acceleration(loc, vold, omega, coord, coriolis, Sr_old);
+    rotational_acceleration(cp, loc, vold, omega, coord, coriolis, Sr_old);
 
     for (auto& e : Sr_old) {
         e *= rhoo;
@@ -241,7 +241,7 @@ Castro::corrrsrc(const Box& bx,
     vnew[1] = unew(i,j,k,UMY) * rhoninv;
     vnew[2] = unew(i,j,k,UMZ) * rhoninv;
 
-    rotational_acceleration(loc, vnew, omega, coord, coriolis, Sr_new);
+    rotational_acceleration(cp, loc, vnew, omega, coord, coriolis, Sr_new);
 
     for (auto& e : Sr_new) {
         e *= rhon;
@@ -256,7 +256,7 @@ Castro::corrrsrc(const Box& bx,
       Srcorr[n] = 0.5_rt * (Sr_new[n] - Sr_old[n]);
     }
 
-    if (implicit_rotation_update == 1) {
+    if (cp.implicit_rotation_update == 1) {
 
       // Coupled/implicit momentum update (wdmerger paper I; Section 2.4)
       // http://adsabs.harvard.edu/abs/2016ApJ...819...94K
@@ -266,7 +266,7 @@ Castro::corrrsrc(const Box& bx,
 
       Real acc[3];
       coriolis = false;
-      rotational_acceleration(loc, vnew, omega, coord, coriolis, acc);
+      rotational_acceleration(cp, loc, vnew, omega, coord, coriolis, acc);
 
       Real new_mom_tmp[3];
       for (int n = 0; n < 3; n++) {
@@ -286,7 +286,7 @@ Castro::corrrsrc(const Box& bx,
       // the Coriolis force entirely; at that point it reduces to the identity matrix.
 
       Array2D<Real, 0, 2, 0, 2> dt_omega_matrix = {};
-      fill_dt_omega_matrix(dt, omega, dt_omega_matrix);
+      fill_dt_omega_matrix(cp, dt, omega, dt_omega_matrix);
 
       Real new_mom[3] = {};
 
@@ -341,13 +341,13 @@ Castro::corrrsrc(const Box& bx,
 
     Real SrEcorr;
 
-    if (rot_source_type == 1) {
+    if (cp.rot_source_type == 1) {
 
       // If rot_source_type == 1, then we calculated SrEcorr before updating the velocities.
 
       SrEcorr = 0.5_rt * (SrE_new - SrE_old);
 
-    } else if (rot_source_type == 2) {
+    } else if (cp.rot_source_type == 2) {
 
       // For this source type, we first update the momenta
       // before we calculate the energy source term.
@@ -358,7 +358,7 @@ Castro::corrrsrc(const Box& bx,
 
       Real acc[3];
       coriolis = true;
-      rotational_acceleration(loc, vnew, omega, coord, coriolis, acc);
+      rotational_acceleration(cp, loc, vnew, omega, coord, coriolis, acc);
 
       Sr_new[0] = rhon * acc[0];
       Sr_new[1] = rhon * acc[1];
@@ -368,7 +368,7 @@ Castro::corrrsrc(const Box& bx,
 
       SrEcorr = 0.5_rt * (SrE_new - SrE_old);
 
-    } else if (rot_source_type == 3) {
+    } else if (cp.rot_source_type == 3) {
 
       // Instead of calculating the energy source term explicitly,
       // we simply update the kinetic energy.
@@ -376,7 +376,7 @@ Castro::corrrsrc(const Box& bx,
       Real new_ke = 0.5_rt * (snew[UMX] * snew[UMX] + snew[UMY] * snew[UMY] + snew[UMZ] * snew[UMZ]) * rhoninv;
       SrEcorr = new_ke - old_ke;
 
-    } else if (rot_source_type == 4) {
+    } else if (cp.rot_source_type == 4) {
 
       // Conservative energy update
 
@@ -416,7 +416,7 @@ Castro::corrrsrc(const Box& bx,
               Real temp_Sr[3];
 
               coriolis = false;
-              rotational_acceleration(loc, temp_vel, omega, coord, coriolis, temp_Sr);
+              rotational_acceleration(cp, loc, temp_vel, omega, coord, coriolis, temp_Sr);
 
               edge_Sr[dir][edge] = temp_Sr[dir];
 

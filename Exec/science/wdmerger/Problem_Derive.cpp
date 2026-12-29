@@ -27,7 +27,7 @@ void ca_derinertialmomentumx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -48,7 +48,7 @@ void ca_derinertialmomentumx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
         GpuArray<Real, 3> vel{dat(i,j,k,1) / rho, dat(i,j,k,2) / rho, dat(i,j,k,3) / rho};
         GpuArray<Real, 3> inertial_vel{vel};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_vel);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_vel);
 #endif
         der(i,j,k,0) = rho * inertial_vel[0];
     });
@@ -69,7 +69,7 @@ void ca_derinertialmomentumy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -90,7 +90,7 @@ void ca_derinertialmomentumy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
         GpuArray<Real, 3> vel{dat(i,j,k,1) / rho, dat(i,j,k,2) / rho, dat(i,j,k,3) / rho};
         GpuArray<Real, 3> inertial_vel{vel};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_vel);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_vel);
 #endif
         der(i,j,k,0) = rho * inertial_vel[1];
     });
@@ -111,7 +111,7 @@ void ca_derinertialmomentumz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -132,7 +132,7 @@ void ca_derinertialmomentumz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
         GpuArray<Real, 3> vel{dat(i,j,k,1) / rho, dat(i,j,k,2) / rho, dat(i,j,k,3) / rho};
         GpuArray<Real, 3> inertial_vel{vel};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_vel);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_vel);
 #endif
         der(i,j,k,0) = rho * inertial_vel[2];
     });
@@ -153,7 +153,7 @@ void ca_derinertialangmomx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -174,7 +174,7 @@ void ca_derinertialangmomx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
         GpuArray<Real, 3> vel{dat(i,j,k,1) / rho, dat(i,j,k,2) / rho, dat(i,j,k,3) / rho};
         GpuArray<Real, 3> inertial_vel{vel};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_vel);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_vel);
 #endif
 
         GpuArray<Real, 3> angular_vel;
@@ -199,7 +199,7 @@ void ca_derinertialangmomy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -220,7 +220,7 @@ void ca_derinertialangmomy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
         GpuArray<Real, 3> vel{dat(i,j,k,1) / rho, dat(i,j,k,2) / rho, dat(i,j,k,3) / rho};
         GpuArray<Real, 3> inertial_vel{vel};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_vel);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_vel);
 #endif
 
         GpuArray<Real, 3> angular_vel;
@@ -245,7 +245,7 @@ void ca_derinertialangmomz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -266,7 +266,7 @@ void ca_derinertialangmomz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
         GpuArray<Real, 3> vel{dat(i,j,k,1) / rho, dat(i,j,k,2) / rho, dat(i,j,k,3) / rho};
         GpuArray<Real, 3> inertial_vel{vel};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_vel);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_vel);
 #endif
 
         GpuArray<Real, 3> angular_vel;
@@ -291,7 +291,7 @@ void ca_derinertialradmomx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -311,7 +311,7 @@ void ca_derinertialradmomx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
         GpuArray<Real, 3> mom{dat(i,j,k,1), dat(i,j,k,2), dat(i,j,k,3)};
         GpuArray<Real, 3> inertial_mom{mom};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_mom);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_mom);
 #endif
 
         Real radInv = 1.0_rt / std::sqrt(loc[1] * loc[1] + loc[2] * loc[2]);
@@ -335,7 +335,7 @@ void ca_derinertialradmomy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -355,7 +355,7 @@ void ca_derinertialradmomy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
         GpuArray<Real, 3> mom{dat(i,j,k,1), dat(i,j,k,2), dat(i,j,k,3)};
         GpuArray<Real, 3> inertial_mom{mom};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_mom);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_mom);
 #endif
 
         Real radInv = 1.0_rt / std::sqrt(loc[0] * loc[0] + loc[2] * loc[2]);
@@ -379,7 +379,7 @@ void ca_derinertialradmomz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -399,7 +399,7 @@ void ca_derinertialradmomz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
         GpuArray<Real, 3> mom{dat(i,j,k,1), dat(i,j,k,2), dat(i,j,k,3)};
         GpuArray<Real, 3> inertial_mom{mom};
 #ifdef ROTATION
-        rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_mom);
+        rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_mom);
 #endif
 
         Real radInv = 1.0_rt / std::sqrt(loc[0] * loc[0] + loc[1] * loc[1]);
@@ -423,7 +423,7 @@ void ca_derphieff(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
 
         GpuArray<Real, 3> loc;
@@ -440,9 +440,9 @@ void ca_derphieff(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/
 #else
         loc[2] = 0.0_rt;
 #endif
-        auto omega = get_omega_vec(geomdata, j);
+        auto omega = get_omega_vec(cp, geomdata, j);
 
-        der(i,j,k,0) = dat(i,j,k,0) + rotational_potential(loc, omega, coord);
+        der(i,j,k,0) = dat(i,j,k,0) + rotational_potential(cp, loc, omega, coord);
     });
 }
 
@@ -465,7 +465,7 @@ void ca_derphieffpm_p(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         der(i,j,k,0) = 0.0_rt;
 
@@ -497,9 +497,9 @@ void ca_derphieffpm_p(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
             loc[iloc] -= problem::center[iloc];
         }
 
-        auto omega = get_omega_vec(geomdata, j);
+        auto omega = get_omega_vec(cp, geomdata, j);
 
-        der(i,j,k,0) = -C::Gconst * problem::mass_P / r + rotational_potential(loc, omega, coord);
+        der(i,j,k,0) = -C::Gconst * problem::mass_P / r + rotational_potential(cp, loc, omega, coord);
     });
 }
 
@@ -519,7 +519,7 @@ void ca_derphieffpm_s(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         der(i,j,k,0) = 0.0_rt;
 
@@ -551,9 +551,9 @@ void ca_derphieffpm_s(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
             loc[iloc] -= problem::center[iloc];
         }
 
-        auto omega = get_omega_vec(geomdata, j);
+        auto omega = get_omega_vec(cp, geomdata, j);
 
-        der(i,j,k,0) = -C::Gconst * problem::mass_S / r + rotational_potential(loc, omega, coord);
+        der(i,j,k,0) = -C::Gconst * problem::mass_S / r + rotational_potential(cp, loc, omega, coord);
     });
 }
 
@@ -587,7 +587,7 @@ void ca_derrhophiRot(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncom
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
 
         GpuArray<Real, 3> loc;
@@ -605,9 +605,9 @@ void ca_derrhophiRot(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncom
         loc[2] = 0.0_rt;
 #endif
 
-        auto omega = get_omega_vec(geomdata, j);
+        auto omega = get_omega_vec(cp, geomdata, j);
 
-        der(i,j,k,0) = dat(i,j,k,0) * rotational_potential(loc, omega, coord);
+        der(i,j,k,0) = dat(i,j,k,0) * rotational_potential(cp, loc, omega, coord);
     });
 }
 
@@ -621,10 +621,10 @@ void ca_derprimarymask(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nc
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         const bool is_primary = true;
-        mask(i,j,k) = stellar_mask(i, j, k, geomdata, rho(i,j,k), is_primary);
+        mask(i,j,k) = stellar_mask(cp, i, j, k, geomdata, rho(i,j,k), is_primary);
     });
 }
 
@@ -638,9 +638,9 @@ void ca_dersecondarymask(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         bool is_primary = false;
-        mask(i,j,k) = stellar_mask(i, j, k, geomdata, rho(i,j,k), is_primary);
+        mask(i,j,k) = stellar_mask(cp, i, j, k, geomdata, rho(i,j,k), is_primary);
     });
 }

@@ -1,6 +1,7 @@
 #ifndef riemann_solvers_H
 #define riemann_solvers_H
 
+#include <params_type.H>
 #include <Castro_util.H>
 #include <riemann_type.H>
 #include <riemann_2shock_solvers.H>
@@ -218,7 +219,7 @@ compute_flux_q(const int i, const int j, const int k, const int idir,
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-riemann_state(const int i, const int j, const int k, const int idir,
+riemann_state(castro_values const& cp, const int i, const int j, const int k, const int idir,
               Array4<Real> const& qm,
               Array4<Real> const& qp,
               Array4<Real const> const& qaux_arr,
@@ -291,7 +292,7 @@ riemann_state(const int i, const int j, const int k, const int idir,
   RiemannAux raux;
 
 
-  load_input_states(i, j, k, idir,
+  load_input_states(cp, i, j, k, idir,
                     qm, qp, qaux_arr,
                     ql, qr, raux);
 
@@ -319,16 +320,16 @@ riemann_state(const int i, const int j, const int k, const int idir,
 
 
   // Solve Riemann problem
-  if (riemann_solver == 0) {
+  if (cp.riemann_solver == 0) {
       // Colella, Glaz, & Ferguson solver
 
-      TwoShock::riemannus(ql, qr, raux, qint);
+      TwoShock::riemannus(cp, ql, qr, raux, qint);
 
-  } else if (riemann_solver == 1) {
+  } else if (cp.riemann_solver == 1) {
       // Colella & Glaz solver
 
 #ifndef RADIATION
-      TwoShock::riemanncg(ql, qr, raux, qint);
+      TwoShock::riemanncg(cp, ql, qr, raux, qint);
 #endif
 
 #ifndef AMREX_USE_GPU

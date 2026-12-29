@@ -1,6 +1,7 @@
 #ifndef problem_initialize_H
 #define problem_initialize_H
 
+#include <Castro.H>
 #include <prob_parameters.H>
 #include <eos.H>
 #include <model_parser.H>
@@ -32,7 +33,7 @@ void problem_initialize ()
         Real dpdr = (model::profile(0).state(i, model::ipres) -
                      model::profile(0).state(i-1, model::ipres)) / dr_model;
         Real rhog = 0.5_rt * (model::profile(0).state(i, model::idens) +
-                              model::profile(0).state(i-1, model::idens)) * gravity::const_grav;
+                              model::profile(0).state(i-1, model::idens)) * Castro::gp.const_grav;
         Real hse_err = std::abs(dpdr - rhog);
 
         // only count the error if we have a non-zero gradient in the next cell

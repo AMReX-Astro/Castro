@@ -1,11 +1,12 @@
 #ifndef problem_initialize_state_data_H
 #define problem_initialize_state_data_H
 
+#include <params_type.H>
 #include <prob_parameters.H>
 #include <eos.H>
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void problem_initialize_state_data (int i, int j, int k,
+void problem_initialize_state_data (castro_values const& cp, int i, int j, int k,
                                     Array4<Real> const& state,
                                     const GeometryData& geomdata)
 {
@@ -57,7 +58,7 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,UMX) = 0.0_rt;
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
-    state(i,j,k,UTEMP) = small_temp;
+    state(i,j,k,UTEMP) = cp.small_temp;
 
 }
 #endif

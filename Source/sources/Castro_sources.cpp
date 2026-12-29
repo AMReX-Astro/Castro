@@ -35,7 +35,7 @@ Castro::source_flag(int src)
 
 #ifdef SPONGE
     case sponge_src:
-        if (do_sponge) {
+        if (cp.do_sponge) {
             return true;
         } else {
             return false;
@@ -43,7 +43,7 @@ Castro::source_flag(int src)
 #endif
 
     case ext_src:
-        if (add_ext_src) {
+        if (cp.add_ext_src) {
             return true;
         } else {
             return false;
@@ -54,7 +54,7 @@ Castro::source_flag(int src)
 #endif
 
     case geom_src:
-        if (geom.Coord() == 0 || use_geom_source == 0) {
+        if (geom.Coord() == 0 || cp.use_geom_source == 0) {
           return false;
         } else {
           return true;
@@ -62,8 +62,8 @@ Castro::source_flag(int src)
 
 #ifdef DIFFUSION
     case diff_src:
-        if (diffuse_temp &&
-            !(time_integration_method == SpectralDeferredCorrections)) {
+        if (cp.diffuse_temp &&
+            !(cp.time_integration_method == SpectralDeferredCorrections)) {
           return true;
         }
         else {
@@ -78,7 +78,7 @@ Castro::source_flag(int src)
 
 #ifdef GRAVITY
     case grav_src:
-        if (do_grav) {
+        if (cp.do_grav) {
             return true;
         } else {
             return false;
@@ -87,7 +87,7 @@ Castro::source_flag(int src)
 
 #ifdef ROTATION
     case rot_src:
-        if (do_rotation) {
+        if (cp.do_rotation) {
             return true;
         } else {
             return false;
@@ -142,12 +142,12 @@ Castro::do_sources(
     // Optionally print out diagnostic information about how much
     // these source terms changed the state.
 
-    if (apply_to_state && print_update_diagnostics) {
+    if (apply_to_state && cp.print_update_diagnostics) {
       bool is_new = false;
       print_all_source_changes(dt, is_new);
     }
 
-    if (verbose > 0)
+    if (cp.verbose > 0)
     {
         const int IOProc   = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -227,7 +227,7 @@ Castro::do_source_corrector(
         if (!source_flag(n)) {
             continue;
         }
-        bool specialized = n == ext_src && ext_src_implicit;
+        bool specialized = n == ext_src && cp.ext_src_implicit;
 #ifdef GRAVITY
         specialized = specialized || n == grav_src;
 #endif
@@ -261,7 +261,7 @@ Castro::do_source_corrector(
 #endif
                     state_new, time, 0);
     }
-    if (print_update_diagnostics) {
+    if (cp.print_update_diagnostics) {
         print_all_source_changes(dt, true);
     }
 }
@@ -311,7 +311,7 @@ Castro::construct_source(int src, MultiFab& source, MultiFab& state_in, Real tim
 
 #ifdef DIFFUSION
     case diff_src:
-        if (!(time_integration_method == SpectralDeferredCorrections)) {
+        if (!(cp.time_integration_method == SpectralDeferredCorrections)) {
           // for MOL or SDC, we'll compute a diffusive flux in the MOL routine
           construct_old_diff_source(source, state_in, time, dt);
         }
@@ -610,7 +610,7 @@ Castro::pre_hydro_operators (Real time, Real dt)  // NOLINT(readability-convert-
     // The SDC reactive source ghost cells on coarse levels might not
     // be in sync due to any average down done, so fill them here.
 
-    if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+    if (cp.time_integration_method == SimplifiedSpectralDeferredCorrections) {
         MultiFab& react_src = get_new_data(Simplified_SDC_React_Type);
 
         AmrLevel::FillPatch(*this, react_src, react_src.nGrow(), time + dt, Simplified_SDC_React_Type, 0, react_src.nComp());

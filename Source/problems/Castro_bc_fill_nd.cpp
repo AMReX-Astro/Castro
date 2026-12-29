@@ -5,6 +5,19 @@
 #include <Castro_generic_fill.H>
 #include <problem_bc_fill.H>
 
+// Problem hooks may opt in to the parameter snapshot.
+template <typename... Args>
+AMREX_GPU_DEVICE AMREX_INLINE
+void call_problem_bc_fill(castro_values const& cp, Args const&... args)
+{
+    if constexpr (requires { problem_bc_fill(cp, args...); }) {
+        problem_bc_fill(cp, args...);
+    } else {
+        problem_bc_fill(args...);
+    }
+}
+
+
 using namespace amrex;
 
 void ca_statefill(Box const& bx, FArrayBox& data,
@@ -117,9 +130,9 @@ void ca_statefill(Box const& bx, FArrayBox& data,
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
-        problem_bc_fill(i, j, k, state, time, bcs, geomdata);
+        call_problem_bc_fill(cp, i, j, k, state, time, bcs, geomdata);
     });
 }
 

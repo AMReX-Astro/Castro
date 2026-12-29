@@ -68,6 +68,8 @@ AUTO_BUILD_SOURCES += $(CASTRO_AUTO_SOURCE_DIR)/params_type.H
 
 CPP_PARAMETERS := $(TOP)/Source/driver/_cpp_parameters
 
+$(CASTRO_AUTO_SOURCE_DIR)/runtime_params.cpp: $(CASTRO_AUTO_SOURCE_DIR)/params_type.H
+
 STRUCT_USE_CASTRO_CLASS ?= TRUE
 PARSE_ARGS :=
 ifneq ($(STRUCT_USE_CASTRO_CLASS), TRUE)

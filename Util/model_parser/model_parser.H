@@ -10,7 +10,7 @@
 #include <network.H>
 #include <model_parser_data.H>
 #include <AMReX_Print.H>
-#include <castro_params.H>
+#include <params_type.H>
 #include <eos.H>
 #include <ambient.H>
 
@@ -203,7 +203,7 @@ Real interpolate_3d (const Real* loc, const Real* dx, int var_index, int nsub = 
 // we switch from the initial model to ambient material.
 
 AMREX_INLINE
-void establish_hse (Real& mass_want, Real& central_density_want, Real& radius,
+void establish_hse (castro_values const& cp, Real& mass_want, Real& central_density_want, Real& radius,
                     const Real core_comp[NumSpec], Real temperature, Real dx,
                     Real envelope_mass, const Real envelope_comp[NumSpec], int model_index = 0)
 {
@@ -252,7 +252,7 @@ void establish_hse (Real& mass_want, Real& central_density_want, Real& radius,
 
     // Check to make sure the initial temperature makes sense.
 
-    if (temperature < castro::small_temp) {
+    if (temperature < cp.small_temp) {
         amrex::Error("Error: WD central temperature is less than small_temp. Aborting.");
     }
 

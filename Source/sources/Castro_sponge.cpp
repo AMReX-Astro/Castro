@@ -34,7 +34,7 @@ Castro::construct_new_sponge_source(MultiFab& source, const MultiFab& state_old,
 
     const Real strt_time = ParallelDescriptor::second();
 
-    if (!do_sponge) {
+    if (!cp.do_sponge) {
         return;
     }
 
@@ -48,7 +48,7 @@ Castro::construct_new_sponge_source(MultiFab& source, const MultiFab& state_old,
         apply_sponge(bx, state_new.array(mfi), source.array(mfi), dt);
     }
 
-    if (verbose > 1)
+    if (cp.verbose > 1)
     {
         const int IOProc   = ParallelDescriptor::IOProcessorNumber();
         Real      run_time = ParallelDescriptor::second() - strt_time;

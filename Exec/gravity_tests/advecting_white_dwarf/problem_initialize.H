@@ -38,7 +38,7 @@ void problem_initialize ()
 
     problem::wd_mass *= C::M_solar;
 
-    establish_hse(problem::wd_mass, problem::wd_central_density, problem::wd_radius,
+    establish_hse(Castro::cp, problem::wd_mass, problem::wd_central_density, problem::wd_radius,
                   core_comp, problem::wd_temperature, initial_model_dx,
                   envelope_mass, envelope_comp, 0);
 

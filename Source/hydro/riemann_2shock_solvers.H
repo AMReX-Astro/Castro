@@ -1,6 +1,7 @@
 #ifndef RIEMANN_2SHOCK_SOLVERS_H
 #define RIEMANN_2SHOCK_SOLVERS_H
 
+#include <params_type.H>
 #include <AMReX_REAL.H>
 
 using namespace amrex::literals;
@@ -135,7 +136,7 @@ namespace TwoShock {
     ///
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
-    riemanncg(const RiemannState& ql, const RiemannState& qr, const RiemannAux& raux,
+    riemanncg(castro_values const& cp, const RiemannState& ql, const RiemannState& qr, const RiemannAux& raux,
               RiemannState& qint) {
 
       // this implements the approximate Riemann solver of Colella & Glaz
@@ -175,7 +176,7 @@ namespace TwoShock {
 
       amrex::Real gdot = 2.0_rt*(1.0_rt - game_bar/gamc_bar)*(game_bar - 1.0_rt);
 
-      amrex::Real wsmall = small_dens * raux.csmall;
+      amrex::Real wsmall = cp.small_dens * raux.csmall;
       amrex::Real wl = amrex::max(wsmall, std::sqrt(std::abs(clsql)));
       amrex::Real wr = amrex::max(wsmall, std::sqrt(std::abs(clsqr)));
 
@@ -183,7 +184,7 @@ namespace TwoShock {
       // approximation
       //pstar = ((wr*pl + wl*pr) + wl*wr*(ul - ur))/(wl + wr)
       amrex::Real pstar = ql.p + ( (qr.p - ql.p) - wr*(qr.un - ql.un) ) * wl / (wl + wr);
-      pstar = amrex::max(pstar, small_pres);
+      pstar = amrex::max(pstar, cp.small_pres);
 
       // get the shock speeds -- this computes W_s from CG Eq. 34
       amrex::Real gamstar = 0.0;
@@ -211,13 +212,13 @@ namespace TwoShock {
       // revise our pstar guess
       // pstar = ((wr*pl + wl*pr) + wl*wr*(ul - ur))/(wl + wr)
       pstar = ql.p + ( (qr.p - ql.p) - wr * (qr.un - ql.un) ) * wl / (wl + wr);
-      pstar = amrex::max(pstar, small_pres);
+      pstar = amrex::max(pstar, cp.small_pres);
 
       // secant iteration
       bool converged = false;
 
       int iter = 0;
-      while ((iter < riemann_shock_maxiter && !converged) || iter < 2) {
+      while ((iter < cp.riemann_shock_maxiter && !converged) || iter < 2) {
 
           wsqge(ql.p, taul, gamel, gdot, gamstar,
                 gmin, gmax, clsql, pstar, wlsq);
@@ -256,10 +257,10 @@ namespace TwoShock {
           amrex::Real denom = dpditer / amrex::max(zp + zm, riemann_constants::small * raux.cavg);
           pstar_old = pstar;
           pstar = pstar - denom*(ustar_r - ustar_l);
-          pstar = amrex::max(pstar, small_pres);
+          pstar = amrex::max(pstar, cp.small_pres);
 
           amrex::Real err = std::abs(pstar - pstar_old);
-          if (err < riemann_pstar_tol * pstar) {
+          if (err < cp.riemann_pstar_tol * pstar) {
               converged = true;
           }
 
@@ -278,11 +279,11 @@ namespace TwoShock {
 
       if (!converged) {
 
-          if (riemann_cg_blend == 0) {
+          if (cp.riemann_cg_blend == 0) {
 
     #ifndef AMREX_USE_GPU
               std::cout <<  "pstar history: " << std::endl;
-              for (int iter_l=0; iter_l < riemann_shock_maxiter; iter_l++) {
+              for (int iter_l=0; iter_l < cp.riemann_shock_maxiter; iter_l++) {
                   std::cout << iter_l << " " << pstar_hist[iter_l] << std::endl;
               }
 
@@ -296,7 +297,7 @@ namespace TwoShock {
               AMREX_DEVICE_PRINTF("ERROR: non-convergence in the Riemann solver\n");
     #endif
 
-          } else if (riemann_cg_blend == 1) {
+          } else if (cp.riemann_cg_blend == 1) {
 
               // recompute the Lagrangian sound speeds, since we were using the
               // inverses in the secant loop
@@ -305,7 +306,7 @@ namespace TwoShock {
 
               pstar = ql.p + ( (qr.p - ql.p) - Wr * (qr.un - ql.un) ) * Wl / (Wl + Wr);
 
-          } else if (riemann_cg_blend == 2) {
+          } else if (cp.riemann_cg_blend == 2) {
 
               // we don't store the history if we are in CUDA, so
               // we can't do this
@@ -313,13 +314,13 @@ namespace TwoShock {
               // Use up to the last six secant iterates to bracket the root.
               amrex::Real pstarl = 1.e200;
               amrex::Real pstaru = -1.e200;
-              for (int n = std::max(0, riemann_shock_maxiter - 6); n < riemann_shock_maxiter; n++) {
+              for (int n = std::max(0, cp.riemann_shock_maxiter - 6); n < cp.riemann_shock_maxiter; n++) {
                   pstarl = std::min(pstarl, pstar_hist[n]);
                   pstaru = std::max(pstaru, pstar_hist[n]);
               }
 
-              pstarl = amrex::max(pstarl, small_pres);
-              pstaru = amrex::max(pstaru, small_pres);
+              pstarl = amrex::max(pstarl, cp.small_pres);
+              pstaru = amrex::max(pstaru, cp.small_pres);
 
               amrex::GpuArray<amrex::Real, riemann_constants::PSTAR_BISECT_FACTOR * riemann_constants::HISTORY_SIZE> pstar_hist_extra;
 
@@ -328,13 +329,13 @@ namespace TwoShock {
                               ql.un, ql.p, taul, gamel, clsql,
                               qr.un, qr.p, taur, gamer, clsqr,
                               gdot, gmin, gmax,
-                              riemann_shock_maxiter, riemann_pstar_tol,
+                              cp.riemann_shock_maxiter, cp.riemann_pstar_tol,
                               pstar, gamstar, converged, pstar_hist_extra);
 
               if (!converged) {
 
                   std::cout << "pstar history: " << std::endl;
-                  for (int iter_l = 0; iter_l < riemann_shock_maxiter; iter_l++) {
+                  for (int iter_l = 0; iter_l < cp.riemann_shock_maxiter; iter_l++) {
                       std::cout << iter_l << " " << pstar_hist[iter_l] << std::endl;
                   }
                   if (n_bisect == 0) {
@@ -414,7 +415,7 @@ namespace TwoShock {
       }
 
       // use tau = 1/rho as the independent variable here
-      ro = amrex::max(small_dens, 1.0_rt/tauo);
+      ro = amrex::max(cp.small_dens, 1.0_rt/tauo);
       tauo = 1.0_rt/ro;
 
       amrex::Real co = std::sqrt(std::abs(gamco*po*tauo));
@@ -437,7 +438,7 @@ namespace TwoShock {
       //rstar=max(ONE-ro*dpjmp/wosq, (gameo-ONE)/(gameo+ONE))
       amrex::Real rstar = 1.0_rt - ro*dpjmp/wosq;
       rstar = ro/rstar;
-      rstar = amrex::max(small_dens, rstar);
+      rstar = amrex::max(cp.small_dens, rstar);
 
       amrex::Real cstar = std::sqrt(std::abs(gamco * pstar / rstar));
       cstar = amrex::max(cstar, raux.csmall);
@@ -492,7 +493,7 @@ namespace TwoShock {
           game_int = gamstar;
       }
 
-      qint.p = amrex::max(qint.p, small_pres);
+      qint.p = amrex::max(qint.p, cp.small_pres);
 
       qint.un = qint.un * raux.bnd_fac;
 
@@ -518,7 +519,7 @@ namespace TwoShock {
     ///
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
-    riemannus(const RiemannState& ql, const RiemannState& qr, const RiemannAux& raux,
+    riemannus(castro_values const& cp, const RiemannState& ql, const RiemannState& qr, const RiemannAux& raux,
               RiemannState& qint) {
 
       // Colella, Glaz, and Ferguson solver
@@ -530,7 +531,7 @@ namespace TwoShock {
 
       // estimate the star state: pstar, ustar
 
-      amrex::Real wsmall = small_dens * raux.csmall;
+      amrex::Real wsmall = cp.small_dens * raux.csmall;
 
       // this is Castro I: Eq. 33
 
@@ -541,7 +542,7 @@ namespace TwoShock {
       amrex::Real pstar = ((wr * ql.p + wl * qr.p) + wl * wr * (ql.un - qr.un)) * wwinv;
       amrex::Real ustar = ((wl * ql.un + wr * qr.un) + (ql.p - qr.p)) * wwinv;
 
-      pstar = amrex::max(pstar, small_pres);
+      pstar = amrex::max(pstar, cp.small_pres);
 
       // for symmetry preservation, if ustar is really small, then we
       // set it to zero
@@ -591,7 +592,7 @@ namespace TwoShock {
       amrex::Real gamco_g = fp * ql.gamcg + fm * qr.gamcg;
     #endif
 
-      ro = amrex::max(small_dens, ro);
+      ro = amrex::max(cp.small_dens, ro);
 
       amrex::Real roinv = 1.0_rt / ro;
 
@@ -609,7 +610,7 @@ namespace TwoShock {
 
       amrex::Real drho = (pstar - po)*co2inv;
       amrex::Real rstar = ro + drho;
-      rstar = amrex::max(small_dens, rstar);
+      rstar = amrex::max(cp.small_dens, rstar);
 
     #ifdef RADIATION
       amrex::Real estar_g = reo_g + drho*(reo_g + po_g)*roinv;
@@ -618,7 +619,7 @@ namespace TwoShock {
       co_g = amrex::max(raux.csmall, co_g);
 
       amrex::Real pstar_g = po_g + drho*co_g*co_g;
-      pstar_g = amrex::max(pstar_g, small_pres);
+      pstar_g = amrex::max(pstar_g, cp.small_pres);
 
       amrex::Real estar_r[NGROUPS];
       for (int g = 0; g < NGROUPS; g++) {
@@ -729,7 +730,7 @@ namespace TwoShock {
       }
 
     #else
-      qint.p = amrex::max(qint.p, small_pres);
+      qint.p = amrex::max(qint.p, cp.small_pres);
       qint.rhoe = regdnv;
     #endif
 

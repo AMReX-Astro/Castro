@@ -1,6 +1,7 @@
 #ifndef problem_initialize_H
 #define problem_initialize_H
 
+#include <Castro.H>
 #include <prob_parameters.H>
 #include <eos.H>
 #include <model_parser.H>
@@ -29,7 +30,7 @@ void problem_initialize ()
             (model::profile(0).r(i+1) - model::profile(0).r(i));
 
         Real rhog = 0.5_rt * (model::profile(0).state(i+1, model::idens) +
-                              model::profile(0).state(i, model::idens)) * gravity::const_grav;
+                              model::profile(0).state(i, model::idens)) * Castro::gp.const_grav;
 
         // we'll check that dpdr in the next zone up is also negative, to ensure we are
         // not hitting the part where we stopped integrating HSE

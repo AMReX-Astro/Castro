@@ -1,6 +1,7 @@
 #ifndef SDC_POWELL_SOLVE_H
 #define SDC_POWELL_SOLVE_H
 
+#include <params_type.H>
 #include <sdc_react_util.H>
 #include <hybrj.H>
 #include <hybrj_type.H>
@@ -9,11 +10,16 @@ namespace powell {
 
 #ifdef REACTIONS
 
+    struct solver_data {
+        burn_t const& state;
+        castro_values const& cp;
+    };
+
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
     Z_sdc(amrex::Array1D<amrex::Real, 1, NumSpec+1>& x,  // solution vector
           Array1D<Real, 1, NumSpec+1>& Z,  // constraint equations to zero
-          const burn_t& burn_state_in,
+          solver_data const& data,
           int& iflag) {
 
         amrex::ignore_unused(iflag);
@@ -33,7 +39,7 @@ namespace powell {
         // sync it with the input state x.  The single_zone_react_source[]
         // routine works off of burn_state.y[]
 
-        auto burn_state = burn_state_in;
+        auto burn_state = data.state;
 
         for (int n = 0; n < NumSpec; ++n) {
             burn_state.y[SFS+n] = x(n+1);
@@ -42,7 +48,7 @@ namespace powell {
 
         // get the reactive term for this state
 
-        single_zone_react_source(burn_state, R_full);
+        single_zone_react_source(data.cp, burn_state, R_full);
 
         // now Z (Eq. 36) is evaluated with the current guess for U
         // we use ydot_a here to be U^n + dt_m C
@@ -63,7 +69,7 @@ namespace powell {
     void
     jac_sdc(amrex::Array1D<amrex::Real, 1, NumSpec+1>& x,  // solution vector
             JacNetArray2D& Jac,  // constraint equations to zero
-            const burn_t& burn_state_in,
+            solver_data const& data,
             int& iflag) {
 
         amrex::ignore_unused(iflag);
@@ -78,7 +84,7 @@ namespace powell {
         // we'll use the passed-in burn_t as our working state.  We need to
         // sync it with the input state x
 
-        auto burn_state = burn_state_in;
+        auto burn_state = data.state;
 
         for (int n = 0; n < NumSpec; ++n) {
             burn_state.y[SFS+n] = x(n+1);
@@ -94,7 +100,7 @@ namespace powell {
 
         {
             GpuArray<Real, NUM_STATE> R_full;
-            single_zone_react_source(burn_state, R_full);
+            single_zone_react_source(data.cp, burn_state, R_full);
         }
 
         // Instead of the decomposition into dw/dU and dR/dw
@@ -114,7 +120,7 @@ namespace powell {
 
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
-    sdc_powell_solve(const Real dt_m,
+    sdc_powell_solve(castro_values const& cp, const Real dt_m,
                      GpuArray<Real, NUM_STATE> const& U_old,
                      GpuArray<Real, NUM_STATE> & U_new,
                      GpuArray<Real, NUM_STATE> const& C,
@@ -181,7 +187,7 @@ namespace powell {
 
         // call the powell solver
 
-        hybrj<NumSpec+1, burn_t>(hj, burn_state, Z_sdc, jac_sdc);
+        hybrj<NumSpec+1, solver_data>(hj, {burn_state, cp}, Z_sdc, jac_sdc);
 
         if (hj.info != 1) {
             std::cout << "failure in the Powell solver, error code is: " << hj.info << std::endl;

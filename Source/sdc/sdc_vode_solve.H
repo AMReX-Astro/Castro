@@ -1,6 +1,7 @@
 #ifndef SDC_VODE_SOLVE_H
 #define SDC_VODE_SOLVE_H
 
+#include <params_type.H>
 #include <network.H>
 #include <burn_type.H>
 #include <extern_parameters.H>
@@ -17,7 +18,7 @@
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-sdc_vode_solve(const Real dt_m,
+sdc_vode_solve(castro_values const& cp, const Real dt_m,
                GpuArray<Real, NUM_STATE> const& U_old,
                GpuArray<Real, NUM_STATE>& U_new,
                GpuArray<Real, NUM_STATE> const& C,
@@ -86,7 +87,7 @@ sdc_vode_solve(const Real dt_m,
 #endif
 
     burn_state.sdc_iter = sdc_iteration;
-    burn_state.num_sdc_iters = sdc_order + sdc_extra;
+    burn_state.num_sdc_iters = cp.sdc_order + cp.sdc_extra;
 
     burner(burn_state, dt_m);
 

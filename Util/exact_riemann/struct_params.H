@@ -3,6 +3,6 @@
 
 #include <params_type.H>
 
-inline params_t params;
+inline castro_t cp;
 
 #endif

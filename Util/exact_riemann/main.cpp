@@ -13,10 +13,6 @@
 
 #include <exact_riemann.H>
 
-#include <castro_params.H>
-#include <params_type.H>
-
-// a global struct to hold the params
 #include <struct_params.H>
 
 int main(int argc, char *argv[]) {
@@ -41,7 +37,7 @@ int main(int argc, char *argv[]) {
     network_init();
 #endif
 
-    eos_init(castro::small_temp, castro::small_dens);
+    eos_init(cp.small_temp, cp.small_dens);
 
     exact_riemann();
 

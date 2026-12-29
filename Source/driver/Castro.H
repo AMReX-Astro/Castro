@@ -9,7 +9,9 @@
 #include <prob_parameters.H>
 #include <Castro_io.H>
 #include <Castro_util.H>
-#include <timestep.H>
+#ifdef AMREX_PARTICLES
+#include <particles_params.H>
+#endif
 
 #include <fundamental_constants.H>
 
@@ -1174,10 +1176,6 @@ public:
 //
     inline static castro_t cp;
     inline static gravity_t gp;
-    inline static radiation_t rp;
-    inline static diffusion_t dp;
-    inline static particles_t partp;
-    inline static radsolve_t rsp;
 
 
 protected:
@@ -1532,7 +1530,7 @@ inline
 int
 Castro::get_output_at_completion()
 {
-    return output_at_completion;
+    return cp.output_at_completion;
 }
 
 #ifdef GRAVITY
@@ -1540,14 +1538,14 @@ inline
 amrex::Real
 Castro::get_point_mass ()
 {
-    return point_mass;
+    return cp.point_mass;
 }
 
 inline
 int
 Castro::using_point_mass ()
 {
-    return use_point_mass;
+    return cp.use_point_mass;
 }
 #endif
 

@@ -24,7 +24,7 @@ void
 Castro::read_particle_params ()
 {
 
-    if (!do_tracer_particles || particles::timestamp_dir.empty()) {
+    if (!cp.do_tracer_particles || particles::timestamp_dir.empty()) {
         return;
     }
 
@@ -66,7 +66,7 @@ Castro::init_particles ()
     if (level > 0)
         return;
 
-    if (do_tracer_particles)
+    if (cp.do_tracer_particles)
     {
         BL_ASSERT(TracerPC == nullptr);
 
@@ -108,7 +108,7 @@ Castro::ParticlePostRestart (const std::string& restart_file)
 {
     if (level == 0)
     {
-        if (do_tracer_particles)
+        if (cp.do_tracer_particles)
         {
             BL_ASSERT(TracerPC == nullptr);
 

@@ -18,7 +18,7 @@ Castro::fill_rotational_psi(const Box& bx,
   // routine uniquely determines the rotation law. For the other
   // rotation laws, we would simply divide by v_0^2 or j_0^2 instead.
 
-  const auto omega = get_omega();
+  const auto omega = get_omega(Castro::cp);
   Real denom = omega * omega;
 
   const auto problo = geom.ProbLoArray();
@@ -27,7 +27,7 @@ Castro::fill_rotational_psi(const Box& bx,
   const auto geomdata = geom.data();
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     GpuArray<Real, 3> r;
@@ -45,8 +45,8 @@ Castro::fill_rotational_psi(const Box& bx,
 #endif
 
     if (denom != 0.0) {
-        auto omega_vec = get_omega_vec(geomdata, j);
-        psi(i,j,k) = rotational_potential(r, omega_vec, coord) / denom;
+        auto omega_vec = get_omega_vec(cp, geomdata, j);
+        psi(i,j,k) = rotational_potential(cp, r, omega_vec, coord) / denom;
     }
     else {
         psi(i,j,k) = 0.0;

@@ -219,7 +219,7 @@ Castro::check_for_cfl_violation(const MultiFab& State, const Real dt)
         auto U = State.array(mfi);
 
         reduce_op.eval(bx, reduce_data,
-        [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
+        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
         {
             // Compute running max of Courant number over grids
 
@@ -252,10 +252,10 @@ Castro::check_for_cfl_violation(const MultiFab& State, const Real dt)
             Real coury = (cs + std::abs(v)) * dtdy;
             Real courz = (cs + std::abs(w)) * dtdz;
 
-            if (castro::time_integration_method == 0) {
+            if (cp.time_integration_method == 0) {
 
 #ifndef AMREX_USE_GPU
-                if (verbose == 1) {
+                if (cp.verbose == 1) {
 
                     if (courx > 1.0_rt) {
                         std::cout << std::endl;
@@ -310,7 +310,7 @@ Castro::check_for_cfl_violation(const MultiFab& State, const Real dt)
                 }
 
 #ifndef AMREX_USE_GPU
-                if (verbose == 1) {
+                if (cp.verbose == 1) {
 
                     // note: it might not be 1 for all RK integrators
                     if (courtmp > 1.0_rt) {

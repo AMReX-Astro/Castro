@@ -1,6 +1,7 @@
 #ifndef problem_initialize_H
 #define problem_initialize_H
 
+#include <Castro.H>
 #include <AMReX_Geometry.H>
 #include <prob_parameters.H>
 #include <eos.H>
@@ -22,13 +23,13 @@ void problem_initialize ()
     // check to make sure that small_dens is less than low_density_cutoff
     // if not, funny things can happen above the atmosphere
 
-    if (castro::small_dens >= 0.99_rt * problem::low_density_cutoff) {
+    if (Castro::cp.small_dens >= 0.99_rt * problem::low_density_cutoff) {
         amrex::Error("ERROR: small_dens should be set lower than low_density_cutoff");
     }
 
     // make sure hse_fixed_temp is the same as T_star, if it's specified
 
-    if (castro::hse_fixed_temp > 0.0_rt && castro::hse_fixed_temp != problem::T_star) {
+    if (Castro::cp.hse_fixed_temp > 0.0_rt && Castro::cp.hse_fixed_temp != problem::T_star) {
         amrex::Error("ERROR: hse_fixed_temp should be the same as T_star");
     }
 

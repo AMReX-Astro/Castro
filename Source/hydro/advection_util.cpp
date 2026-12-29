@@ -41,12 +41,12 @@ Castro::ctoprim(const Box& bx,
   amrex::ignore_unused(time);
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
       auto q = [&] (int n) -> Real& { return q_arr(i,j,k,n); };
       auto qaux = [&] (int n) -> Real& { return qaux_arr(i,j,k,n); };
 
-      hydro::conservative_to_primitive(i, j, k, uin,
+      hydro::conservative_to_primitive(cp, i, j, k, uin,
 #ifdef MHD
                                        Bx, By, Bz,
 #endif
@@ -81,7 +81,7 @@ Castro::shock(const Box& bx,
 #endif
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
     Real div_u = 0.0_rt;
 
@@ -153,14 +153,14 @@ Castro::shock(const Box& bx,
     //
     // We'll use a centered diff for the pressure gradient.
     Real dP_x = 0.5_rt * (q_arr(i+1,j,k,QPRES) - q_arr(i-1,j,k,QPRES));
-    if (shock_detection_include_sources == 1) {
+    if (cp.shock_detection_include_sources == 1) {
         dP_x += -0.25_rt * dx[0] * (U_src_arr(i+1,j,k,UMX) + 2.0_rt * U_src_arr(i,j,k,UMX) + U_src_arr(i-1,j,k,UMX));
     }
     Real dP_y = 0.0_rt;
     Real dP_z = 0.0_rt;
 #if AMREX_SPACEDIM >= 2
     dP_y = 0.5_rt * (q_arr(i,j+1,k,QPRES) - q_arr(i,j-1,k,QPRES));
-    if (shock_detection_include_sources == 1) {
+    if (cp.shock_detection_include_sources == 1) {
         Real dy{dx[1]};
         if (coord_type == 2) {
             // dx[1] is just dtheta
@@ -172,7 +172,7 @@ Castro::shock(const Box& bx,
 #endif
 #if AMREX_SPACEDIM == 3
     dP_z = 0.5_rt * (q_arr(i,j,k+1,QPRES) - q_arr(i,j,k-1,QPRES));
-    if (shock_detection_include_sources == 1) {
+    if (cp.shock_detection_include_sources == 1) {
         dP_z += -0.25_rt * dx[2] * (U_src_arr(i,j,k+1,UMZ) + 2.0_rt * U_src_arr(i,j,k,UMZ) + U_src_arr(i,j,k-1,UMZ));
     }
 #endif
@@ -190,7 +190,7 @@ Castro::shock(const Box& bx,
     }
     gradPdx_over_P /= q_arr(i,j,k,QPRES);
 
-    if (gradPdx_over_P > castro::shock_detection_threshold && div_u < 0.0_rt) {
+    if (gradPdx_over_P > cp.shock_detection_threshold && div_u < 0.0_rt) {
       shk(i,j,k) = 1.0_rt;
     } else {
       shk(i,j,k) = 0.0_rt;
@@ -363,7 +363,7 @@ Castro::apply_av(const Box& bx,
   const auto problo = geom.ProbLoArray();
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
       Real dL = dx[idir];
       if (coord == 2 && idir == 1) {
@@ -383,7 +383,7 @@ Castro::apply_av(const Box& bx,
                             div(i,j+dg1,k) + div(i+1,j+dg1,k));
       }
 
-      div1 = difmag * std::min(0.0_rt, div1);
+      div1 = cp.difmag * std::min(0.0_rt, div1);
 
       for (int n = 0; n < NUM_STATE; ++n) {
 
@@ -430,7 +430,7 @@ Castro::apply_av_rad(const Box& bx,
   int ngroups = Radiation::nGroups;
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
       Real div1;
@@ -445,7 +445,7 @@ Castro::apply_av_rad(const Box& bx,
                             div(i,j+dg1,k) + div(i+1,j+dg1,k));
       }
 
-      div1 = difmag * std::min(0.0_rt, div1);
+      div1 = cp.difmag * std::min(0.0_rt, div1);
 
       for (int n = 0; n < ngroups; ++n) {
 
@@ -566,9 +566,9 @@ Castro::limit_hydro_fluxes_on_small_dens(const Box& bx,
     // to avoid density resets.
 
     amrex::ParallelFor(bx,
-    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
-        const Real density_floor = small_dens * density_floor_tolerance;
+        const Real density_floor = cp.small_dens * density_floor_tolerance;
 
         // Grab the states on either side of the interface we are working with,
         // depending on which dimension we're currently calling this with.
@@ -651,14 +651,14 @@ Castro::do_enforce_minimum_density(const Box& bx,
 #endif
 
   amrex::ParallelFor(bx,
-  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
-    if (state_arr(i,j,k,URHO) < small_dens) {
+    if (state_arr(i,j,k,URHO) < cp.small_dens) {
 
 #ifndef AMREX_USE_GPU
-      if (castro::verbose > 1 ||
-          (castro::verbose > 0 && state_arr(i,j,k,URHO) > castro::retry_small_density_cutoff)) {
+      if (cp.verbose > 1 ||
+          (cp.verbose > 0 && state_arr(i,j,k,URHO) > cp.retry_small_density_cutoff)) {
         std::cout << " " << std::endl;
         if (state_arr(i,j,k,URHO) < 0.0_rt) {
           std::cout << ">>> RESETTING NEG.  DENSITY AT " << i << ", " << j << ", " << k << std::endl;
@@ -673,7 +673,7 @@ Castro::do_enforce_minimum_density(const Box& bx,
         else {
           std::cout << ">>> RESETTING SMALL DENSITY AT " << i << ", " << j << ", " << k << std::endl;
         }
-        std::cout << ">>> FROM " << state_arr(i,j,k,URHO) << " TO " << small_dens << std::endl;
+        std::cout << ">>> FROM " << state_arr(i,j,k,URHO) << " TO " << cp.small_dens << std::endl;
         std::cout << ">>> IN GRID " << bx << std::endl;
         std::cout << " " << std::endl;
       }
@@ -681,18 +681,18 @@ Castro::do_enforce_minimum_density(const Box& bx,
 
       for (int ipassive = 0; ipassive < npassive; ipassive++) {
           const int n = upassmap(ipassive);
-          state_arr(i,j,k,n) *= (small_dens / state_arr(i,j,k,URHO));
+          state_arr(i,j,k,n) *= (cp.small_dens / state_arr(i,j,k,URHO));
       }
 
       eos_re_t eos_state;
-      eos_state.rho = small_dens;
-      eos_state.T = small_temp;
+      eos_state.rho = cp.small_dens;
+      eos_state.T = cp.small_temp;
       for (int n = 0; n < NumSpec; n++) {
-        eos_state.xn[n] = state_arr(i,j,k,UFS+n) / small_dens;
+        eos_state.xn[n] = state_arr(i,j,k,UFS+n) / cp.small_dens;
       }
 #if NAUX_NET > 0
       for (int n = 0; n < NumAux; n++) {
-        eos_state.aux[n] = state_arr(i,j,k,UFX+n) / small_dens;
+        eos_state.aux[n] = state_arr(i,j,k,UFX+n) / cp.small_dens;
       }
 #endif
 

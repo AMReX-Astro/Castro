@@ -137,7 +137,7 @@ Castro::wd_update (Real time, Real dt)
             // and secondary to generate a new estimate.
 
             reduce_op.eval(box, reduce_data,
-            [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
+            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
             {
                 // Add to the COM locations and velocities of the primary and secondary
                 // depending on which potential dominates, ignoring unbound material.
@@ -208,12 +208,12 @@ Castro::wd_update (Real time, Real dt)
                 Real primary_factor = 0.0_rt;
                 Real secondary_factor = 0.0_rt;
 
-                if (stellar_mask(i, j, k, geomdata, rho(i,j,k), true) * maskFactor > 0.0_rt) {
+                if (stellar_mask(cp, i, j, k, geomdata, rho(i,j,k), true) * maskFactor > 0.0_rt) {
 
                     primary_factor = 1.0_rt;
 
                 }
-                else if (stellar_mask(i, j, k, geomdata, rho(i,j,k), false) * maskFactor > 0.0_rt) {
+                else if (stellar_mask(cp, i, j, k, geomdata, rho(i,j,k), false) * maskFactor > 0.0_rt) {
 
                     secondary_factor = 1.0_rt;
 
@@ -427,7 +427,7 @@ void Castro::volInBoundary (Real time, Real& vol_P, Real& vol_S, Real rho_cutoff
           // at zones within the Roche lobe of the white dwarf.
 
           reduce_op.eval(box, reduce_data,
-          [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
+          [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
           {
               Real primary_factor = 0.0_rt;
               Real secondary_factor = 0.0_rt;
@@ -439,12 +439,12 @@ void Castro::volInBoundary (Real time, Real& vol_P, Real& vol_S, Real rho_cutoff
 
               if (rho(i,j,k) * maskFactor > rho_cutoff) {
 
-                  if (stellar_mask(i, j, k, geomdata, rho(i,j,k), true) * maskFactor > 0.0_rt) {
+                  if (stellar_mask(cp, i, j, k, geomdata, rho(i,j,k), true) * maskFactor > 0.0_rt) {
 
                       primary_factor = 1.0_rt;
 
                   }
-                  else if (stellar_mask(i, j, k, geomdata, rho(i,j,k), false) * maskFactor > 0.0_rt) {
+                  else if (stellar_mask(cp, i, j, k, geomdata, rho(i,j,k), false) * maskFactor > 0.0_rt) {
 
                       secondary_factor = 1.0_rt;
 
@@ -544,7 +544,7 @@ void Castro::problem_post_restart() {
           }
           log.close();
 
-          if (do_sums && (sum_interval > 0 || sum_per > 0))
+          if (do_sums && (Castro::cp.sum_interval > 0 || Castro::cp.sum_per > 0))
               sum_integrated_quantities();
 
       }
@@ -686,7 +686,7 @@ Castro::update_relaxation(Real time, Real dt) {
             Array4<Real const> const vol_arr   = vol.array(mfi);
 
             reduce_op.eval(bx, reduce_data,
-            [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
+            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
             {
                 GpuArray<Real, 3> dF;
                 for (int n = 0; n < 3; ++n) {
@@ -729,11 +729,11 @@ Castro::update_relaxation(Real time, Real dt) {
                 Real primary_factor = 0.0_rt;
                 Real secondary_factor = 0.0_rt;
 
-                if (stellar_mask(i, j, k, geomdata, rho_arr(i,j,k), true) > 0.0_rt) {
+                if (stellar_mask(cp, i, j, k, geomdata, rho_arr(i,j,k), true) > 0.0_rt) {
 
                     primary_factor = 1.0_rt;
 
-                } else if (stellar_mask(i, j, k, geomdata, rho_arr(i,j,k), false) > 0.0_rt) {
+                } else if (stellar_mask(cp, i, j, k, geomdata, rho_arr(i,j,k), false) > 0.0_rt) {
 
                     secondary_factor = 1.0_rt;
 
@@ -778,11 +778,11 @@ Castro::update_relaxation(Real time, Real dt) {
 
     if (amrex::ParallelDescriptor::IOProcessor()) {
         std::cout << "\n";
-        std::cout << "  Updating the rotational period from " << rotational_period << " s to " << period << " s." << "\n";
+        std::cout << "  Updating the rotational period from " << Castro::cp.rotational_period << " s to " << period << " s." << "\n";
         std::cout << "\n";
     }
 
-    rotational_period = period;
+    Castro::cp.rotational_period = period;
 
     // Check to see whether the relaxation should be turned off.
     // Note that at present the following check is only done on the
@@ -827,15 +827,15 @@ Castro::update_relaxation(Real time, Real dt) {
             // from all the zone centers that bracket the Lagrange point.
 
             reduce_op.eval(bx, reduce_data,
-            [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
+            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
             {
                 GpuArray<Real, 3> r;
                 position(i, j, k, geomdata, r);
 
                 // Compute the effective potential.
 
-                auto omega_vec = get_omega_vec(geomdata, j);
-                Real phiEff = phi(i,j,k) + rotational_potential(r, omega_vec, coord);
+                auto omega_vec = get_omega_vec(cp, geomdata, j);
+                Real phiEff = phi(i,j,k) + rotational_potential(cp, r, omega_vec, coord);
 
                 for (int n = 0; n < 3; ++n) {
                     r[n] -= L1[n];
@@ -898,13 +898,13 @@ Castro::update_relaxation(Real time, Real dt) {
             // turn off the external source terms.
 
             reduce_op.eval(bx, reduce_data,
-            [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
+            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
             {
                 GpuArray<Real, 3> r;
                 position(i, j, k, geomdata, r);
 
-                auto omega_vec = get_omega_vec(geomdata, j);
-                Real phiEff = phi(i,j,k) + rotational_potential(r, omega_vec, coord);
+                auto omega_vec = get_omega_vec(cp, geomdata, j);
+                Real phiEff = phi(i,j,k) + rotational_potential(cp, r, omega_vec, coord);
 
                 Real done = 0.0_rt;
 
@@ -1358,8 +1358,8 @@ Castro::problem_sums ()
 
               log << std::scientific;
 
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << rotational_period;
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << (2.0 * M_PI / rotational_period);
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << Castro::cp.rotational_period;
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << (2.0 * M_PI / Castro::cp.rotational_period);
 
               log << std::endl;
 

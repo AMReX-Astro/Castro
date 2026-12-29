@@ -84,7 +84,7 @@ void calcLegPolyL (int l, Real& legPolyL, Real& legPolyL1, Real& legPolyL2, Real
 }
 
 AMREX_GPU_DEVICE AMREX_INLINE
-void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
+void multipole_add(gravity_values const& gp, Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
                    Array4<Real> const& qL0,
                    Array4<Real> const& qLC,
                    Array4<Real> const& qLS,
@@ -102,7 +102,7 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
 
     for (int n = nlo; n <= npts-1; ++n) {
 
-        for (int l = 0; l <= gravity::lnum; ++l) {
+        for (int l = 0; l <= gp.lnum; ++l) {
 
             calcLegPolyL(l, legPolyL, legPolyL1, legPolyL2, cosTheta);
 
@@ -140,8 +140,8 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
         // recursion relation we use for the polynomials depends on l being the
         // innermost loop index.
 
-        for (int m = 1; m <= gravity::lnum; ++m) {
-            for (int l = 1; l <= gravity::lnum; ++l) {
+        for (int m = 1; m <= gp.lnum; ++m) {
+            for (int l = 1; l <= gp.lnum; ++l) {
 
                 if (m > l) {
                     continue;
@@ -198,7 +198,7 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
 }
 
 AMREX_GPU_DEVICE AMREX_INLINE
-void multipole_symmetric_add(Real x, Real y, Real z,
+void multipole_symmetric_add(gravity_values const& gp, Real x, Real y, Real z,
                              const GpuArray<Real, AMREX_SPACEDIM>& problo,
                              const GpuArray<Real, AMREX_SPACEDIM>& probhi,
                              Real rho, Real vol,
@@ -236,7 +236,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
         phiAngle = std::atan2(y, xLo);
         cosTheta = z / r;
 
-        multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
+        multipole_add(gp, cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
         if (multipole::doSymmetricAddLo(1)) {
 
@@ -244,7 +244,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
             phiAngle = std::atan2(yLo, xLo);
             cosTheta = z / r;
 
-            multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
+            multipole_add(gp, cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
         }
 
@@ -254,7 +254,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
             phiAngle = std::atan2(y, xLo);
             cosTheta = zLo / r;
 
-            multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
+            multipole_add(gp, cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
         }
 
@@ -264,7 +264,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
             phiAngle = std::atan2(yLo, xLo);
             cosTheta = zLo / r;
 
-            multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
+            multipole_add(gp, cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
         }
 
@@ -276,7 +276,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
         phiAngle = std::atan2(yLo, x);
         cosTheta = z / r;
 
-        multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
+        multipole_add(gp, cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
         if (multipole::doSymmetricAddLo(2)) {
 
@@ -284,7 +284,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
             phiAngle = std::atan2(yLo, x);
             cosTheta = zLo / r;
 
-            multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
+            multipole_add(gp, cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
         }
 
@@ -296,7 +296,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
         phiAngle = std::atan2(y, x);
         cosTheta = zLo / r;
 
-        multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
+        multipole_add(gp, cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
     }
 }

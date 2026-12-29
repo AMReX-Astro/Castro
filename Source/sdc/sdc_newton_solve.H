@@ -1,6 +1,7 @@
 #ifndef SDC_NEWTON_SOLVE_H
 #define SDC_NEWTON_SOLVE_H
 
+#include <params_type.H>
 #include <sdc_react_util.H>
 #include <linpack.H>
 
@@ -24,7 +25,7 @@ namespace newton {
 
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
-    f_sdc_jac(const Real dt_m,
+    f_sdc_jac(castro_values const& cp, const Real dt_m,
               burn_t& burn_state,
               Array1D<Real, 1, NumSpec+1>& f,
               JacNetArray2D& Jac) {
@@ -38,7 +39,7 @@ namespace newton {
 
         GpuArray<Real, NUM_STATE> R_full;
 
-        single_zone_react_source(burn_state, R_full);
+        single_zone_react_source(cp, burn_state, R_full);
 
         // we are solving J dU = -f
         // where f is Eq. 36 evaluated with the current guess for U
@@ -74,7 +75,7 @@ namespace newton {
 
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
-    sdc_newton_solve(const Real dt_m,
+    sdc_newton_solve(castro_values const& cp, const Real dt_m,
                      GpuArray<Real, NUM_STATE> const& U_old,
                      GpuArray<Real, NUM_STATE> & U_new,
                      GpuArray<Real, NUM_STATE> const& C,
@@ -151,7 +152,7 @@ namespace newton {
             burn_state.T = U_old[UTEMP];
 
             int info = 0;
-            f_sdc_jac(dt_m, burn_state, f, Jac);
+            f_sdc_jac(cp, dt_m, burn_state, f, Jac);
 
             // solve the linear system: Jac dU = -f
 #ifdef NEW_NETWORK_IMPLEMENTATION
@@ -229,7 +230,7 @@ namespace newton {
 
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
-    sdc_newton_subdivide(const Real dt_m,
+    sdc_newton_subdivide(castro_values const& cp, const Real dt_m,
                          GpuArray<Real, NUM_STATE> const& U_old,
                          GpuArray<Real, NUM_STATE>& U_new,
                          GpuArray<Real, NUM_STATE> const& C,
@@ -285,7 +286,7 @@ namespace newton {
                     U_begin[UFS + n] *= U_begin[URHO] / sum_rhoX;
                 }
 
-                sdc_newton_solve(dt_sub, U_begin, U_new, C, sdc_iteration, err_out, ierr);
+                sdc_newton_solve(cp, dt_sub, U_begin, U_new, C, sdc_iteration, err_out, ierr);
 
                 // our solve may have resulted in mass fractions outside
                 // of [0, 1] -- reject if this is the case

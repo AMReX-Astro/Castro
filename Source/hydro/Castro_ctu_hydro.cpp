@@ -21,7 +21,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
   advance_status status {};
 
-  if (!do_hydro) {
+  if (!cp.do_hydro) {
       return status;
   }
 
@@ -34,7 +34,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
   // this constructs the hydrodynamic source (essentially the flux
   // divergence) using the CTU framework for unsplit hydrodynamics
 
-  if (verbose) {
+  if (cp.verbose) {
       amrex::Print() << "... Entering construct_ctu_hydro_source() on level " << level << std::endl << std::endl;
   }
 
@@ -52,8 +52,8 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
   // Read the current iteration count before launching kernels. Retries
   // can change sdc_iters from the value read at startup.
-  const bool simplified_sdc = time_integration_method == SimplifiedSpectralDeferredCorrections;
-  const bool add_fluxes = !simplified_sdc || sdc_iteration == sdc_iters - 1;
+  const bool simplified_sdc = cp.time_integration_method == SimplifiedSpectralDeferredCorrections;
+  const bool add_fluxes = !simplified_sdc || sdc_iteration == cp.sdc_iters - 1;
 
   MultiFab& S_new = get_new_data(State_Type);
 
@@ -102,7 +102,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
 
 #ifdef AMREX_USE_GPU
-   if (params.castro.hydro_memory_footprint_ratio > 0.0) {
+   if (cp.hydro_memory_footprint_ratio > 0.0) {
        // If we haven't done any tuning yet, set the tile size to an arbitrary
        // small value to start with.
 
@@ -285,12 +285,12 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       Array4<Real> const src_corr_arr = source_predictor.array(mfi);
 
       amrex::ParallelFor(qbx3,
-      [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+      [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
-          hydro::src_to_prim(i, j, k, dt, U_old_arr, q_arr, old_src_arr, src_corr_arr, src_q_arr);
+          hydro::src_to_prim(cp, i, j, k, dt, U_old_arr, q_arr, old_src_arr, src_corr_arr, src_q_arr);
       });
 
-      if (params.castro.hybrid_riemann == 1) {
+      if (cp.hybrid_riemann == 1) {
         shock(obx, q_arr, old_src_arr, shk_arr);
       }
       else {
@@ -336,7 +336,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
 #endif
 
-      if (params.castro.ppm_type == 0) {
+      if (cp.ppm_type == 0) {
 
         ctu_plm_states(obx, bx,
                        U_old_arr, rho_inv_arr,
@@ -1162,7 +1162,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
           apply_av_rad(nbx, idir, div_arr, Erin_arr, rad_flux_arr);
 #endif
 
-          if (params.castro.limit_fluxes_on_small_dens == 1) {
+          if (cp.limit_fluxes_on_small_dens == 1) {
               limit_hydro_fluxes_on_small_dens
                   (nbx, idir,
                    Sborder.array(mfi),
@@ -1339,7 +1339,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       } // idir loop
 
 #ifdef AMREX_USE_GPU
-      if (params.castro.hydro_memory_footprint_ratio > 0.0) {
+      if (cp.hydro_memory_footprint_ratio > 0.0) {
 
           if (hydro_tile_size_has_been_tuned == 0) {
 
@@ -1365,7 +1365,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
               maximum_tile_size[2] = amrex::max(maximum_tile_size[2], bx.bigEnd(2) - mfi.validbox().smallEnd(2) + 1);
 #endif
 
-              if (fab_size >= params.castro.hydro_memory_footprint_ratio * mf_size) {
+              if (fab_size >= cp.hydro_memory_footprint_ratio * mf_size) {
                   // If we reached the memory limit, set the tile size to the current
                   // maximum tile size.
                   Gpu::synchronize();
@@ -1390,7 +1390,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
               // If we have already tuned the parameter, then synchronize each time the
               // outstanding number of active bytes is larger than our ratio.
 
-              if (fab_size >= params.castro.hydro_memory_footprint_ratio * mf_size) {
+              if (fab_size >= cp.hydro_memory_footprint_ratio * mf_size) {
                   Gpu::synchronize();
 
                   // Reset the counter for the next sequence of tiles.
@@ -1450,7 +1450,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #ifdef GRAVITY
   // Must define new value of "center" after advecting on the grid
 
-  if (moving_center == 1) {
+  if (cp.moving_center == 1) {
       define_new_center(S_new, time);
   }
 #endif
@@ -1458,17 +1458,17 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
   // Perform reflux (for non-subcycling advances).
 
   if (parent->subcyclingMode() == "None") {
-      if (do_reflux == 1) {
+      if (cp.do_reflux == 1) {
           FluxRegCrseInit();
           FluxRegFineAdd();
       }
   }
 
-  if (verbose) {
+  if (cp.verbose) {
       amrex::Print() << "... Leaving construct_ctu_hydro_source() on level " << level << std::endl << std::endl;
   }
 
-  if (verbose > 0)
+  if (cp.verbose > 0)
     {
       const int IOProc = ParallelDescriptor::IOProcessorNumber();
       amrex::Real run_time = ParallelDescriptor::second() - strt_time;

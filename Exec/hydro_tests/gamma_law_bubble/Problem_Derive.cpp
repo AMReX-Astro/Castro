@@ -35,7 +35,7 @@ void ca_derpi(const Box& bx, FArrayBox& derfab, int dcomp, int /*ncomp*/,
   Real* const temp = temp_rv.dataPtr();
   Real* const eint = eint_rv.dataPtr();
 
-  gamma_law_initial_model(pressure, density, temp, eint, npts_1d, dx);
+  gamma_law_initial_model(Castro::cp, Castro::gp, pressure, density, temp, eint, npts_1d, dx);
 
   // Compute pressure from the EOS
 
@@ -101,7 +101,7 @@ void ca_derpioverp0(const Box& bx, FArrayBox& derfab, int dcomp, int /*ncomp*/,
   Real* const temp = temp_rv.dataPtr();
   Real* const eint = eint_rv.dataPtr();
 
-  gamma_law_initial_model(pressure, density, temp, eint, npts_1d, dx);
+  gamma_law_initial_model(Castro::cp, Castro::gp, pressure, density, temp, eint, npts_1d, dx);
 
   amrex::ParallelFor(bx,
   [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
@@ -170,14 +170,14 @@ void ca_derrhopert(const Box& bx, FArrayBox& derfab, int dcomp, int /*ncomp*/,
 
   // compute the pressure scale height (for an isothermal, ideal-gas
   // atmosphere)
-  Real H = problem::pres_base / problem::dens_base / std::abs(gravity::const_grav);
+  Real H = problem::pres_base / problem::dens_base / std::abs(Castro::gp.const_grav);
 
   for (int j = 0; j < npts_1d; j++) {
 
      if (problem::do_isentropic) {
        Real z = static_cast<Real>(j) * dx[AMREX_SPACEDIM-1];
        density[j] = problem::dens_base *
-         std::pow((gravity::const_grav * problem::dens_base * (eos_rp::eos_gamma - 1.0_rt) * z/
+         std::pow((Castro::gp.const_grav * problem::dens_base * (eos_rp::eos_gamma - 1.0_rt) * z/
                    (eos_rp::eos_gamma * problem::pres_base) + 1.0_rt), 1.0_rt/(eos_rp::eos_gamma - 1.0_rt));
      } else {
        Real z = (static_cast<Real>(j) + 0.5_rt) * dx[AMREX_SPACEDIM-1];
@@ -220,7 +220,7 @@ void ca_dertpert(const Box& bx, FArrayBox& derfab, int dcomp, int /*ncomp*/,
   Real* const temp = temp_rv.dataPtr();
   Real* const eint = eint_rv.dataPtr();
 
-  gamma_law_initial_model(pressure, density, temp, eint, npts_1d, dx);
+  gamma_law_initial_model(Castro::cp, Castro::gp, pressure, density, temp, eint, npts_1d, dx);
 
   amrex::ParallelFor(bx,
   [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)

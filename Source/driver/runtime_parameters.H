@@ -4,6 +4,13 @@
 #include <AMReX_Print.H>
 #include <AMReX_ParmParse.H>
 #include <castro_limits.H>
+#ifdef DIFFUSION
+#include <diffusion_params.H>
+#endif
+#ifdef RADIATION
+#include <radsolve_params.H>
+#include <radiation_params.H>
+#endif
 
 ///
 /// Initialize all of the runtime parameters defined in _cpp_parameters
@@ -100,7 +107,7 @@ validate_runparams()
                 amrex::Print() << p << "\n";
             }
             amrex::Print() << ResetDisplay << std::endl;
-            if (castro::abort_on_invalid_params) {
+            if (Castro::cp.abort_on_invalid_params) {
                 amrex::Error("Error: invalid parameters");
             }
         }

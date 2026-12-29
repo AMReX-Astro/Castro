@@ -6,21 +6,21 @@
 #include <AMReX_Array.H>
 #include <Castro_math.H>
 #include <Castro_util.H>
-#include <castro_params.H>
+#include <params_type.H>
 
 ///
 /// Return the magnitude of omega along the rotating axis.
 ///
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-Real get_omega()
+Real get_omega(castro_values const& cp)
 {
     Real omega = 0.0_rt;
 
     // If rotational_period is less than zero, that means rotation is disabled, and so we should effectively
     // shut off the source term by setting omega = 0.
 
-    if (castro::rotational_period > 0.0_rt) {
-        omega = 2.0_rt * std::numbers::pi / castro::rotational_period;
+    if (cp.rotational_period > 0.0_rt) {
+        omega = 2.0_rt * std::numbers::pi / cp.rotational_period;
     }
 
     return omega;
@@ -30,7 +30,7 @@ Real get_omega()
 /// Return the omega vector corresponding to the current rotational period
 ///
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-GpuArray<Real, 3> get_omega_vec(const GeometryData& geomdata,
+GpuArray<Real, 3> get_omega_vec(castro_values const& cp, const GeometryData& geomdata,
                                 const int j)
 {
     GpuArray<Real, 3> omega_vec = {0.0_rt};
@@ -39,21 +39,21 @@ GpuArray<Real, 3> get_omega_vec(const GeometryData& geomdata,
     const auto problo = geomdata.ProbLo(1);
     const auto dtheta = geomdata.CellSize(1);
 
-    auto omega = get_omega();
+    auto omega = get_omega(cp);
 
     // If coord == 2, i.e. Spherical2D, then it is assumed that rotational axis is in z-axis
     // then we convert back to r and theta direction.
     if (coord == 2) {
         Real theta;
-        if (castro::fixed_rotational_latitude >= 0.0_rt) {
-            theta = castro::fixed_rotational_latitude;
+        if (cp.fixed_rotational_latitude >= 0.0_rt) {
+            theta = cp.fixed_rotational_latitude;
         } else {
             theta = problo + (static_cast<Real>(j) + 0.5_rt) * dtheta;
         }
         omega_vec[0] = std::cos(theta) * omega;
         omega_vec[1] = -std::sin(theta) * omega;
     } else {
-        omega_vec[castro::rot_axis - 1] = omega;
+        omega_vec[cp.rot_axis - 1] = omega;
     }
 
     return omega_vec;
@@ -72,7 +72,7 @@ GpuArray<Real, 3> get_omega_vec(const GeometryData& geomdata,
 ///
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-rotational_acceleration(const GpuArray<Real, 3>& r, const GpuArray<Real, 3>& v,
+rotational_acceleration(castro_values const& cp, const GpuArray<Real, 3>& r, const GpuArray<Real, 3>& v,
                         const GpuArray<Real, 3>& omega, const int coord,
                         const bool coriolis, Real* Sr) {
 
@@ -95,9 +95,9 @@ rotational_acceleration(const GpuArray<Real, 3>& r, const GpuArray<Real, 3>& v,
   // on the basis that the true equilibrium state will have zero
   // velocity anyway).
 
-  bool c1 = (castro::rotation_include_centrifugal == 1) ? true : false;
+  bool c1 = (cp.rotation_include_centrifugal == 1) ? true : false;
 
-  bool c2 = (castro::rotation_include_coriolis == 1 && coriolis) ? true : false;
+  bool c2 = (cp.rotation_include_coriolis == 1 && coriolis) ? true : false;
 
   auto r_vec = r;
 
@@ -132,7 +132,7 @@ rotational_acceleration(const GpuArray<Real, 3>& r, const GpuArray<Real, 3>& v,
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 Real
-rotational_potential(const GpuArray<Real, 3>& r, const GpuArray<Real, 3>& omega,
+rotational_potential(castro_values const& cp, const GpuArray<Real, 3>& r, const GpuArray<Real, 3>& omega,
                      const int coord) {
 
   // Construct rotational potential, phi_R = -1/2 | omega x r |**2
@@ -146,7 +146,7 @@ rotational_potential(const GpuArray<Real, 3>& r, const GpuArray<Real, 3>& omega,
       r_vec[2] = 0.0_rt;
   }
 
-  if (castro::rotation_include_centrifugal == 1) {
+  if (cp.rotation_include_centrifugal == 1) {
 
       GpuArray<Real, 3> omega_cross_r;
       cross_product(omega, r_vec, omega_cross_r);
@@ -163,7 +163,7 @@ rotational_potential(const GpuArray<Real, 3>& r, const GpuArray<Real, 3>& omega,
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-inertial_to_rotational_velocity (const int i, const int j, const int k,
+inertial_to_rotational_velocity (castro_values const& cp, const int i, const int j, const int k,
                                  const GeometryData& geomdata,
                                  const Real time, GpuArray<Real, 3>& v) {
 
@@ -187,7 +187,7 @@ inertial_to_rotational_velocity (const int i, const int j, const int k,
       loc[2] = 0.0_rt;
   }
 
-  auto omega = get_omega_vec(geomdata, j);
+  auto omega = get_omega_vec(cp, geomdata, j);
 
   // do the cross product Omega x loc
   v[0] += -(omega[1]*loc[2] - omega[2]*loc[1]);
@@ -198,7 +198,7 @@ inertial_to_rotational_velocity (const int i, const int j, const int k,
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-rotational_to_inertial_velocity (const int i, const int j, const int k,
+rotational_to_inertial_velocity (castro_values const& cp, const int i, const int j, const int k,
                                  const GeometryData& geomdata,
                                  const Real time, GpuArray<Real, 3>& v) {
 
@@ -222,7 +222,7 @@ rotational_to_inertial_velocity (const int i, const int j, const int k,
       loc[2] = 0.0_rt;
   }
 
-  auto omega = get_omega_vec(geomdata, j);
+  auto omega = get_omega_vec(cp, geomdata, j);
 
   // do the cross product Omega x loc
   v[0] += (omega[1]*loc[2] - omega[2]*loc[1]);
@@ -236,7 +236,7 @@ rotational_to_inertial_velocity (const int i, const int j, const int k,
 // since the beginning of the simulation.
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-GpuArray<Real, 3> inertial_rotation(const GpuArray<Real, 3>& vec,
+GpuArray<Real, 3> inertial_rotation(castro_values const& cp, const GpuArray<Real, 3>& vec,
                                     const GpuArray<Real, 3>& omega, Real time)
 {
     GpuArray<Real, 3> vec_i{};
@@ -244,7 +244,7 @@ GpuArray<Real, 3> inertial_rotation(const GpuArray<Real, 3>& vec,
     Array1D<Real, 0, 2> theta{};
     Array2D<Real, 0, 2, 0, 2> rot_matrix{};
 
-    if (castro::do_rotation == 1) {
+    if (cp.do_rotation == 1) {
         for (int n = 0; n < 3; ++n) {
             theta(n) = omega[n] * time;
         }
@@ -279,7 +279,7 @@ GpuArray<Real, 3> inertial_rotation(const GpuArray<Real, 3>& vec,
 
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void fill_dt_omega_matrix(const Real dt, const GpuArray<Real, 3>& omega,
+void fill_dt_omega_matrix(castro_values const& cp, const Real dt, const GpuArray<Real, 3>& omega,
                           Array2D<Real, 0, 2, 0, 2>& dt_omega_matrix)
 {
     // Fill in dt_omega_matrix. This is used in function corrrsrc
@@ -288,7 +288,7 @@ void fill_dt_omega_matrix(const Real dt, const GpuArray<Real, 3>& omega,
 
     // Don't do anything here if we've got the Coriolis force disabled.
 
-    if (castro::rotation_include_coriolis == 1) {
+    if (cp.rotation_include_coriolis == 1) {
 
         for (int idir = 0; idir < 3; idir++) {
           dt_omega[idir] = dt * omega[idir];

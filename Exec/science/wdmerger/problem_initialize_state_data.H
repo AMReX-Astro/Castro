@@ -1,6 +1,7 @@
 #ifndef problem_initialize_state_data_H
 #define problem_initialize_state_data_H
 
+#include <params_type.H>
 #include <model_parser.H>
 #include <ambient.H>
 #ifdef ROTATION
@@ -8,7 +9,7 @@
 #endif
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void problem_initialize_state_data (int i, int j, int k,
+void problem_initialize_state_data (castro_values const& cp, int i, int j, int k,
                                     Array4<Real> const& state,
                                     const GeometryData& geomdata)
 {
@@ -16,7 +17,7 @@ void problem_initialize_state_data (int i, int j, int k,
     // or secondary (in which case interpolate from the respective model)
     // or if we are in an ambient zone.
 
-    auto omega = get_omega_vec(geomdata, j);
+    auto omega = get_omega_vec(cp, geomdata, j);
 
     GpuArray<Real, 3> loc;
     position(i, j, k, geomdata, loc);
@@ -165,7 +166,7 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // If we're in the inertial reference frame, use rigid body rotation with velocity omega x r.
 
-    if (castro::do_rotation != 1 && problem::problem == 1) {
+    if (cp.do_rotation != 1 && problem::problem == 1) {
 
         GpuArray<Real, 3> rot_loc = {loc[0], loc[1], loc[2]};
 
@@ -179,7 +180,7 @@ void problem_initialize_state_data (int i, int j, int k,
         // reasonable velocity. We'll arbitrarily apply the cap at some multiple of the larger
         // of the two stellar radii.
 
-        if (state(i,j,k,URHO) <= castro::ambient_safety_factor * ambient::ambient_state[URHO]) {
+        if (state(i,j,k,URHO) <= cp.ambient_safety_factor * ambient::ambient_state[URHO]) {
 
             Real cap_radius = 1.25e0_rt * amrex::max(problem::radius_P + std::abs(problem::center_P_initial[problem::axis_1-1]),
                                                      problem::radius_S + std::abs(problem::center_S_initial[problem::axis_1-1]));
