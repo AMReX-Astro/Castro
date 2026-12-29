@@ -27,7 +27,7 @@ void ca_derinertialmomentumx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -69,7 +69,7 @@ void ca_derinertialmomentumy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -111,7 +111,7 @@ void ca_derinertialmomentumz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -153,7 +153,7 @@ void ca_derinertialangmomx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -199,7 +199,7 @@ void ca_derinertialangmomy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -245,7 +245,7 @@ void ca_derinertialangmomz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -291,7 +291,7 @@ void ca_derinertialradmomx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -335,7 +335,7 @@ void ca_derinertialradmomy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -379,7 +379,7 @@ void ca_derinertialradmomz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -423,7 +423,7 @@ void ca_derphieff(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
 
         GpuArray<Real, 3> loc;
@@ -465,7 +465,7 @@ void ca_derphieffpm_p(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         der(i,j,k,0) = 0.0_rt;
 
@@ -519,7 +519,7 @@ void ca_derphieffpm_s(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         der(i,j,k,0) = 0.0_rt;
 
@@ -587,7 +587,7 @@ void ca_derrhophiRot(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncom
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
 
         GpuArray<Real, 3> loc;
@@ -621,7 +621,7 @@ void ca_derprimarymask(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nc
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         const bool is_primary = true;
         mask(i,j,k) = stellar_mask(cp, i, j, k, geomdata, rho(i,j,k), is_primary);
@@ -638,7 +638,7 @@ void ca_dersecondarymask(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*
     const auto geomdata = geom.data();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
     {
         bool is_primary = false;
         mask(i,j,k) = stellar_mask(cp, i, j, k, geomdata, rho(i,j,k), is_primary);

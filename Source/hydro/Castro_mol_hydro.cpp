@@ -187,7 +187,7 @@ Castro::construct_mol_hydro_source(Real time, Real dt, MultiFab& A_update)
         if (cp.sdc_order == 2) {
 
             amrex::ParallelFor(srcbx,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 hydro::src_to_prim(cp, i, j, k, dt, uin_arr, q_arr, source_in_arr, src_q_arr);
             });

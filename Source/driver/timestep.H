@@ -69,7 +69,7 @@ namespace timestep {
             // Courant-condition limited timestep
 
             auto r = amrex::ParReduce(TypeList<ReduceOpMin>{}, TypeList<ValLocPair<Real, IntVect>>{}, stateMF,
-            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) -> GpuTuple<ValLocPair<Real, IntVect>>
+            [=, cp = Castro::cp] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) -> GpuTuple<ValLocPair<Real, IntVect>>
             {
                 Array4<Real const> const& u = ua[box_no];
 
@@ -268,7 +268,7 @@ namespace timestep {
             // where D = k/(rho c_v), and k is the conductivity
 
             auto r = amrex::ParReduce(TypeList<ReduceOpMin>{}, TypeList<ValLocPair<Real, IntVect>>{}, stateMF,
-            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) -> GpuTuple<ValLocPair<Real, IntVect>>
+            [=, cp = Castro::cp] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) -> GpuTuple<ValLocPair<Real, IntVect>>
             {
                 Array4<Real const> const& ustate = ua[box_no];
 
@@ -347,7 +347,7 @@ namespace timestep {
             }
 
             auto r = amrex::ParReduce(TypeList<ReduceOpMin>{}, TypeList<ValLocPair<Real, IntVect>>{}, stateMF,
-            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) -> GpuTuple<ValLocPair<Real, IntVect>>
+            [=, cp = Castro::cp] AMREX_GPU_DEVICE (int box_no, int i, int j, int k) -> GpuTuple<ValLocPair<Real, IntVect>>
             {
                 Real dt_tmp = 1.e200_rt;
 

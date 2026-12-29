@@ -88,7 +88,7 @@ Castro::apply_sponge(const Box& bx,
   auto geomdata = geom.data();
 
   amrex::ParallelFor(bx,
-  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real src[NSRC] = {0.0};

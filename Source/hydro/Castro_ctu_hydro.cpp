@@ -285,7 +285,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       Array4<Real> const src_corr_arr = source_predictor.array(mfi);
 
       amrex::ParallelFor(qbx3,
-      [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+      [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
           hydro::src_to_prim(cp, i, j, k, dt, U_old_arr, q_arr, old_src_arr, src_corr_arr, src_q_arr);
       });

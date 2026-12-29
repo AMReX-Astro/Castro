@@ -161,7 +161,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
 
             auto lsdc_iteration = sdc_iteration;   // avoid capturing this
             amrex::ParallelFor(bx,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 // solve U^{n+1} - dt_m R(U^{n+1}) - U^n - dt_m C = 0
                 // we use A_m and R_m_old to construct an initial guess for U^{n+1}
@@ -204,7 +204,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             auto lsdc_iteration = sdc_iteration;  // avoid capturing this
 
             amrex::ParallelFor(bx1,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 // Reactions do not change density, so we can check both endpoints
                 // before the solve. Use averages consistently if centering fails.
@@ -235,7 +235,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             Array4<Real> const& R_new_arr = R_new.array();
 
             amrex::ParallelFor(bx1,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 instantaneous_react(cp, i, j, k, U_new_center_arr, R_new_arr);
             });
@@ -340,7 +340,7 @@ Castro::construct_old_react_source(MultiFab& U_state,
 
             // A steep gradient can drive the reconstructed density below the floor.
             amrex::ParallelFor(obx,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 if (U_center_arr(i,j,k,URHO) < cp.small_dens) {
                     for (int n = 0; n < NUM_STATE; ++n) {
@@ -355,7 +355,7 @@ Castro::construct_old_react_source(MultiFab& U_state,
             auto const R_center_arr = R_center.array();
 
             amrex::ParallelFor(obx,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 instantaneous_react(cp, i, j, k, U_center_arr, R_center_arr);
             });
@@ -388,7 +388,7 @@ Castro::construct_old_react_source(MultiFab& U_state,
 
             // construct the reactive source term
             amrex::ParallelFor(bx,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 instantaneous_react(cp, i, j, k, U_state_arr, R_source_arr);
             });

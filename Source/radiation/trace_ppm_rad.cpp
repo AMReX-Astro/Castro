@@ -127,7 +127,7 @@ Castro::trace_ppm_rad(const Box& bx,
 
   // Trace to left and right edges using upwind PPM
   amrex::ParallelFor(bx,
-  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
    Real lam0[NGROUPS];

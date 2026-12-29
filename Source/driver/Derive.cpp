@@ -586,7 +586,7 @@ extern "C"
       auto geomdata = geom.data();
 
       amrex::ParallelFor(bx,
-      [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+      [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
         GpuArray<Real, 3> loc = {0.0};
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -638,7 +638,7 @@ extern "C"
       auto geomdata = geom.data();
 
       amrex::ParallelFor(bx,
-      [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+      [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
 
         GpuArray<Real, 3> loc = {0.0};

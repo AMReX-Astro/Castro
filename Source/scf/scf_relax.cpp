@@ -154,7 +154,7 @@ Castro::do_hscf_solve()
             auto state_arr = state_new[mfi].array();
 
             reduce_op.eval(bx, reduce_data,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
             {
                 eos_t eos_state;
 
@@ -365,7 +365,7 @@ Castro::do_hscf_solve()
                 auto phi_arr = (*phi[lev])[mfi].array();
 
                 reduce_op.eval(bx, reduce_data,
-                [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
                 {
                     const auto coord = geomdata.Coord();
 
@@ -414,7 +414,7 @@ Castro::do_hscf_solve()
                 auto phi_arr = (*phi[lev])[mfi].array();
 
                 amrex::ParallelFor(bx,
-                [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
                 {
                     const auto coord = geomdata.Coord();
 
@@ -591,7 +591,7 @@ Castro::do_hscf_solve()
                 const auto mask_arr = mask ? mask->const_array(mfi) : Array4<const Real>{};
 
                 reduce_op.eval(bx, reduce_data,
-                [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
                 {
                     Real dM = 0.0, dK = 0.0, dU = 0.0, dE = 0.0;
 

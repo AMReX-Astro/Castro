@@ -146,7 +146,7 @@ Castro::fill_ext_source (const Real time, const Real dt,
         Array4<Real> const src = ext_src.array(mfi);
 
         amrex::ParallelFor(bx,
-        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             call_problem_source(cp, i, j, k, geomdata, snew, src, dt, time);
         });

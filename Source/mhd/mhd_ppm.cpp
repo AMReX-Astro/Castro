@@ -71,7 +71,7 @@ Castro::ppm_mhd(const Box& bx,
 
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     // compute the eigenvectors and eigenvalues for this coordinate direction

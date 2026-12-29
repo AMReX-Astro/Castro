@@ -323,7 +323,7 @@ Castro::add_sdc_source_to_states(const Box& bx, const int idir, const Real dt,
 {
 
     amrex::ParallelFor(bx,
-    [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
         // of the state variables, only pressure, rhoe, and

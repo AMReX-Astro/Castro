@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 
 """Generate runtime parameters and numeric snapshots for device captures.
-The query and job_info headers both access the owning struct.
+The query and job_info headers use the same storage for each parameter.
 
 parameters have the format:
 
@@ -34,8 +34,9 @@ Note: categories listed in the input file aren't used for code generation
 but are used for the documentation generation
 
 
-All groups get query and job_info headers. Struct groups live in
-<struct_name>_type.H. Other groups retain their namespace globals.
+All groups get query and job_info headers. Numeric types are defined in
+<struct_name>_type.H. The numeric objects and individual strings are declared
+in <struct_name>_members.H. Other groups retain their namespace globals.
 """
 
 import argparse
@@ -128,19 +129,13 @@ def write_group(stream, fields, render):
 
 
 def write_struct(stream, name, fields):
-    """Store each field once. Only the numeric base is copied into kernels."""
+    """Generate a trivially copyable group of numeric parameters."""
     numeric = sorted((p for p in fields if p.dtype != "string"), key=lambda p: p.dtype)
-    strings = [p for p in fields if p.dtype == "string"]
 
     stream.write(f"struct {name}_values {{\n")
     write_group(stream, numeric, lambda p: p.get_struct_entry())
     stream.write("};\n")
     stream.write(f"static_assert(std::is_trivially_copyable_v<{name}_values>);\n\n")
-    stream.write(f"struct {name}_t : {name}_values {{\n")
-    write_group(stream, strings, lambda p: p.get_struct_entry())
-    stream.write("    /// Copy the numeric fields for capture by a device lambda.\n")
-    stream.write(f"    [[nodiscard]] {name}_values values() const noexcept {{ return *this; }}\n")
-    stream.write("};\n\n")
 
 
 def write_globals(source, out_directory, name, fields):
@@ -164,8 +159,11 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
     members = {"castro": "cp", "gravity": "gp"}
     owner = "" if without_castro_class else "Castro::"
 
-    with open(f"{out_directory}/{struct_name}_type.H", "w", encoding="UTF-8") as types, \
+    storage = "inline " if without_castro_class else "inline static "
+    with open(f"{out_directory}/{struct_name}_members.H", "w", encoding="UTF-8") as declarations, \
+         open(f"{out_directory}/{struct_name}_type.H", "w", encoding="UTF-8") as types, \
          open(f"{out_directory}/runtime_params.cpp", "w", encoding="UTF-8") as source:
+        declarations.write(CWARNING)
         types.write(CWARNING)
         types.write("#pragma once\n#include <AMReX_REAL.H>\n#include <castro_limits.H>\n")
         types.write("#include <string>\n#include <type_traits>\n\n")
@@ -176,7 +174,10 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
             fields = [p for p in params if p.namespace == name]
             if name in members:
                 for p in fields:
-                    p.nm_pre = f"{owner}{members[name]}."
+                    p.nm_pre = owner if p.dtype == "string" else f"{owner}{members[name]}."
+                declarations.write(f"{storage}{name}_values {members[name]};\n")
+                strings = [p for p in fields if p.dtype == "string"]
+                write_group(declarations, strings, lambda p: f"{storage}{p.get_struct_entry(indent=0)}")
                 write_struct(types, name, fields)
             else:
                 write_globals(source, out_directory, name, fields)

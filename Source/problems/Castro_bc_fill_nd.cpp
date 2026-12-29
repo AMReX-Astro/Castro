@@ -145,7 +145,7 @@ void ca_statefill(Box const& bx, FArrayBox& data,
 #endif
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
         call_problem_bc_fill(cp, i, j, k, state, time, bcs, geomdata);
 

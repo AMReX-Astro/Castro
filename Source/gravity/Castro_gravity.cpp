@@ -345,7 +345,7 @@ void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, 
         Array4<Real> const source_arr = source.array(mfi);
 
         amrex::ParallelFor(bx,
-        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             // Temporary array for seeing what the new state would be if the update were applied here.
 
@@ -514,7 +514,7 @@ void Castro::construct_new_gravity_source(MultiFab& source, MultiFab& state_old,
             Array4<Real> const source_arr  = source.array(mfi);
 
             amrex::ParallelFor(bx,
-            [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 GpuArray<Real, NSRC> src{};
 

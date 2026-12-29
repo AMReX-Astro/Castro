@@ -16,7 +16,7 @@ fill_temp_cond(const Box& bx,
                Array4<Real> const& coeff_arr) {
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     eos_t eos_state;
@@ -65,7 +65,7 @@ fill_temp_diff_coeff(const Box& bx,
                      Array4<Real> const& coeff_arr) {
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     eos_t eos_state;

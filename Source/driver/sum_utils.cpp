@@ -381,7 +381,7 @@ Castro::gwstrain (Real time,
         // integral is a linear operator and each part of the domain contributes independently.
 
         reduce_op.eval(box, reduce_data,
-        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
         {
             Real maskFactor = mask_available ? mask(i,j,k) : 1.0_rt;
 

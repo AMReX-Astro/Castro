@@ -15,7 +15,7 @@ Castro::rsrc(const Box& bx,
   const auto coord = geomdata.Coord();
 
   amrex::ParallelFor(bx,
-  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real Sr[3] = {};
@@ -181,7 +181,7 @@ Castro::corrrsrc(const Box& bx,
   }
 
   amrex::ParallelFor(bx,
-  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real Sr_old[3] = {};

@@ -134,7 +134,7 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
     }
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
         // We are handling the states at the interface of
@@ -577,7 +577,7 @@ Castro::actual_trans_final(const Box& bx,  // NOLINT(readability-convert-member-
 {
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
         // the normal state

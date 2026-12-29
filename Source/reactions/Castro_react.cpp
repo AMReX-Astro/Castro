@@ -213,7 +213,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 #endif
 
 #ifdef AMREX_USE_GPU
-        ParallelFor(bx, [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+        ParallelFor(bx, [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k)
 #else
         LoopOnCpu(bx, [&] (int i, int j, int k)
 #endif
@@ -571,7 +571,7 @@ Castro::react_state(Real time, Real dt)
 #endif
 
 #ifdef AMREX_USE_GPU
-        ParallelFor(bx, [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+        ParallelFor(bx, [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k)
 #else
         LoopOnCpu(bx, [&] (int i, int j, int k)
 #endif

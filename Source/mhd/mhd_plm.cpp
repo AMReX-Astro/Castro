@@ -36,7 +36,7 @@ Castro::plm(const Box& bx,
   Real dtdx = dt/dx[idir];
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     bool lo_bc_test = lo_symm && ((idir == 0 && i == domlo[0]) ||

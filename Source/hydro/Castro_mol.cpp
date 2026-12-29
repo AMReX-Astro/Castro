@@ -41,7 +41,7 @@ Castro::mol_plm_reconstruct(const Box& bx,
 
   // piecewise linear slopes
   amrex::ParallelFor(bx, NQ,
-  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
+  [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
   {
 
     bool lo_bc_test = lo_symm && ((idir == 0 && i == domlo[0]) ||
@@ -66,7 +66,7 @@ Castro::mol_plm_reconstruct(const Box& bx,
   if (cp.use_pslope == 1) {
 
     amrex::ParallelFor(bx,
-    [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
       Real s[nslp];
@@ -156,7 +156,7 @@ Castro::mol_ppm_reconstruct(const Box& bx,
                             Array4<Real> const& qp) {
 
   amrex::ParallelFor(bx, NQ,
-  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
+  [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
   {
 
     Real s[nslp];
@@ -247,7 +247,7 @@ Castro::mol_consup(const Box& bx,  // NOLINT(readability-convert-member-function
 #endif
 
   amrex::ParallelFor(bx, NUM_STATE,
-  [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
+  [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
   {
 
 #if AMREX_SPACEDIM == 1

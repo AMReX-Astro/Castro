@@ -1174,8 +1174,7 @@ public:
 ///
 /// runtime parameters
 //
-    inline static castro_t cp;
-    inline static gravity_t gp;
+#include <params_members.H>
 
 
 protected:

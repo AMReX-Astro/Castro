@@ -298,7 +298,7 @@ Castro::restart (Amr&     papa,
                amrex::Error("Error: random initialization not yet supported with grown factor");
 #else
                amrex::ParallelFor(bx,
-               [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+               [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
                {
                    // C++ problem initialization; has no effect if not implemented
                    // by a problem setup (defaults to an empty routine).
@@ -337,7 +337,7 @@ Castro::restart (Amr&     papa,
                 auto s = S_new[mfi].array();
                 auto geomdata = geom.data();
                 amrex::ParallelFor(bx,
-                [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
                 {
                     // The box might be partially outside of the original domain
                     // Only fill data for those that are out.
@@ -592,7 +592,7 @@ Castro::writeJobInfo (const std::string& dir, const Real io_time)
   jobInfoFile << " Castro Job Information\n";
   jobInfoFile << PrettyLine;
 
-  jobInfoFile << "job name: " << cp.job_name << "\n\n";
+  jobInfoFile << "job name: " << job_name << "\n\n";
   jobInfoFile << "inputs file: " << inputs_name << "\n\n";
 
   jobInfoFile << "number of MPI processes: " << ParallelDescriptor::NProcs() << "\n";

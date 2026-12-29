@@ -151,7 +151,7 @@ Castro::trace_ppm(const Box& bx,
 
   // Trace to left and right edges using upwind PPM
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
     Real dtdL = dt / dx[idir];
     Real dL = dx[idir];

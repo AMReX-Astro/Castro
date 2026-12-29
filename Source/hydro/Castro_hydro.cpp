@@ -219,7 +219,7 @@ Castro::check_for_cfl_violation(const MultiFab& State, const Real dt)
         auto U = State.array(mfi);
 
         reduce_op.eval(bx, reduce_data,
-        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
         {
             // Compute running max of Courant number over grids
 

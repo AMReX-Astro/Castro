@@ -67,7 +67,7 @@ Castro::cmpflx_plus_godunov(const Box& bx,
     const auto domhi = geom.Domain().hiVect3d();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
 

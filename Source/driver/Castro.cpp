@@ -1162,14 +1162,14 @@ Castro::initData ()
 
 #ifdef RNG_STATE_INIT
           amrex::ParallelForRNG(box,
-          [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k, amrex::RandomEngine const& engine) noexcept
+          [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k, amrex::RandomEngine const& engine) noexcept
           {
               // problem initialization
               call_problem_initialize_state_data(cp, i, j, k, s, geomdata, engine);
           });
 #else
           amrex::ParallelFor(box,
-          [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+          [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
           {
               // problem initialization
               call_problem_initialize_state_data(cp, i, j, k, s, geomdata);
@@ -1210,7 +1210,7 @@ Castro::initData ()
            auto S_arr = S_new.array(mfi);
 
            reduce_op.eval(bx, reduce_data,
-           [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+           [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
            {
                // if the problem tried to initialize a thermodynamic
                // state that is at or below small_temp, then we abort.
@@ -2133,11 +2133,11 @@ Castro::post_timestep (int iteration_local)
 
     // Check to see if the user-supplied stopping criterion has been met.
 
-    if (!cp.stopping_criterion_field.empty() && level == 0) {
+    if (!stopping_criterion_field.empty() && level == 0) {
         Real max_field_val = std::numeric_limits<Real>::lowest();
 
         for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
-            auto mf = getLevel(lev).derive(cp.stopping_criterion_field, state[State_Type].curTime(), 0);
+            auto mf = getLevel(lev).derive(stopping_criterion_field, state[State_Type].curTime(), 0);
             max_field_val = std::max(max_field_val, mf->max(0));
         }
 
@@ -2848,7 +2848,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
                 crse_lev.limit_hydro_fluxes_on_small_dens(nbx, idir, U, V, F, A, dt, scale_by_dAdt);
 #endif
                 amrex::ParallelFor(nbx,
-                [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
                 {
                     bool zero_fluxes = false;
 
@@ -3215,7 +3215,7 @@ Castro::normalize_species (MultiFab& S_new, int ng)
         // then normalize them so that they sum to 1.
 
         reduce_op.eval(bx, reduce_data,
-        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
+        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
         {
 
             auto U_cell = u.cellData(i, j, k);
@@ -3384,7 +3384,7 @@ Castro::check_for_negative_density ()
         const auto S_new_arr = S_new.array(mfi);
 
         reduce_op.eval(bx, reduce_data,
-        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
+        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
         {
             int rho_check_failed = 0;
             int X_check_failed = 0;
@@ -3477,7 +3477,7 @@ Castro::enforce_speed_limit (MultiFab& state_in, int ng)
         auto u = state_in[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             Real rho = u(i,j,k,URHO);
             Real rhoInv = 1.0_rt / rho;
@@ -3641,7 +3641,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
     // added as padding around tagged zones.
 
 #ifdef GRAVITY
-    if (gp.gravity_type == "PoissonGrav") {
+    if (gravity_type == "PoissonGrav") {
 
         int lev = level;
 
@@ -3717,7 +3717,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
         auto tag = tags[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             const Real* problo = geomdata.ProbLo();
             const Real* probhi = geomdata.ProbHi();
@@ -3871,7 +3871,7 @@ Castro::reset_internal_energy(const Box& bx,
     BL_PROFILE("Castro::reset_internal_energy(Fab)");
 
     amrex::ParallelFor(bx,
-    [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
         auto U_cell = u.cellData(i, j, k);
@@ -4191,7 +4191,7 @@ Castro::computeTemp(
       Array4<Real> const u = u_fab.array();
 
       amrex::ParallelFor(bx,
-      [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+      [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
 
           Real rhoInv = 1.0_rt / u(i,j,k,URHO);

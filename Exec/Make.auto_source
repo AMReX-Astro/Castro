@@ -61,14 +61,14 @@ $(CASTRO_AUTO_SOURCE_DIR)/prob_parameters.H: $(wildcard $(PROB_PARAMETERS))
 # Castro C++ parameters
 #------------------------------------------------------------------------------
 
-CEXE_headers += params_type.H
+CEXE_headers += params_type.H params_members.H
 
 # for dependency resolution
 AUTO_BUILD_SOURCES += $(CASTRO_AUTO_SOURCE_DIR)/params_type.H
 
 CPP_PARAMETERS := $(TOP)/Source/driver/_cpp_parameters
 
-$(CASTRO_AUTO_SOURCE_DIR)/runtime_params.cpp: $(CASTRO_AUTO_SOURCE_DIR)/params_type.H
+$(CASTRO_AUTO_SOURCE_DIR)/params_members.H $(CASTRO_AUTO_SOURCE_DIR)/runtime_params.cpp: $(CASTRO_AUTO_SOURCE_DIR)/params_type.H
 
 STRUCT_USE_CASTRO_CLASS ?= TRUE
 PARSE_ARGS :=

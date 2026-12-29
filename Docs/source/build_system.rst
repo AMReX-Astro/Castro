@@ -243,7 +243,7 @@ This is the current build system process.
     ``tmp_build_dir/castro_sources/``.
 
   * Input names such as ``castro.small_dens`` and ``gravity.const_grav``
-    are unchanged. In C++ the owning objects are ``Castro::cp`` and
+    are unchanged. In C++ the numeric parameters belong to ``Castro::cp`` and
     ``Castro::gp``. Inside a Castro member function, use ``cp.small_dens``
     and ``gp.const_grav``. Make any host-side updates directly on these
     objects so the next kernel sees the updated values.
@@ -254,7 +254,7 @@ This is the current build system process.
     .. code-block:: c++
 
        amrex::ParallelFor(bx,
-       [=, cp = cp.values(), gp = gp.values()] AMREX_GPU_DEVICE
+       [=, cp = cp, gp = gp] AMREX_GPU_DEVICE
        (int i, int j, int k) noexcept
        {
            if (rho(i,j,k) > cp.small_dens) {
@@ -263,8 +263,10 @@ This is the current build system process.
        });
 
     Capture only the groups used by the kernel. Outside the class, use
-    ``cp = Castro::cp.values()`` or ``gp = Castro::gp.values()``.
-    Strings stay on the host. Device helpers take the captured values
+    ``cp = Castro::cp`` or ``gp = Castro::gp``.
+    The host-only strings ``Castro::job_name``, ``Castro::stopping_criterion_field``
+    and ``Castro::gravity_type`` are individual static members generated in
+    ``params_members.H``. Device helpers take the captured values
     by const reference (``castro_values const& cp`` or
     ``gravity_values const& gp``). The problem hooks
     ``problem_initialize_state_data``, ``problem_bc_fill``,

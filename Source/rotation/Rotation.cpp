@@ -27,7 +27,7 @@ Castro::fill_rotational_psi(const Box& bx,
   const auto geomdata = geom.data();
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     GpuArray<Real, 3> r;

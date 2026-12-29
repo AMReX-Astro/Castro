@@ -100,7 +100,7 @@ ambient_fill(const Box& bx, Array4<Real> const& state,
 
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
         if ((ambient_x_lo && i < domlo[0]) ||
             (ambient_x_hi && i > domhi[0])

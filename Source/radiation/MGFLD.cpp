@@ -885,7 +885,7 @@ void Radiation::update_matter(MultiFab& rhoe_new, MultiFab& temp_new,
             Gpu::synchronize();
 
             amrex::ParallelFor(bx,
-            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+            [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
             {
                 // Get T from rhoe (temp_new comes in with rhoe)
 

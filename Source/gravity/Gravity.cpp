@@ -93,7 +93,7 @@ Gravity::Gravity(Amr* Parent, int _finest_level, BCRec* _phys_bc, int _density)
      radial_pres.resize(MAX_LEV);
 #endif
 
-     if (Castro::gp.gravity_type == "PoissonGrav") {
+     if (Castro::gravity_type == "PoissonGrav") {
          make_mg_bc();
          init_multipole_grav();
      }
@@ -114,9 +114,9 @@ Gravity::read_params ()
 
         ParmParse pp("gravity");
 
-        if ( (Castro::gp.gravity_type != "ConstantGrav") &&
-             (Castro::gp.gravity_type != "PoissonGrav") &&
-             (Castro::gp.gravity_type != "MonopoleGrav") )
+        if ( (Castro::gravity_type != "ConstantGrav") &&
+             (Castro::gravity_type != "PoissonGrav") &&
+             (Castro::gravity_type != "MonopoleGrav") )
              {
                 std::cout << "Sorry -- dont know this gravity type"  << std::endl;
                 amrex::Abort("Options are ConstantGrav, PoissonGrav, or MonopoleGrav");
@@ -124,33 +124,33 @@ Gravity::read_params ()
 
 #ifdef TRUE_SDC
         // True SDC reuses the old gravity field at every node.
-        if (Castro::gp.gravity_type != "ConstantGrav") {
+        if (Castro::gravity_type != "ConstantGrav") {
             amrex::Abort("True SDC does not support self-gravity. Set gravity.gravity_type = ConstantGrav or castro.do_grav = 0.");
         }
 #endif
 
 #if (AMREX_SPACEDIM == 1)
-        if (Castro::gp.gravity_type == "PoissonGrav")
+        if (Castro::gravity_type == "PoissonGrav")
         {
           amrex::Abort(" gravity.gravity_type = PoissonGrav doesn't work well in 1-d -- please set gravity.gravity_type = MonopoleGrav");
         }
-        else if (Castro::gp.gravity_type == "MonopoleGrav" && !(dgeom.IsSPHERICAL()))
+        else if (Castro::gravity_type == "MonopoleGrav" && !(dgeom.IsSPHERICAL()))
         {
           amrex::Abort("Only use MonopoleGrav in 1D spherical coordinates");
         }
-        else if (Castro::gp.gravity_type == "ConstantGrav" && dgeom.IsSPHERICAL())
+        else if (Castro::gravity_type == "ConstantGrav" && dgeom.IsSPHERICAL())
         {
           amrex::Abort("Can't use constant gravity in 1D spherical coordinates");
         }
 
 #elif (AMREX_SPACEDIM == 2)
-        if (Castro::gp.gravity_type == "MonopoleGrav" && dgeom.IsCartesian() )
+        if (Castro::gravity_type == "MonopoleGrav" && dgeom.IsCartesian() )
         {
           amrex::Abort(" gravity.gravity_type = MonopoleGrav doesn't make sense in 2D Cartesian coordinates");
         }
 #endif
 
-        if (pp.contains("get_g_from_phi") && !Castro::gp.get_g_from_phi && Castro::gp.gravity_type == "PoissonGrav") {
+        if (pp.contains("get_g_from_phi") && !Castro::gp.get_g_from_phi && Castro::gravity_type == "PoissonGrav") {
             amrex::Print() << "Warning: gravity.gravity_type = PoissonGrav assumes get_g_from_phi is true" << std::endl;
         }
 
@@ -302,7 +302,7 @@ Gravity::install_level (int                   level,
 
     const Geometry& geom = level_data->Geom();
 
-    if (Castro::gp.gravity_type == "PoissonGrav") {
+    if (Castro::gravity_type == "PoissonGrav") {
 
        const DistributionMapping& dm = level_data->DistributionMap();
 
@@ -315,7 +315,7 @@ Gravity::install_level (int                   level,
            grad_phi_curr[level][n] = std::make_unique<MultiFab>(level_data->getEdgeBoxArray(n),dm,1,1);
        }
 
-    } else if (Castro::gp.gravity_type == "MonopoleGrav") {
+    } else if (Castro::gravity_type == "MonopoleGrav") {
 
         if (!geom.isAllPeriodic())
         {
@@ -337,7 +337,7 @@ Gravity::install_level (int                   level,
 
 std::string Gravity::get_gravity_type()
 {
-  return Castro::gp.gravity_type;
+  return Castro::gravity_type;
 }
 
 int Gravity::get_max_solve_level()
@@ -391,7 +391,7 @@ Gravity::swapTimeLevels (int level)
 {
     BL_PROFILE("Gravity::swapTimeLevels()");
 
-    if (Castro::gp.gravity_type == "PoissonGrav") {
+    if (Castro::gravity_type == "PoissonGrav") {
         for (int n=0; n < AMREX_SPACEDIM; n++) {
             std::swap(grad_phi_prev[level][n], grad_phi_curr[level][n]);
             grad_phi_curr[level][n]->setVal(1.e50);
@@ -884,7 +884,7 @@ Gravity::get_old_grav_vector(int level, MultiFab& grav_vector, Real time)
 
     const Geometry& geom = parent->Geom(level);
 
-    if (Castro::gp.gravity_type == "ConstantGrav") {
+    if (Castro::gravity_type == "ConstantGrav") {
 
         if (AMREX_SPACEDIM == 2 && geom.Coord() == 2) {
             // 2D spherical r-theta, we want g in the radial direction
@@ -894,13 +894,13 @@ Gravity::get_old_grav_vector(int level, MultiFab& grav_vector, Real time)
             grav.setVal(Castro::gp.const_grav, AMREX_SPACEDIM-1, 1, ng);
         }
 
-    } else if (Castro::gp.gravity_type == "MonopoleGrav") {
+    } else if (Castro::gravity_type == "MonopoleGrav") {
 
        const Real prev_time = LevelData[level]->get_state_data(State_Type).prevTime();
        make_radial_gravity(level,prev_time,radial_grav_old[level]);
        interpolate_monopole_grav(level,radial_grav_old[level],grav);
 
-    } else if (Castro::gp.gravity_type == "PoissonGrav") {
+    } else if (Castro::gravity_type == "PoissonGrav") {
 
        amrex::average_face_to_cellcenter(grav, amrex::GetVecOfConstPtrs(grad_phi_prev[level]), geom);
        grav.mult(-1.0, ng); // g = - grad(phi)
@@ -920,7 +920,7 @@ Gravity::get_old_grav_vector(int level, MultiFab& grav_vector, Real time)
     }
 
 #if (AMREX_SPACEDIM > 1)
-    if (Castro::gp.gravity_type != "ConstantGrav") {
+    if (Castro::gravity_type != "ConstantGrav") {
         // Fill ghost cells
         AmrLevel* amrlev = &parent->getLevel(level) ;
         AmrLevel::FillPatch(*amrlev,grav_vector,ng,time,Gravity_Type,0,AMREX_SPACEDIM);
@@ -960,7 +960,7 @@ Gravity::get_new_grav_vector(int level, MultiFab& grav_vector, Real time)
     grav.setVal(0.0,ng);
     const Geometry& geom = parent->Geom(level);
 
-    if (Castro::gp.gravity_type == "ConstantGrav") {
+    if (Castro::gravity_type == "ConstantGrav") {
 
         if (AMREX_SPACEDIM == 2 && geom.Coord() == 2) {
             // 2D spherical r-theta, we want g in the radial direction
@@ -970,14 +970,14 @@ Gravity::get_new_grav_vector(int level, MultiFab& grav_vector, Real time)
             grav.setVal(Castro::gp.const_grav, AMREX_SPACEDIM-1, 1, ng);
         }
 
-    } else if (Castro::gp.gravity_type == "MonopoleGrav") {
+    } else if (Castro::gravity_type == "MonopoleGrav") {
 
         // We always fill radial_grav_new (at every level)
         const Real cur_time = LevelData[level]->get_state_data(State_Type).curTime();
         make_radial_gravity(level,cur_time,radial_grav_new[level]);
         interpolate_monopole_grav(level,radial_grav_new[level],grav);
 
-    } else if (Castro::gp.gravity_type == "PoissonGrav") {
+    } else if (Castro::gravity_type == "PoissonGrav") {
 
         amrex::average_face_to_cellcenter(grav, amrex::GetVecOfConstPtrs(grad_phi_curr[level]), geom);
         grav.mult(-1.0, ng); // g = - grad(phi)
@@ -997,7 +997,7 @@ Gravity::get_new_grav_vector(int level, MultiFab& grav_vector, Real time)
     }
 
 #if (AMREX_SPACEDIM > 1)
-    if (Castro::gp.gravity_type != "ConstantGrav" && ng>0) {
+    if (Castro::gravity_type != "ConstantGrav" && ng>0) {
         // Fill ghost cells
         AmrLevel* amrlev = &parent->getLevel(level) ;
         AmrLevel::FillPatch(*amrlev,grav_vector,ng,time,Gravity_Type,0,AMREX_SPACEDIM);
@@ -1509,7 +1509,7 @@ Gravity::compute_radial_mass(const Box& bx,
 #endif
 
     amrex::ParallelFor(bx,
-    [=, gp = Castro::gp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -1928,7 +1928,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
                 auto vol = (*volume[lev])[mfi].array();
 
                 amrex::ParallelFor(amrex::Gpu::KernelInfo().setReduction(true), bx,
-                [=, gp = Castro::gp.values()] AMREX_GPU_DEVICE (int i, int j, int k, amrex::Gpu::Handler const& handler) noexcept
+                [=, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k, amrex::Gpu::Handler const& handler) noexcept
                 {
                     // If we're using this to construct boundary values, then only fill
                     // the outermost bin.
@@ -2190,7 +2190,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
         auto phi_arr = phi[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=, gp = Castro::gp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             const int* domlo = domain.loVect();
             const int* domhi = domain.hiVect();
@@ -3001,7 +3001,7 @@ Gravity::add_pointmass_to_gravity (int level, MultiFab& phi, MultiFab& grav_vect
         Array4<Real> const phi_arr = phi.array(mfi);
 
         amrex::ParallelFor(bx,
-        [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             // Compute radial gravity due to a point mass at center[:].
 

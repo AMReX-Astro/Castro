@@ -1166,7 +1166,7 @@ void Radiation::state_update(MultiFab& state, MultiFab& frhoes)
         auto frhoes_arr = frhoes[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+        [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
         {
             Real kin = state_arr(i,j,k,UEDEN) - state_arr(i,j,k,UEINT);
             state_arr(i,j,k,UEINT) = frhoes_arr(i,j,k);
@@ -1499,7 +1499,7 @@ void Radiation::get_planck_and_temp(MultiFab& fkp,
         // Get T from rhoe; overwrite temp with T
 
         amrex::ParallelFor(bx,
-        [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+        [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
         {
             if (temp_arr(i,j,k) <= 0.e0_rt)
             {
@@ -1608,7 +1608,7 @@ void Radiation::get_rosseland(MultiFab& kappa_r,
           auto kpr = kappa_r[mfi].array();
 
           amrex::ParallelFor(bx,
-          [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+          [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
           {
               // frhoe will be overwritten with temperature here
 
@@ -2561,7 +2561,7 @@ void Radiation::get_rosseland_v_dcf(MultiFab& kappa_r, MultiFab& v, MultiFab& dc
             auto dcf_arr = dcf[mfi].array();
 
             amrex::ParallelFor(reg,
-            [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+            [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
             {
                 // Get T from rhoe
 
@@ -2710,7 +2710,7 @@ void Radiation::filter_prim(int level, MultiFab& State)
       int S = filter_prim_S;
 
       amrex::ParallelFor(bx,
-      [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k)
+      [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
       {
           call_filt_prim(cp, i, j, k,
                     S_fp_arr, State_arr,

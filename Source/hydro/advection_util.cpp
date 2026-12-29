@@ -41,7 +41,7 @@ Castro::ctoprim(const Box& bx,
   amrex::ignore_unused(time);
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
       auto q = [&] (int n) -> Real& { return q_arr(i,j,k,n); };
       auto qaux = [&] (int n) -> Real& { return qaux_arr(i,j,k,n); };
@@ -81,7 +81,7 @@ Castro::shock(const Box& bx,
 #endif
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
     Real div_u = 0.0_rt;
 
@@ -363,7 +363,7 @@ Castro::apply_av(const Box& bx,
   const auto problo = geom.ProbLoArray();
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
       Real dL = dx[idir];
       if (coord == 2 && idir == 1) {
@@ -430,7 +430,7 @@ Castro::apply_av_rad(const Box& bx,
   int ngroups = Radiation::nGroups;
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
       Real div1;
@@ -566,7 +566,7 @@ Castro::limit_hydro_fluxes_on_small_dens(const Box& bx,
     // to avoid density resets.
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
         const Real density_floor = cp.small_dens * density_floor_tolerance;
 
@@ -651,7 +651,7 @@ Castro::do_enforce_minimum_density(const Box& bx,
 #endif
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     if (state_arr(i,j,k,URHO) < cp.small_dens) {
