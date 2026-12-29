@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Store Castro and gravity parameters in `Castro::cp` and `Castro::gp`
+    and capture numeric values at kernel launch (#2685, PR number pending).
+
   * Use a single GPU stream and skip implicit synchronizations in the
     Poisson gravity solve by default. Set `gravity.mlmg_no_gpu_sync = 0`
     to restore the previous behavior (#3519).
