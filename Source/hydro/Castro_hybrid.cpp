@@ -110,8 +110,12 @@ Castro::fill_hybrid_hydro_source(MultiFab& sources, const MultiFab& state_in, Re
             loc[0] -= problem::center[0];
             loc[1] -= problem::center[1];
 
-            Real R = amrex::max(std::sqrt(loc[0] * loc[0] + loc[1] * loc[1]),
-                                std::numeric_limits<Real>::min());
+            const Real R = std::sqrt(loc[0] * loc[0] + loc[1] * loc[1]);
+            if (R == 0.0_rt) {
+                // On the axis we evolve Cartesian momentum, which has no
+                // centrifugal source. Avoid forming 1/R^3 here.
+                return;
+            }
 
             Real rhoInv = 1.0_rt / u(i,j,k,URHO);
             Real RInv = 1.0_rt / R;
@@ -180,6 +184,13 @@ Castro::hybrid_to_linear_momentum(MultiFab& state_in, int ng)
 
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir)
                 loc[dir] -= problem::center[dir];
+
+            if (loc[0] == 0.0_rt && loc[1] == 0.0_rt) {
+                // The cylindrical basis is undefined on the axis. Keep the
+                // independently updated Cartesian momenta in the plane.
+                u(i,j,k,UMZ) = u(i,j,k,UMP);
+                return;
+            }
 
             GpuArray<Real, 3> hybrid_mom;
 

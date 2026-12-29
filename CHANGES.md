@@ -6,6 +6,9 @@
     with host references for existing names and by-value kernel captures
     (#2685, #3525).
 
+  * Preserve Cartesian momentum and avoid a singular centrifugal source
+    in hybrid momentum cells centered on the rotation axis (PR number pending).
+
   * Compute hybrid momenta in physical ghost cells from the Cartesian
     boundary conditions (PR number pending).
 
