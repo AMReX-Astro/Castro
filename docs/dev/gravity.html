@@ -283,6 +283,12 @@ is zero. You can specify a single value for this tolerance and it
 will apply on every level, or you can specify an array of values
 for <code class="docutils literal notranslate"><span class="pre">rel_tol</span></code>, one for each possible level in the
 simulation. This replaces the old parameter <code class="docutils literal notranslate"><span class="pre">gravity.ml_tol</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">gravity.mlmg_no_gpu_sync</span></code> controls GPU execution of the Poisson
+solve. By default (1), AMReX uses a single GPU stream and skips
+implicit synchronizations within the solve. This can reduce overhead
+on coarse multigrid levels. Set this to 0 to restore AMReX’s default
+behavior if your problem benefits from multiple streams. This
+parameter has no effect on CPU builds.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">gravity.max_multipole_order</span></code> : if <code class="docutils literal notranslate"><span class="pre">gravity.gravity_type</span></code> =
 <code class="docutils literal notranslate"><span class="pre">PoissonGrav</span></code>, this is the max <span class="math notranslate nohighlight">\(\ell\)</span> value to use for
 multipole BCs (must be <span class="math notranslate nohighlight">\(\geq 0\)</span>; default: 0)</p></li>
