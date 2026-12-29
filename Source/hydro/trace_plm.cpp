@@ -49,7 +49,7 @@ Castro::trace_plm(const Box& bx, const int idir,
   auto vhi = vbx.hiVect3d();
 
 #ifndef AMREX_USE_GPU
-  if (ppm_type != 0) {
+  if (castro::ppm_type() != 0) {
     std::cout << "Oops -- shouldn't be in tracexy with ppm_type != 0" << std::endl;
     amrex::Error("Error:: trace_3d.f90 :: tracexy");
   }
@@ -94,7 +94,7 @@ Castro::trace_plm(const Box& bx, const int idir,
   // Compute left and right traced states
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     Real dtdL = dt / dx[idir];
@@ -132,10 +132,10 @@ Castro::trace_plm(const Box& bx, const int idir,
 
     Real flat = 1.0;
 
-    if (cp.first_order_hydro) {
+    if (castro::first_order_hydro()) {
         flat = 0.0;
     }
-    else if (cp.use_flattening) {
+    else if (castro::use_flattening()) {
         flat = hydro::flatten(i, j, k, q_arr, QPRES);
 
 #ifdef RADIATION
@@ -167,11 +167,11 @@ Castro::trace_plm(const Box& bx, const int idir,
       load_stencil(q_arr, idir, i, j, k, v, s);
 
       bool vtest = v == QUN;
-      dq[n] = uslope(cp, s, flat, lo_bc_test && vtest, hi_bc_test && vtest);
+      dq[n] = uslope(s, flat, lo_bc_test && vtest, hi_bc_test && vtest);
     }
 
     // are we doing well-balanced?
-    if (cp.use_pslope == 1) {
+    if (castro::use_pslope() == 1) {
 
       Real trho[nslp];
       Real src[nslp];
@@ -181,7 +181,7 @@ Castro::trace_plm(const Box& bx, const int idir,
       load_stencil(srcQ, idir, i, j, k, QUN, src);
 
       Real dp = dq[IEIGN_P];
-      pslope(cp, trho, s, src, flat, lo_bc_test, hi_bc_test, dL, dp);
+      pslope(trho, s, src, flat, lo_bc_test, hi_bc_test, dL, dp);
       dq[IEIGN_P] = dp;
 
     }
@@ -225,16 +225,16 @@ Castro::trace_plm(const Box& bx, const int idir,
         (idir == 1 && j >= vlo[1]) ||
         (idir == 2 && k >= vlo[2])) {
 
-      qp(i,j,k,QRHO) = amrex::max(cp.small_dens, rho_ref + apright + amright + azrright);
+      qp(i,j,k,QRHO) = amrex::max(castro::small_dens(), rho_ref + apright + amright + azrright);
       qp(i,j,k,QUN) = un_ref + (apright - amright)*cc/rho;
       qp(i,j,k,QUT) = ut_ref + azut1rght;
       qp(i,j,k,QUTT) = utt_ref + azutt1rght;
-      qp(i,j,k,QPRES) = amrex::max(cp.small_pres, p_ref + (apright + amright)*csq);
+      qp(i,j,k,QPRES) = amrex::max(castro::small_pres(), p_ref + (apright + amright)*csq);
       qp(i,j,k,QREINT) = rhoe_ref + (apright + amright)*enth*csq + azeright;
 
       // add the source terms
       qp(i,j,k,QRHO  ) += 0.5_rt*dt*srcQ(i,j,k,QRHO);
-      qp(i,j,k,QRHO  ) = amrex::max(cp.small_dens, qp(i,j,k,QRHO));
+      qp(i,j,k,QRHO  ) = amrex::max(castro::small_dens(), qp(i,j,k,QRHO));
       qp(i,j,k,QUN   ) += 0.5_rt*dt*srcQ(i,j,k,QUN);
       qp(i,j,k,QUT   ) += 0.5_rt*dt*srcQ(i,j,k,QUT);
       qp(i,j,k,QUTT  ) += 0.5_rt*dt*srcQ(i,j,k,QUTT);
@@ -266,15 +266,15 @@ Castro::trace_plm(const Box& bx, const int idir,
     Real azutt1left = trace_fac1*alpha0utt;
 
     if (idir == 0 && i <= vhi[0]) {
-      qm(i+1,j,k,QRHO) = amrex::max(cp.small_dens, rho_ref + apleft + amleft + azrleft);
+      qm(i+1,j,k,QRHO) = amrex::max(castro::small_dens(), rho_ref + apleft + amleft + azrleft);
       qm(i+1,j,k,QUN) = un_ref + (apleft - amleft)*cc/rho;
       qm(i+1,j,k,QUT) = ut_ref + azut1left;
       qm(i+1,j,k,QUTT) = utt_ref + azutt1left;
-      qm(i+1,j,k,QPRES) = amrex::max(cp.small_pres, p_ref + (apleft + amleft)*csq);
+      qm(i+1,j,k,QPRES) = amrex::max(castro::small_pres(), p_ref + (apleft + amleft)*csq);
       qm(i+1,j,k,QREINT) = rhoe_ref + (apleft + amleft)*enth*csq + azeleft;
 
       // add the source terms
-      qm(i+1,j,k,QRHO) = amrex::max(cp.small_dens, qm(i+1,j,k,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
+      qm(i+1,j,k,QRHO) = amrex::max(castro::small_dens(), qm(i+1,j,k,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
       qm(i+1,j,k,QUN) += 0.5_rt*dt*srcQ(i,j,k,QUN);
       qm(i+1,j,k,QUT) += 0.5_rt*dt*srcQ(i,j,k,QUT);
       qm(i+1,j,k,QUTT) += 0.5_rt*dt*srcQ(i,j,k,QUTT);
@@ -282,15 +282,15 @@ Castro::trace_plm(const Box& bx, const int idir,
       qm(i+1,j,k,QPRES) += 0.5_rt*dt*srcQ(i,j,k,QPRES);
 
     } else if (idir == 1 && j <= vhi[1]) {
-      qm(i,j+1,k,QRHO) = amrex::max(cp.small_dens, rho_ref + apleft + amleft + azrleft);
+      qm(i,j+1,k,QRHO) = amrex::max(castro::small_dens(), rho_ref + apleft + amleft + azrleft);
       qm(i,j+1,k,QUN) = un_ref + (apleft - amleft)*cc/rho;
       qm(i,j+1,k,QUT) = ut_ref + azut1left;
       qm(i,j+1,k,QUTT) = utt_ref + azutt1left;
-      qm(i,j+1,k,QPRES) = max(cp.small_pres, p_ref + (apleft + amleft)*csq);
+      qm(i,j+1,k,QPRES) = max(castro::small_pres(), p_ref + (apleft + amleft)*csq);
       qm(i,j+1,k,QREINT) = rhoe_ref + (apleft + amleft)*enth*csq + azeleft;
 
       // add the source terms
-      qm(i,j+1,k,QRHO) = amrex::max(cp.small_dens, qm(i,j+1,k,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
+      qm(i,j+1,k,QRHO) = amrex::max(castro::small_dens(), qm(i,j+1,k,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
       qm(i,j+1,k,QUN) += 0.5_rt*dt*srcQ(i,j,k,QUN);
       qm(i,j+1,k,QUT) += 0.5_rt*dt*srcQ(i,j,k,QUT);
       qm(i,j+1,k,QUTT) += 0.5_rt*dt*srcQ(i,j,k,QUTT);
@@ -298,15 +298,15 @@ Castro::trace_plm(const Box& bx, const int idir,
       qm(i,j+1,k,QPRES) += 0.5_rt*dt*srcQ(i,j,k,QPRES);
 
     } else if (idir == 2 && k <= vhi[2]) {
-      qm(i,j,k+1,QRHO) = amrex::max(cp.small_dens, rho_ref + apleft + amleft + azrleft);
+      qm(i,j,k+1,QRHO) = amrex::max(castro::small_dens(), rho_ref + apleft + amleft + azrleft);
       qm(i,j,k+1,QUN) = un_ref + (apleft - amleft)*cc/rho;
       qm(i,j,k+1,QUT) = ut_ref + azut1left;
       qm(i,j,k+1,QUTT) = utt_ref + azutt1left;
-      qm(i,j,k+1,QPRES) = amrex::max(cp.small_pres, p_ref + (apleft + amleft)*csq);
+      qm(i,j,k+1,QPRES) = amrex::max(castro::small_pres(), p_ref + (apleft + amleft)*csq);
       qm(i,j,k+1,QREINT) = rhoe_ref + (apleft + amleft)*enth*csq + azeleft;
 
       // add the source terms
-      qm(i,j,k+1,QRHO) = amrex::max(cp.small_dens, qm(i,j,k+1,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
+      qm(i,j,k+1,QRHO) = amrex::max(castro::small_dens(), qm(i,j,k+1,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
       qm(i,j,k+1,QUN) += 0.5_rt*dt*srcQ(i,j,k,QUN);
       qm(i,j,k+1,QUT) += 0.5_rt*dt*srcQ(i,j,k,QUT);
       qm(i,j,k+1,QUTT) += 0.5_rt*dt*srcQ(i,j,k,QUTT);
@@ -330,14 +330,14 @@ Castro::trace_plm(const Box& bx, const int idir,
 
       if (idir == 0 && i <= vhi[0]) {
         qm(i+1,j,k,QRHO) += sourcr;
-        qm(i+1,j,k,QRHO) = amrex::max(qm(i+1,j,k,QRHO), cp.small_dens);
+        qm(i+1,j,k,QRHO) = amrex::max(qm(i+1,j,k,QRHO), castro::small_dens());
         qm(i+1,j,k,QPRES) += sourcp;
         qm(i+1,j,k,QREINT) += source;
       }
 
       if (idir == 1 && j <= vhi[1]) {
         qm(i,j+1,k,QRHO) += sourcr;
-        qm(i,j+1,k,QRHO) = amrex::max(qm(i,j+1,k,QRHO), cp.small_dens);
+        qm(i,j+1,k,QRHO) = amrex::max(qm(i,j+1,k,QRHO), castro::small_dens());
         qm(i,j+1,k,QPRES) += sourcp;
         qm(i,j+1,k,QREINT) += source;
       }
@@ -345,7 +345,7 @@ Castro::trace_plm(const Box& bx, const int idir,
       if ((idir == 0 && i >= vlo[0]) ||
           (idir == 1 && j >= vlo[1])) {
         qp(i,j,k,QRHO) += sourcr;
-        qp(i,j,k,QRHO) = amrex::max(qp(i,j,k,QRHO), cp.small_dens);
+        qp(i,j,k,QRHO) = amrex::max(qp(i,j,k,QRHO), castro::small_dens());
         qp(i,j,k,QPRES) += sourcp;
         qp(i,j,k,QREINT) += source;
       }
@@ -361,7 +361,7 @@ Castro::trace_plm(const Box& bx, const int idir,
       // get the slope
 
       load_passive_stencil(U_arr, rho_inv_arr, idir, i, j, k, nc, s);
-      Real dX = uslope(cp, s, flat, false, false);
+      Real dX = uslope(s, flat, false, false);
 
       // Right state
       if ((idir == 0 && i >= vlo[0]) ||

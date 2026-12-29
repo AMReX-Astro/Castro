@@ -1,5 +1,4 @@
 
-#include <params_type.H>
 #include <cmath>
 
 #include <AMReX_REAL.H>
@@ -56,11 +55,11 @@ check_trace_source(amrex::Array4<amrex::Real const> const& srcQ, const int idir,
 ///
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 void
-ppm_reconstruct(castro_values const& cp, const amrex::Real* s,
+ppm_reconstruct(const amrex::Real* s,
                 const amrex::Real flatn, amrex::Real& sm, amrex::Real& sp) {
 
 
-    if (cp.ppm_do_limiting) {
+    if (castro::ppm_do_limiting()) {
 
         // Compute van Leer slopes
 
@@ -171,7 +170,7 @@ ppm_reconstruct(castro_values const& cp, const amrex::Real* s,
 ///
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 bool
-ppm_reconstruct_pslope(castro_values const& cp, const amrex::Real* rho, const amrex::Real* p, const amrex::Real* src, const amrex::Real flatn,
+ppm_reconstruct_pslope(const amrex::Real* rho, const amrex::Real* p, const amrex::Real* src, const amrex::Real flatn,
                        const amrex::Real dx,
                        amrex::Real& sm, amrex::Real& sp) {
 
@@ -202,7 +201,7 @@ ppm_reconstruct_pslope(castro_values const& cp, const amrex::Real* rho, const am
                  p_m_hse < 0.0;
 
 
-    bool do_hse = !ptest && rho[i0] >= cp.pslope_cutoff_density;
+    bool do_hse = !ptest && rho[i0] >= castro::pslope_cutoff_density();
 
     if (do_hse) {
 
@@ -227,7 +226,7 @@ ppm_reconstruct_pslope(castro_values const& cp, const amrex::Real* rho, const am
         tp[ip2] = p[ip2];
     }
 
-    ppm_reconstruct(cp, tp, flatn, sm, sp);
+    ppm_reconstruct(tp, flatn, sm, sp);
 
 
     // now correct sm and sp to be back to the full pressure by
@@ -235,7 +234,7 @@ ppm_reconstruct_pslope(castro_values const& cp, const amrex::Real* rho, const am
     // if we are doing the full well-balanced method, then we
     // don't do this until after the characteristic tracing
 
-    if (do_hse && !cp.ppm_well_balanced) {
+    if (do_hse && !castro::ppm_well_balanced()) {
         sp += p_p_hse;
         sm += p_m_hse;
     }

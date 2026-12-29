@@ -111,7 +111,7 @@ validate_runparams()
                 amrex::Print() << p << "\n";
             }
             amrex::Print() << ResetDisplay << std::endl;
-            if (castro::abort_on_invalid_params) {
+            if (castro::abort_on_invalid_params()) {
                 amrex::Error("Error: invalid parameters");
             }
         }

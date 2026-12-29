@@ -58,7 +58,7 @@ void Castro::scf_relaxation() {
 
     // Maximum density must be set.
 
-    if (scf_maximum_density <= 0) {
+    if (castro::scf_maximum_density() <= 0) {
         amrex::Error("castro.scf_maximum_density must be set for SCF relaxation.");
     }
 
@@ -66,15 +66,15 @@ void Castro::scf_relaxation() {
     // be positive, and the polar radius cannot be
     // larger than the equatorial radius.
 
-    if (scf_equatorial_radius <= 0) {
+    if (castro::scf_equatorial_radius() <= 0) {
         amrex::Error("Equatorial radius must be positive for SCF relaxation.");
     }
 
-    if (scf_polar_radius <= 0) {
+    if (castro::scf_polar_radius() <= 0) {
         amrex::Error("Polar radius must be positive for SCF relaxation.");
     }
 
-    if (scf_polar_radius > scf_equatorial_radius) {
+    if (castro::scf_polar_radius() > castro::scf_equatorial_radius()) {
         amrex::Error("Polar radius must not be larger than equatorial radius for SCF relaxation.");
     }
 
@@ -113,8 +113,8 @@ Castro::do_hscf_solve()
 
     // Note that the sign is somewhat arbitrary here.
 
-    scf_r_A[0] += castro::scf_equatorial_radius;
-    scf_r_B[2] += castro::scf_polar_radius;
+    scf_r_A[0] += castro::scf_equatorial_radius();
+    scf_r_B[2] += castro::scf_polar_radius();
 
     // To do the relaxation loop, we need to know the target maximum
     // enthalpy on the domain. So we'll loop through the grid and
@@ -154,11 +154,11 @@ Castro::do_hscf_solve()
             auto state_arr = state_new[mfi].array();
 
             reduce_op.eval(bx, reduce_data,
-            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
             {
                 eos_t eos_state;
 
-                eos_state.rho = cp.scf_maximum_density;
+                eos_state.rho = castro::scf_maximum_density();
                 eos_state.T   = state_arr(i,j,k,UTEMP);
                 for (int n = 0; n < NumSpec; ++n) {
                     eos_state.xn[n] = state_arr(i,j,k,UFS+n) / state_arr(i,j,k,URHO);
@@ -188,7 +188,7 @@ Castro::do_hscf_solve()
 
     int ctr = 1;
 
-    while (ctr <= scf_max_iterations) {
+    while (ctr <= castro::scf_max_iterations()) {
 
         const Real time = getLevel(0).state[State_Type].curTime();
         const int finest_level = parent->finestLevel();
@@ -317,9 +317,9 @@ Castro::do_hscf_solve()
         // rotation module knows to treat rotational_period = 0 as effectively disabling
         // rotation, we'll use that approach.
 
-        if (std::abs(scf_polar_radius - scf_equatorial_radius) / std::abs(scf_equatorial_radius) < 1.e-6) {
+        if (std::abs(castro::scf_polar_radius() - castro::scf_equatorial_radius()) / std::abs(castro::scf_equatorial_radius()) < 1.e-6) {
 
-            rotational_period = 0.0;
+            castro::set_rotational_period(0.0);
 
         } else {
 
@@ -336,9 +336,9 @@ Castro::do_hscf_solve()
             // Let's also be sure not to let the period
             // change by too much in a single iteration.
 
-            rotational_period = amrex::min(1.1_rt * rotational_period,
-                                           amrex::max(0.9_rt * rotational_period,
-                                                      2.0_rt * std::numbers::pi / omega));
+            castro::set_rotational_period(amrex::min(1.1_rt * castro::rotational_period(),
+                                           amrex::max(0.9_rt * castro::rotational_period(),
+                                                      2.0_rt * std::numbers::pi / omega)));
 
         }
 
@@ -365,7 +365,7 @@ Castro::do_hscf_solve()
                 auto phi_arr = (*phi[lev])[mfi].array();
 
                 reduce_op.eval(bx, reduce_data,
-                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+                [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
                 {
                     const auto coord = geomdata.Coord();
 
@@ -377,8 +377,8 @@ Castro::do_hscf_solve()
 
                     Real scale = scf::scale_factor(i, j, k, geomdata, scf_r_A);
 
-                    auto omega = get_omega_vec(cp, geomdata, j);
-                    Real bernoulli_zone = scale * (phi_arr(i,j,k) + rotational_potential(cp, r, omega, coord));
+                    auto omega = get_omega_vec(geomdata, j);
+                    Real bernoulli_zone = scale * (phi_arr(i,j,k) + rotational_potential(r, omega, coord));
 
                     return {bernoulli_zone};
                 });
@@ -414,7 +414,7 @@ Castro::do_hscf_solve()
                 auto phi_arr = (*phi[lev])[mfi].array();
 
                 amrex::ParallelFor(bx,
-                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+                [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
                 {
                     const auto coord = geomdata.Coord();
 
@@ -428,8 +428,8 @@ Castro::do_hscf_solve()
                         r[n] -= problem::center[n];
                     }
 
-                    auto omega = get_omega_vec(cp, geomdata, j);
-                    enthalpy_arr(i,j,k) = bernoulli - phi_arr(i,j,k) - rotational_potential(cp, r, omega, coord);
+                    auto omega = get_omega_vec(geomdata, j);
+                    enthalpy_arr(i,j,k) = bernoulli - phi_arr(i,j,k) - rotational_potential(r, omega, coord);
                 });
 
             }
@@ -591,7 +591,7 @@ Castro::do_hscf_solve()
                 const auto mask_arr = mask ? mask->const_array(mfi) : Array4<const Real>{};
 
                 reduce_op.eval(bx, reduce_data,
-                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+                [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
                 {
                     Real dM = 0.0, dK = 0.0, dU = 0.0, dE = 0.0;
 
@@ -607,8 +607,8 @@ Castro::do_hscf_solve()
                         Real dV = geometry_util::volume(i, j, k, geomdata);
                         dM = state_arr(i,j,k,URHO) * dV;
 
-                        auto omega = get_omega_vec(cp, geomdata, j);
-                        dK = rotational_potential(cp, r, omega, coord) * dM;
+                        auto omega = get_omega_vec(geomdata, j);
+                        dK = rotational_potential(r, omega, coord) * dM;
 
                         dU = 0.5_rt * phi_arr(i,j,k) * dM;
 
@@ -654,7 +654,7 @@ Castro::do_hscf_solve()
 
         int is_relaxed = 0;
 
-        if (Linf_norm < scf_relax_tol) {
+        if (Linf_norm < castro::scf_relax_tol()) {
             is_relaxed = 1;
         }
 
@@ -665,7 +665,7 @@ Castro::do_hscf_solve()
             std::cout << std::endl << std::endl;
             std::cout << "   Relaxation iterations completed: " << ctr << std::endl;
             std::cout << "   L-infinity norm of residual (relative to old state): " << Linf_norm << std::endl;
-            std::cout << "   Rotational period (s): " << rotational_period << std::endl;
+            std::cout << "   Rotational period (s): " << castro::rotational_period() << std::endl;
             std::cout << "   Kinetic energy: " << kin_eng << std::endl;
             std::cout << "   Potential energy: " << pot_eng << std::endl;
             std::cout << "   Internal energy: " << int_eng << std::endl;

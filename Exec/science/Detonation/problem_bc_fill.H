@@ -1,7 +1,6 @@
 #ifndef problem_bc_fill_H
 #define problem_bc_fill_H
 
-#include <params_type.H>
 #include <AMReX_REAL.H>
 
 
@@ -46,7 +45,7 @@ void problem_fill_ambient(int i, int j, int k,
 
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void problem_bc_fill(castro_values const& cp, int i, int j, int k,
+void problem_bc_fill(int i, int j, int k,
                      Array4<Real> const& state,
                      Real time,
                      const Array1D<BCRec, 0, NUM_STATE-1>& bcs,
@@ -57,7 +56,7 @@ void problem_bc_fill(castro_values const& cp, int i, int j, int k,
     // don't want to do this for interior/periodic boundaries
     // or for reflecting boundaries.
 
-    if (cp.fill_ambient_bc == 1) {
+    if (castro::fill_ambient_bc() == 1) {
 
         const int* domlo = geomdata.Domain().loVect();
         const int* domhi = geomdata.Domain().hiVect();

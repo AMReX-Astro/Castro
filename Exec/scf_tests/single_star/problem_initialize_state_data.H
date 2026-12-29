@@ -1,12 +1,11 @@
 #ifndef problem_initialize_state_data_H
 #define problem_initialize_state_data_H
 
-#include <params_type.H>
 #include <prob_parameters.H>
 #include <eos.H>
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void problem_initialize_state_data (castro_values const& cp, int i, int j, int k, Array4<Real> const& state, const GeometryData& geomdata)
+void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& state, const GeometryData& geomdata)
 {
     int coord_type = geomdata.Coord();
 
@@ -27,8 +26,8 @@ void problem_initialize_state_data (castro_values const& cp, int i, int j, int k
 
     // Establish the initial guess: a uniform density sphere
 
-    if (std::sqrt(xx * xx + yy * yy + zz * zz) < cp.scf_equatorial_radius) {
-        state(i,j,k,URHO) = cp.scf_maximum_density;
+    if (std::sqrt(xx * xx + yy * yy + zz * zz) < castro::scf_equatorial_radius()) {
+        state(i,j,k,URHO) = castro::scf_maximum_density();
     } else {
         state(i,j,k,URHO) = problem::ambient_dens;
     }

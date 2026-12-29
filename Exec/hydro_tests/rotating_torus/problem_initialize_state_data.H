@@ -1,7 +1,6 @@
 #ifndef problem_initialize_state_data_H
 #define problem_initialize_state_data_H
 
-#include <params_type.H>
 #include <prob_parameters.H>
 #include <eos.H>
 #include <Castro_math.H>
@@ -9,7 +8,7 @@
 #include <Castro_util.H>
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void problem_initialize_state_data (castro_values const& cp, int i, int j, int k,
+void problem_initialize_state_data (int i, int j, int k,
                                     Array4<Real> const& state,
                                     const GeometryData& geomdata)
 {
@@ -18,7 +17,7 @@ void problem_initialize_state_data (castro_values const& cp, int i, int j, int k
     const Real* probhi = geomdata.ProbHi();
 
 #ifdef ROTATION
-    auto omega = get_omega_vec(cp, geomdata, j);
+    auto omega = get_omega_vec(geomdata, j);
 #else
     // Provide a dummy value so that we can compile without rotation.
     Real omega[3] = {0.0_rt, 0.0_rt, 2.0_rt * M_PI};
@@ -56,7 +55,7 @@ void problem_initialize_state_data (castro_values const& cp, int i, int j, int k
     // inside the torus, so at that point we just use a low ambient
     // density instead.
 
-    Real rho_s = std::pow(C::Gconst * cp.point_mass /
+    Real rho_s = std::pow(C::Gconst * castro::point_mass() /
                           ((1.0_rt + polytrope_index) * K_const * problem::density_maximum_radius), polytrope_index);
 
     // The axis is outside the torus and has ambient density.
@@ -83,7 +82,7 @@ void problem_initialize_state_data (castro_values const& cp, int i, int j, int k
     }
 
     GpuArray<Real, 3> vel = {0.0};
-    if (rho > problem::ambient_density && cp.do_rotation == 0) {
+    if (rho > problem::ambient_density && castro::do_rotation() == 0) {
         cross_product(omega, loc, vel);
     }
 

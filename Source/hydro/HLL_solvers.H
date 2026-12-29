@@ -1,7 +1,6 @@
 #ifndef HLL_SOLVERS_H
 #define HLL_SOLVERS_H
 
-#include <params_type.H>
 #include <AMReX_REAL.H>
 
 namespace HLL {
@@ -324,7 +323,7 @@ namespace HLL {
     ///
     AMREX_GPU_HOST_DEVICE AMREX_INLINE
     void
-    HLLC(castro_values const& cp, const int i, const int j, const int k, const int idir,
+    HLLC(const int i, const int j, const int k, const int idir,
          Array4<Real const> const& ql,
          Array4<Real const> const& qr,
          Array4<Real const> const& qaux_arr,
@@ -392,19 +391,19 @@ namespace HLL {
         }
 
 
-        Real rl = std::max(ql(i,j,k,QRHO), cp.small_dens);
+        Real rl = std::max(ql(i,j,k,QRHO), castro::small_dens());
 
         // pick left velocities based on direction
         Real ul  = ql(i,j,k,iu);
 
-        Real pl = std::max(ql(i,j,k,QPRES), cp.small_pres);
+        Real pl = std::max(ql(i,j,k,QPRES), castro::small_pres());
 
-        Real rr = std::max(qr(i,j,k,QRHO), cp.small_dens);
+        Real rr = std::max(qr(i,j,k,QRHO), castro::small_dens());
 
         // pick right velocities based on direction
         Real ur  = qr(i,j,k,iu);
 
-        Real pr = std::max(qr(i,j,k,QPRES), cp.small_pres);
+        Real pr = std::max(qr(i,j,k,QPRES), castro::small_pres());
 
         // now we essentially do the CGF solver to get p and u on the
         // interface, but we won't use these in any flux construction.
@@ -415,13 +414,13 @@ namespace HLL {
         Real gamcr = qaux_arr(i,j,k,QGAMC);
 
     #ifdef TRUE_SDC
-        if (cp.use_reconstructed_gamma1 == 1) {
+        if (castro::use_reconstructed_gamma1() == 1) {
             gamcl = ql(i,j,k,QGC);
             gamcr = qr(i,j,k,QGC);
         }
     #endif
 
-        Real wsmall = cp.small_dens*csmall;
+        Real wsmall = castro::small_dens()*csmall;
         Real wl = std::max(wsmall, std::sqrt(std::abs(gamcl*pl*rl)));
         Real wr = std::max(wsmall, std::sqrt(std::abs(gamcr*pr*rr)));
 
@@ -429,7 +428,7 @@ namespace HLL {
         Real pstar = ((wr*pl + wl*pr) + wl*wr*(ul - ur))*wwinv;
         Real ustar = ((wl*ul + wr*ur) + (pl - pr))*wwinv;
 
-        pstar = std::max(pstar, cp.small_pres);
+        pstar = std::max(pstar, castro::small_pres());
         // for symmetry preservation, if ustar is really small, then we
         // set it to zero
         if (std::abs(ustar) < riemann_constants::smallu*0.5_rt*(std::abs(ul) + std::abs(ur))){
@@ -460,7 +459,7 @@ namespace HLL {
             gamco = 0.5_rt*(gamcl + gamcr);
         }
 
-        ro = std::max(cp.small_dens, ro);
+        ro = std::max(castro::small_dens(), ro);
 
         Real roinv = 1.0_rt/ro;
         Real co = std::sqrt(std::abs(gamco*po*roinv));
@@ -468,7 +467,7 @@ namespace HLL {
         Real co2inv = 1.0_rt/(co*co);
 
         Real rstar = ro + (pstar - po)*co2inv;
-        rstar = std::max(cp.small_dens, rstar);
+        rstar = std::max(castro::small_dens(), rstar);
 
         Real cstar = std::sqrt(std::abs(gamco*pstar/rstar));
         cstar = std::max(cstar, csmall);

@@ -596,7 +596,7 @@ void RadSolve::levelSolve(int level,
     hd->setupSolver(radsolve::reltol, radsolve::abstol, radsolve::maxiter);
     hd->solve(Er, igroup, rhs, Inhomogeneous_BC);
     Real res = hd->getAbsoluteResidual();
-    if (verbose >= 2 && ParallelDescriptor::IOProcessor()) {
+    if (castro::verbose() >= 2 && ParallelDescriptor::IOProcessor()) {
       int oldprec = std::cout.precision(20);
       std::cout << "Absolute residual = " << res << std::endl;
       std::cout.precision(oldprec);
@@ -613,7 +613,7 @@ void RadSolve::levelSolve(int level,
     hm->solve();
     hm->getSolution(level, Er, igroup);
     Real res = hm->getAbsoluteResidual();
-    if (verbose >= 2 && ParallelDescriptor::IOProcessor()) {
+    if (castro::verbose() >= 2 && ParallelDescriptor::IOProcessor()) {
       int oldprec = std::cout.precision(20);
       std::cout << "Absolute residual = " << res << std::endl;
       std::cout.precision(oldprec);
@@ -630,7 +630,7 @@ void RadSolve::levelSolve(int level,
     hem->solve();
     hem->getSolution(level, Er, igroup);
     Real res = hem->getAbsoluteResidual();
-    if (verbose >= 2 && ParallelDescriptor::IOProcessor()) {
+    if (castro::verbose() >= 2 && ParallelDescriptor::IOProcessor()) {
       int oldprec = std::cout.precision(20);
       std::cout << "Absolute residual = " << res << std::endl;
       std::cout.precision(oldprec);

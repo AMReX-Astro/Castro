@@ -8,19 +8,6 @@
 #include <hybrid.H>
 #endif
 
-/// Pass the launch-time snapshot when the problem hook accepts it as its first argument.
-template <typename... Args>
-AMREX_GPU_DEVICE AMREX_INLINE
-void call_problem_bc_fill(castro_values const& cp, Args const&... args)
-{
-    if constexpr (requires { problem_bc_fill(cp, args...); }) {
-        problem_bc_fill(cp, args...);
-    } else {
-        problem_bc_fill(args...);
-    }
-}
-
-
 using namespace amrex;
 
 void ca_statefill(Box const& bx, FArrayBox& data,
@@ -145,9 +132,9 @@ void ca_statefill(Box const& bx, FArrayBox& data,
 #endif
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
-        call_problem_bc_fill(cp, i, j, k, state, time, bcs, geomdata);
+        problem_bc_fill(i, j, k, state, time, bcs, geomdata);
 
 #ifdef HYBRID_MOMENTUM
         // The radial direction and moment arm depend on the ghost cell's

@@ -238,43 +238,36 @@ This is the current build system process.
 
   .. index:: parse_castro_params.py
 
-  * The ``params_type.H`` rule in ``Make.auto_source`` generates the
-    parameter types, queries and job information headers in
-    ``tmp_build_dir/castro_sources/``.
+  * The ``castro_params.H`` rule in ``Make.auto_source`` generates the
+    parameter headers and ``runtime_params.cpp`` in
+    ``tmp_build_dir/castro_sources/``. Input keys such as
+    ``castro.small_dens`` and ``gravity.const_grav`` are unchanged.
 
-  * Input names such as ``castro.small_dens`` and ``gravity.const_grav``
-    are unchanged. In C++ the numeric parameters belong to ``Castro::cp`` and
-    ``Castro::gp``. Existing host names such as ``castro::small_dens`` and
-    ``gravity::const_grav`` are references to the corresponding fields.
-    Writing through a reference updates the value captured at the next
-    launch. The references are host-only.
-
-  * Capture the numeric fields by value when launching a kernel. For
-    example, in a Castro member function with gravity enabled:
+  * Use the same numeric getters in host code, device functions and
+    problem hooks. Include ``castro_params.H`` or ``gravity_params.H``
+    for the corresponding namespace. For example, with gravity enabled:
 
     .. code-block:: c++
 
        amrex::ParallelFor(bx,
-       [=, cp = cp, gp = gp] AMREX_GPU_DEVICE
-       (int i, int j, int k) noexcept
+       [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
        {
-           if (rho(i,j,k) > cp.small_dens) {
-               accel(i,j,k) = gp.const_grav;
+           if (rho(i,j,k) > castro::small_dens()) {
+               accel(i,j,k) = gravity::const_grav();
            }
        });
 
-    Capture only the groups used by the kernel. Outside the class, use
-    ``cp = Castro::cp`` or ``gp = Castro::gp``.
-    The host-only strings ``Castro::job_name``, ``Castro::stopping_criterion_field``
-    and ``Castro::gravity_type`` are individual static members generated in
-    ``params_members.H`` and have the same host aliases as numeric fields.
-    Device helpers take the captured values
-    by const reference (``castro_values const& cp`` or
-    ``gravity_values const& gp``). The problem hooks
-    ``problem_initialize_state_data``, ``problem_bc_fill``,
-    ``problem_source`` and ``filt_prim`` can take an optional first
-    argument of type ``castro_values const&``. Existing hooks that do
-    not need parameters can keep their signatures.
+  * Change a parameter on the host with its setter, for example
+    ``castro::set_small_dens(new_floor)``. When a routine takes a
+    mutable reference, pass a local value and use the setter to store
+    the result. String getters and setters are host-only.
+
+  * Initialization copies each group of numeric parameters to the device
+    once. A setter that changes a numeric value copies its group again.
+    Call setters from the host control thread between kernel launches.
+    CUDA updates use the legacy null stream, which orders them with
+    AMReX's blocking streams. Callers using external nonblocking streams
+    must finish outstanding reads before changing a parameter.
 
 * Problem-specific runtime parameters are parsed by ``write_probdata.py``
 

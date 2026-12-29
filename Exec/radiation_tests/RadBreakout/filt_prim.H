@@ -1,12 +1,11 @@
 #ifndef filt_prim_H
 #define filt_prim_H
 
-#include <params_type.H>
 #include <AMReX.H>
 #include <filter.H>
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void filt_prim (castro_values const& cp, int i, int j, int k,
+void filt_prim (int i, int j, int k,
                 Array4<Real> const& Stmp,
                 Array4<Real> const& Snew,
                 int filt_T, int S,
@@ -81,8 +80,8 @@ void filt_prim (castro_values const& cp, int i, int j, int k,
 
     if (filtered) {
 
-        Snew(i,j,k,URHO ) = amrex::max(Snew(i,j,k,URHO ), cp.small_dens);
-        Snew(i,j,k,UTEMP) = amrex::max(Snew(i,j,k,UTEMP), cp.small_temp);
+        Snew(i,j,k,URHO ) = amrex::max(Snew(i,j,k,URHO ), castro::small_dens());
+        Snew(i,j,k,UTEMP) = amrex::max(Snew(i,j,k,UTEMP), castro::small_temp());
 
         eos_t eos_state;
 

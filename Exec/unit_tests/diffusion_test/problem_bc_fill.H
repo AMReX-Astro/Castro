@@ -1,7 +1,6 @@
 #ifndef problem_bc_fill_H
 #define problem_bc_fill_H
 
-#include <params_type.H>
 #include <prob_util.H>
 #include <eos.H>
 
@@ -17,7 +16,7 @@
 /// @param geomdata  geometry data
 ///
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void problem_bc_fill(castro_values const& cp, int i, int j, int k,
+void problem_bc_fill(int i, int j, int k,
                       Array4<Real> const& state,
                       Real time, const Array1D<BCRec, 0, NUM_STATE-1>& bcs,
                       const GeometryData& geomdata) {
@@ -52,7 +51,7 @@ void problem_bc_fill(castro_values const& cp, int i, int j, int k,
     // for MLMG needs to be face-centered. This is done via mlabec.setLevelBC(0, &Temperature)
     // in Diffusion.cpp. Here add another 0.5 * dx to convert from cell-centered to face-centered.
 
-    if (cp.diffuse_use_amrex_mlmg) {
+    if (castro::diffuse_use_amrex_mlmg()) {
         if (   ((bcs(UTEMP).lo(0) == amrex::BCType::ext_dir) && (i < domlo[0]))
             || ((bcs(UTEMP).hi(0) == amrex::BCType::ext_dir) && (i > domhi[0]))) {
             r[0] += dx[0] * 0.5_rt;

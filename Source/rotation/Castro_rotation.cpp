@@ -15,7 +15,7 @@ Castro::construct_old_rotation_source(MultiFab& source, MultiFab& state_in, Real
 
     // Fill the rotation data.
 
-    if (!do_rotation) {
+    if (!castro::do_rotation()) {
         return;
 
     }
@@ -31,7 +31,7 @@ Castro::construct_old_rotation_source(MultiFab& source, MultiFab& state_in, Real
 
     }
 
-    if (verbose > 1)
+    if (castro::verbose() > 1)
     {
         const int IOProc   = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -64,7 +64,7 @@ Castro::construct_new_rotation_source(MultiFab& source, MultiFab& state_old, Mul
 
     // Fill the rotation data.
 
-    if (!do_rotation) {
+    if (!castro::do_rotation()) {
         return;
 
     }
@@ -87,7 +87,7 @@ Castro::construct_new_rotation_source(MultiFab& source, MultiFab& state_old, Mul
         }
     }
 
-    if (verbose > 1)
+    if (castro::verbose() > 1)
     {
         const int IOProc   = ParallelDescriptor::IOProcessorNumber();
         Real      run_time = ParallelDescriptor::second() - strt_time;

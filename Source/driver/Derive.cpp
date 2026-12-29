@@ -586,7 +586,7 @@ extern "C"
       auto geomdata = geom.data();
 
       amrex::ParallelFor(bx,
-      [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+      [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
         GpuArray<Real, 3> loc = {0.0};
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
@@ -597,7 +597,7 @@ extern "C"
         loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
 #endif
 
-        if (cp.domain_is_plane_parallel) {
+        if (castro::domain_is_plane_parallel()) {
 #if AMREX_SPACEDIM == 2
           // the radial velocity is just the horizontal velocity
           der(i,j,k,0) = dat(i,j,k,1)/dat(i,j,k,0);
@@ -638,7 +638,7 @@ extern "C"
       auto geomdata = geom.data();
 
       amrex::ParallelFor(bx,
-      [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+      [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
 
         GpuArray<Real, 3> loc = {0.0};
@@ -650,7 +650,7 @@ extern "C"
         loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
 #endif
 
-        if (cp.domain_is_plane_parallel) {
+        if (castro::domain_is_plane_parallel()) {
 #if AMREX_SPACEDIM == 2
           // the circumferential velocity is just the out-of-plane velocity
           der(i,j,k,0) = dat(i,j,k,3)/dat(i,j,k,0);

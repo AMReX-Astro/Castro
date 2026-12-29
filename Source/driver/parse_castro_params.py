@@ -34,9 +34,7 @@ Note: categories listed in the input file aren't used for code generation
 but are used for the documentation generation
 
 
-All groups get query and job_info headers. Numeric types are defined in
-<struct_name>_type.H. The numeric objects and individual strings are declared
-in <struct_name>_members.H. Other groups retain their namespace globals.
+Castro and gravity use getters and host setters. Other groups retain their namespace globals.
 """
 
 import argparse
@@ -128,75 +126,134 @@ def write_group(stream, fields, render):
             stream.write("#endif\n")
 
 
-def write_struct(stream, name, fields):
-    """Generate a trivially copyable group of numeric parameters."""
-    numeric = sorted((p for p in fields if p.dtype != "string"), key=lambda p: p.dtype)
+def write_accessors(header, source, name, fields):
+    """Generate host setters and host/device getters for one parameter group."""
+    numeric = [p for p in fields if p.dtype != "string"]
+    strings = [p for p in fields if p.dtype == "string"]
+    header.write("""namespace detail {
+struct Values {
+""")
+    write_group(header, numeric, lambda p: f"    {p.get_cxx_decl()} {p.cpp_var_name};\n")
+    header.write("""};
 
-    stream.write(f"struct {name}_values {{\n")
-    write_group(stream, numeric, lambda p: p.get_struct_entry())
-    stream.write("};\n")
-    stream.write(f"static_assert(std::is_trivially_copyable_v<{name}_values>);\n\n")
+extern Values const& host;
+#ifdef AMREX_USE_SYCL
+extern AMREX_DEVICE_GLOBAL_VARIABLE(Values, device);
+#elif defined(AMREX_USE_GPU)
+extern AMREX_GPU_CONSTANT Values device;
+#endif
 
+/// Select the host or device storage at compile time.
+AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+Values const& values () noexcept
+{
+    AMREX_IF_ON_HOST((return host;))
+#ifdef AMREX_USE_SYCL
+    AMREX_IF_ON_DEVICE((return device.get();))
+#else
+    AMREX_IF_ON_DEVICE((return device;))
+#endif
+}
+}
 
-def write_globals(source, out_directory, name, fields, member=None, owner="Castro::"):
-    """Expose struct fields as host references and leave other groups managed."""
-    def declaration(p, external=False):
-        """Declare a host alias or bind it to the parameter's only storage."""
-        if member is None:
-            return p.get_declare_string(with_extern=external)
-        var = p.cpp_var_name
-        alias = f"{p.get_cxx_decl()}& {var}"
-        if external:
-            return f"extern {alias};\n"
-        prefix = "" if p.dtype == "string" else f"{member}."
-        return f"{alias} = {owner}{prefix}{var};\n"
+void read_parameters (amrex::ParmParse& pp);
 
-    with open(f"{out_directory}/{name}_params.H", "w", encoding="UTF-8") as header:
-        header.write(CWARNING)
-        header.write("#pragma once\n#include <AMReX_REAL.H>\n#include <AMReX_Gpu.H>\n")
-        header.write("#include <castro_limits.H>\n#include <string>\n\n")
-        header.write(f"namespace {name} {{\n")
-        write_group(header, fields, lambda p: declaration(p, external=True))
-        header.write("}\n")
+""")
+    source.write("""namespace detail {
+static Values current{};
+Values const& host = current;
+#ifdef AMREX_USE_SYCL
+AMREX_DEVICE_GLOBAL_VARIABLE(Values, device);
+#elif defined(AMREX_USE_GPU)
+AMREX_GPU_CONSTANT Values device;
+#endif
 
-    source.write(f"#include <{name}_params.H>\n")
-    source.write(f"namespace {name} {{\n")
-    write_group(source, fields, declaration)
+/// Publish the entire group once after parsing or after a host update.
+static void publish ()
+{
+#ifdef AMREX_USE_GPU
+    parameter_update::publish(device, current);
+#endif
+}
+
+""")
+    write_group(source, strings, lambda p: f"static std::string {p.cpp_var_name};\n")
     source.write("}\n\n")
+    source.write("/// Read all inputs before the first device copy.\n"
+                 "void read_parameters (amrex::ParmParse& pp)\n{\n")
+    for p in fields:
+        p.nm_pre = "detail::" if p.dtype == "string" else "detail::current."
+    write_group(source, fields, lambda p: p.get_default_string() + p.get_query_string())
+    source.write("    detail::publish();\n}\n\n")
+
+    def accessors(p):
+        """Emit the public API and keep all mutable data in the source file."""
+        var = p.cpp_var_name
+        if p.dtype == "string":
+            return (f"std::string const& {var} ();\n"
+                    f"void set_{var} (std::string const& value);\n")
+        return (f"AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE {p.get_cxx_decl()} {var} () noexcept "
+                f"{{ return detail::values().{var}; }}\n"
+                f"void set_{var} ({p.get_cxx_decl()} value);\n")
+
+    def definitions(p):
+        """Only changed numeric values require a copy."""
+        var = p.cpp_var_name
+        if p.dtype == "string":
+            return (f"std::string const& {var} () {{ return detail::{var}; }}\n"
+                    f"void set_{var} (std::string const& value) {{ detail::{var} = value; }}\n")
+        return (f"void set_{var} ({p.get_cxx_decl()} value)\n{{\n"
+                f"    if (detail::current.{var} != value) {{\n"
+                f"        detail::current.{var} = value;\n"
+                "        detail::publish();\n    }\n}\n")
+
+    write_group(header, fields, accessors)
+    write_group(source, fields, definitions)
 
 
-def write_headers_and_source(params, out_directory, struct_name, without_castro_class):
-    """Generate parameter storage, input queries and job_info output for each group."""
-    members = {"castro": "cp", "gravity": "gp"}
-    owner = "::" if without_castro_class else "Castro::"
-
-    storage = "inline " if without_castro_class else "inline static "
-    with open(f"{out_directory}/{struct_name}_members.H", "w", encoding="UTF-8") as declarations, \
-         open(f"{out_directory}/{struct_name}_type.H", "w", encoding="UTF-8") as types, \
-         open(f"{out_directory}/runtime_params.cpp", "w", encoding="UTF-8") as source:
-        declarations.write(CWARNING)
-        types.write(CWARNING)
-        types.write("#pragma once\n#include <AMReX_REAL.H>\n#include <castro_limits.H>\n")
-        types.write("#include <string>\n#include <type_traits>\n\n")
-        types.write('using amrex::literals::operator""_rt;\n\n')
+def write_headers_and_source(params, out_directory):
+    """Generate storage, input queries and job_info output for each group."""
+    with open(f"{out_directory}/runtime_params.cpp", "w", encoding="UTF-8") as source:
         source.write(CWARNING)
-        source.write("#include <struct_params.H>\n" if without_castro_class else "#include <Castro.H>\n")
-
+        source.write("#include <parameter_update.H>\n#include <AMReX_ParmParse.H>\n")
+        source.write('using amrex::literals::operator""_rt;\n')
         for name in sorted({p.namespace for p in params}):
             fields = [p for p in params if p.namespace == name]
-            if name in members:
-                declarations.write(f"{storage}{name}_values {members[name]};\n")
-                strings = [p for p in fields if p.dtype == "string"]
-                write_group(declarations, strings, lambda p: f"{storage}{p.get_struct_entry(indent=0)}")
-                write_struct(types, name, fields)
-            write_globals(source, out_directory, name, fields, members.get(name), owner)
+            use_accessors = name in ("castro", "gravity")
+            source.write(f"#include <{name}_params.H>\nnamespace {name} {{\n")
+            with open(f"{out_directory}/{name}_params.H", "w", encoding="UTF-8") as header:
+                header.write(CWARNING)
+                header.write("#pragma once\n#include <AMReX_REAL.H>\n#include <AMReX_Gpu.H>\n")
+                header.write("#include <castro_limits.H>\n#include <string>\n")
+                if use_accessors:
+                    header.write("#include <AMReX_ParmParse.H>\n")
+                header.write(f"namespace {name} {{\n")
+                if use_accessors:
+                    write_accessors(header, source, name, fields)
+                else:
+                    write_group(header, fields, lambda p: p.get_declare_string(with_extern=True))
+                    write_group(source, fields, lambda p: p.get_declare_string())
+                header.write("}\n")
+            source.write("}\n\n")
 
             with open(f"{out_directory}/{name}_queries.H", "w", encoding="UTF-8") as queries:
                 queries.write(CWARNING)
-                write_group(queries, fields, lambda p: p.get_default_string() + p.get_query_string() + "\n")
+                if use_accessors:
+                    queries.write(f"{name}::read_parameters(pp);\n")
+                else:
+                    write_group(queries, fields, lambda p: p.get_default_string() + p.get_query_string() + "\n")
+
+            def job_entry(p):
+                """Use the same getters for output as for application reads."""
+                p.nm_pre = f"{name}::"
+                text = p.get_job_info_test()
+                if use_accessors:
+                    key = f"{name}::{p.cpp_var_name}"
+                    text = text.replace(key, key + "()")
+                return text
 
             with open(f"{out_directory}/{name}_job_info_tests.H", "w", encoding="UTF-8") as job_info:
-                write_group(job_info, fields, lambda p: p.get_job_info_test())
+                write_group(job_info, fields, job_entry)
 
 
 def main():
@@ -204,16 +261,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-o", type=str, default=None,
                         help="output directory for the generated files")
-    parser.add_argument("-s", type=str, default="params",
-                        help="prefix of the generated type header")
-    parser.add_argument("--without-castro-class", action="store_true", help="use standalone cp and gp objects")
     parser.add_argument("input_file", type=str, nargs=1,
                         help="input file containing the list of parameters we will define")
 
     args = parser.parse_args()
 
     p = read_param_file(args.input_file[0])
-    write_headers_and_source(p, args.o, args.s, args.without_castro_class)
+    write_headers_and_source(p, args.o)
 
 if __name__ == "__main__":
     main()

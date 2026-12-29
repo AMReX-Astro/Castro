@@ -67,23 +67,23 @@ Castro::cmpflx_plus_godunov(const Box& bx,
     const auto domhi = geom.Domain().hiVect3d();
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
 
-        if (cp.riemann_solver == 0 || cp.riemann_solver == 1) {
+        if (castro::riemann_solver() == 0 || castro::riemann_solver() == 1) {
             // approximate state Riemann solvers
 
             // first find the interface state on the current interface
 
             RiemannState qint{};
 
-            riemann_state(cp, i, j, k, idir,
+            riemann_state(i, j, k, idir,
                           qm, qp, qaux_arr,
                           qint,
                           special_bnd_lo, special_bnd_hi,
                           domlo, domhi,
-                          cp.ppm_temp_fix == 2, cp.T_guess);
+                          castro::ppm_temp_fix() == 2, castro::T_guess());
 
             // now use the interface state to compute and store the flux
 
@@ -121,9 +121,9 @@ Castro::cmpflx_plus_godunov(const Box& bx,
                 }
             }
 
-        } else if (cp.riemann_solver == 2) {
+        } else if (castro::riemann_solver() == 2) {
             // HLLC
-            HLL::HLLC(cp, i, j, k, idir,
+            HLL::HLLC(i, j, k, idir,
                       qm, qp,
                       qaux_arr,
                       flx,
@@ -138,7 +138,7 @@ Castro::cmpflx_plus_godunov(const Box& bx,
 #endif
         }
 
-        if (cp.hybrid_riemann == 1) {
+        if (castro::hybrid_riemann() == 1) {
             // correct the fluxes using an HLL scheme if we are in a shock
             // and doing the hybrid approach
 

@@ -1,7 +1,6 @@
 #ifndef SLOPE_H
 #define SLOPE_H
 
-#include <params_type.H>
 #include <Castro.H>
 
 #ifdef RADIATION
@@ -29,12 +28,12 @@ using namespace reconstruction;
 ///
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 Real
-uslope(castro_values const& cp, const Real* q, const Real flatn,
+uslope(const Real* q, const Real flatn,
        bool bnd_lo_reflect, bool bnd_hi_reflect) {
 
   Real dq;
 
-  if (cp.plm_iorder == 1) {
+  if (castro::plm_iorder() == 1) {
 
     // first order -- piecewise constant slopes
     dq = 0.0;
@@ -42,7 +41,7 @@ uslope(castro_values const& cp, const Real* q, const Real flatn,
   } else {
 
     // second-order -- piecewise linear slopes
-    if (cp.plm_limiter == 1) {
+    if (castro::plm_limiter() == 1) {
       // the 2nd order MC limiter
 
       Real dlft = 2.0_rt*(q[i0] - q[im1]);
@@ -127,7 +126,7 @@ uslope(castro_values const& cp, const Real* q, const Real flatn,
 ///
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 void
-pslope(castro_values const& cp, const Real* rho, const Real* p, const Real* src, const Real flatn,
+pslope(const Real* rho, const Real* p, const Real* src, const Real flatn,
        bool lo_bc_test, bool hi_bc_test,
        const Real dx, Real& dp) {
 
@@ -135,17 +134,17 @@ pslope(castro_values const& cp, const Real* rho, const Real* p, const Real* src,
   // and we overwrite it if needed
 
   // Keep the flattened pressure slope in cells flagged by the shock detector.
-  if (!cp.first_order_hydro && flatn == 0.0_rt) {
+  if (!castro::first_order_hydro() && flatn == 0.0_rt) {
     return;
   }
 
-  if (cp.plm_iorder == 1) {
+  if (castro::plm_iorder() == 1) {
 
     dp = 0.0_rt;
 
   } else {
 
-    if (rho[i0] < cp.pslope_cutoff_density) {
+    if (rho[i0] < castro::pslope_cutoff_density()) {
       return;
     }
 

@@ -7,7 +7,6 @@ CEXE_sources += Problem_Derive.cpp
 CEXE_headers += ext_bc_types.H
 CEXE_headers += problem_initialize.H
 CEXE_headers += problem_initialize_state_data.H
-CEXE_headers += initialize_state_data.H
 ifeq ($(USE_RAD),TRUE)
   CEXE_headers += problem_initialize_rad_data.H
 endif

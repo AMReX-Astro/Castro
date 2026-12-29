@@ -23,9 +23,6 @@ EOS_DIR     := helmholtz
 NETWORK_DIR := general_null
 NETWORK_INPUTS = ignition.net
 
-# for the Castro runtime parameters, we don't want to use Castro::
-STRUCT_USE_CASTRO_CLASS := FALSE
-
 EXTERN_SEARCH += .
 
 Bpack   := ./Make.package

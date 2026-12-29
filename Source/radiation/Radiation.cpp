@@ -1,4 +1,3 @@
-#include <Castro.H>
 #include <AMReX_LO_BCTYPES.H>
 #include <AMReX_ParmParse.H>
 #include <Radiation.H>
@@ -16,18 +15,6 @@
 #endif
 
 using namespace amrex;
-
-/// Pass the launch-time snapshot when the problem hook accepts it as its first argument.
-template <typename... Args>
-AMREX_GPU_DEVICE AMREX_INLINE
-void call_filt_prim(castro_values const& cp, Args const&... args)
-{
-    if constexpr (requires { filt_prim(cp, args...); }) {
-        filt_prim(cp, args...);
-    } else {
-        filt_prim(args...);
-    }
-}
 
 Radiation::Solver_Type Radiation::SolverType = Radiation::InvalidSolver;
 
@@ -1166,7 +1153,7 @@ void Radiation::state_update(MultiFab& state, MultiFab& frhoes)
         auto frhoes_arr = frhoes[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
+        [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
         {
             Real kin = state_arr(i,j,k,UEDEN) - state_arr(i,j,k,UEINT);
             state_arr(i,j,k,UEINT) = frhoes_arr(i,j,k);
@@ -1176,7 +1163,7 @@ void Radiation::state_update(MultiFab& state, MultiFab& frhoes)
 
             if (state_arr(i,j,k,UEINT) <= 0.e0_rt)
             {
-                frhoes_arr(i,j,k) = cp.small_temp;
+                frhoes_arr(i,j,k) = castro::small_temp();
             }
             else
             {
@@ -1499,11 +1486,11 @@ void Radiation::get_planck_and_temp(MultiFab& fkp,
         // Get T from rhoe; overwrite temp with T
 
         amrex::ParallelFor(bx,
-        [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
+        [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
         {
             if (temp_arr(i,j,k) <= 0.e0_rt)
             {
-                temp_arr(i,j,k) = cp.small_temp;
+                temp_arr(i,j,k) = castro::small_temp();
             }
             else
             {
@@ -1608,13 +1595,13 @@ void Radiation::get_rosseland(MultiFab& kappa_r,
           auto kpr = kappa_r[mfi].array();
 
           amrex::ParallelFor(bx,
-          [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
+          [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
           {
               // frhoe will be overwritten with temperature here
 
               if (state_arr(i,j,k,UEINT) <= 0.e0_rt)
               {
-                  frhoe_arr(i,j,k) = cp.small_temp;
+                  frhoe_arr(i,j,k) = castro::small_temp();
               }
               else
               {
@@ -2561,13 +2548,13 @@ void Radiation::get_rosseland_v_dcf(MultiFab& kappa_r, MultiFab& v, MultiFab& dc
             auto dcf_arr = dcf[mfi].array();
 
             amrex::ParallelFor(reg,
-            [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
+            [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
             {
                 // Get T from rhoe
 
                 if (S_arr(i,j,k,UEINT) <= 0.e0_rt)
                 {
-                    temp_arr(i,j,k) = cp.small_temp;
+                    temp_arr(i,j,k) = castro::small_temp();
                 }
                 else
                 {
@@ -2710,9 +2697,9 @@ void Radiation::filter_prim(int level, MultiFab& State)
       int S = filter_prim_S;
 
       amrex::ParallelFor(bx,
-      [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
+      [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
       {
-          call_filt_prim(cp, i, j, k,
+          filt_prim(i, j, k,
                     S_fp_arr, State_arr,
                     T, S,
                     geomdata, time);

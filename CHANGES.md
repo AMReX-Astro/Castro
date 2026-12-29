@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-  * Store numeric Castro and gravity parameters in `Castro::cp` and `Castro::gp`
-    with host references for existing names and by-value kernel captures
+  * Use getters and host setters for Castro and gravity parameters. Numeric
+    getters read device storage in GPU kernels. Input names are unchanged
     (#2685, #3525).
 
   * Preserve Cartesian momentum and avoid a singular centrifugal source

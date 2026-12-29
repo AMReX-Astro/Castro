@@ -19,7 +19,6 @@
 #include <Castro.H>
 #include <global.H>
 #include <runtime_parameters.H>
-#include <timestep.H>
 #include <AMReX_VisMF.H>
 #include <AMReX_TagBox.H>
 #include <AMReX_FillPatchUtil.H>
@@ -49,7 +48,7 @@
 #include <prob_parameters.H>
 
 #include <problem_initialize.H>
-#include <initialize_state_data.H>
+#include <problem_initialize_state_data.H>
 #ifdef MHD
 #include <problem_initialize_mhd_data.H>
 #endif
@@ -157,7 +156,7 @@ Castro::variableCleanUp ()
 {
 #ifdef GRAVITY
   if (gravity != nullptr) {
-    if (verbose > 1 && ParallelDescriptor::IOProcessor()) {
+    if (castro::verbose() > 1 && ParallelDescriptor::IOProcessor()) {
       std::cout << "Deleting gravity in variableCleanUp..." << '\n';
     }
     gravity.reset();
@@ -166,7 +165,7 @@ Castro::variableCleanUp ()
 
 #ifdef DIFFUSION
   if (diffusion != nullptr) {
-    if (verbose > 1 && ParallelDescriptor::IOProcessor()) {
+    if (castro::verbose() > 1 && ParallelDescriptor::IOProcessor()) {
       std::cout << "Deleting diffusion in variableCleanUp..." << '\n';
     }
     diffusion.reset();
@@ -175,7 +174,7 @@ Castro::variableCleanUp ()
 
 #ifdef RADIATION
   if (radiation != nullptr) {
-      int report = (verbose || radiation->verbose);
+      int report = (castro::verbose() || radiation->verbose);
       if (report && ParallelDescriptor::IOProcessor()) {
           std::cout << "Deleting radiation in variableCleanUp..." << '\n';
       }
@@ -215,11 +214,9 @@ Castro::read_params ()
     ParmParse pp("castro");
     ParmParse ppa("amr");
 
-    using namespace castro;
-
     // Lagged source prediction needs both full source time levels on restart.
-    if (source_term_predictor == 1) {
-        dump_old = true;
+    if (castro::source_term_predictor() == 1) {
+        castro::set_dump_old(true);
     }
 
     // Get boundary conditions
@@ -344,24 +341,24 @@ Castro::read_params ()
 #ifdef HYBRID_MOMENTUM
     // We do not support hybrid advection when using the HLLC solver.
 
-    if (riemann_solver == 2) {
+    if (castro::riemann_solver() == 2) {
         amrex::Abort("HLLC Riemann solver unsupported when using hybrid momentum.");
     }
 #endif
 
     // sanity checks
 
-    if (grown_factor < 1) {
+    if (castro::grown_factor() < 1) {
       amrex::Error("grown_factor must be integer >= 1");
     }
 
-    if (cfl <= 0.0 || cfl > 1.0) {
+    if (castro::cfl() <= 0.0 || castro::cfl() > 1.0) {
       amrex::Error("Invalid CFL factor; must be between zero and one.");
     }
 
     // SDC does not support GPUs yet
 #ifdef AMREX_USE_GPU
-    if (time_integration_method == SpectralDeferredCorrections) {
+    if (castro::time_integration_method() == SpectralDeferredCorrections) {
         amrex::Error("SDC is currently not enabled on GPUs.");
     }
 #endif
@@ -372,11 +369,11 @@ Castro::read_params ()
     // time integration_methods, because only the SDC burner
     // interface is available in Microphysics in this case.
 #ifndef SIMPLIFIED_SDC
-    if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+    if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
         amrex::Error("Simplified SDC currently requires USE_SIMPLIFIED_SDC=TRUE when compiling.");
     }
 #else
-    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    if (castro::time_integration_method() != SimplifiedSpectralDeferredCorrections) {
         amrex::Error("When building with USE_SIMPLIFIED_SDC=TRUE, only simplified SDC can be used.");
     }
 #endif
@@ -390,11 +387,11 @@ Castro::read_params ()
 #endif
 
 #ifndef TRUE_SDC
-    if (time_integration_method == SpectralDeferredCorrections) {
+    if (castro::time_integration_method() == SpectralDeferredCorrections) {
         amrex::Error("True SDC currently requires USE_TRUE_SDC=TRUE when compiling.");
     }
 #else
-    if (time_integration_method != SpectralDeferredCorrections) {
+    if (castro::time_integration_method() != SpectralDeferredCorrections) {
         amrex::Error("When building with USE_TRUE_SDC=TRUE, only true SDC can be used.");
     }
 #endif
@@ -402,69 +399,69 @@ Castro::read_params ()
 #ifndef AMREX_USE_GPU
 
 #ifdef RADIATION
-    if (hybrid_riemann == 1) {
+    if (castro::hybrid_riemann() == 1) {
         amrex::Error("ERROR: hybrid Riemann not supported for radiation");
     }
 
-    if (riemann_solver > 0) {
+    if (castro::riemann_solver() > 0) {
         amrex::Error("ERROR: only the CGF Riemann solver is supported for radiation");
     }
 #endif
 
 #if AMREX_SPACEDIM == 1
-    if (riemann_solver > 1) {
+    if (castro::riemann_solver() > 1) {
         amrex::Error("ERROR: HLLC not implemented for 1-d");
     }
 #endif
 
 #ifndef SHOCK_VAR
-   if (disable_shock_burning != 0) {
+   if (castro::disable_shock_burning() != 0) {
        amrex::Error("ERROR: disable_shock_burning requires compiling with USE_SHOCK_VAR=TRUE");
    }
 #endif
 
-    if (riemann_solver == 1) {
-        if (riemann_shock_maxiter > riemann_constants::HISTORY_SIZE) {
+    if (castro::riemann_solver() == 1) {
+        if (castro::riemann_shock_maxiter() > riemann_constants::HISTORY_SIZE) {
             amrex::Error("riemann_shock_maxiter > HISTORY_SIZE");
         }
 
-        if (riemann_cg_blend == 2 && riemann_shock_maxiter < 5) {
+        if (castro::riemann_cg_blend() == 2 && castro::riemann_shock_maxiter() < 5) {
             amrex::Error("Error: need riemann_shock_maxiter >= 5 to do a bisection search on secant iteration failure.");
         }
     }
 #endif
 
-    if (hybrid_riemann && AMREX_SPACEDIM == 1)
+    if (castro::hybrid_riemann() && AMREX_SPACEDIM == 1)
       {
         std::cerr << "hybrid_riemann only implemented in 2- and 3-d\n";
         amrex::Error();
       }
 
-    if (hybrid_riemann && (dgeom.IsSPHERICAL() || dgeom.IsRZ() ))
+    if (castro::hybrid_riemann() && (dgeom.IsSPHERICAL() || dgeom.IsRZ() ))
       {
         std::cerr << "hybrid_riemann should only be used for Cartesian coordinates\n";
         amrex::Error();
       }
 
     // Make sure not to call refluxing if we're not actually doing any hydro.
-    if (!do_hydro) {
-      do_reflux = false;
+    if (!castro::do_hydro()) {
+      castro::set_do_reflux(false);
     }
 
-    if (max_dt < fixed_dt)
+    if (castro::max_dt() < castro::fixed_dt())
       {
         std::cerr << "cannot have max_dt < fixed_dt\n";
         amrex::Error();
       }
 
-    if (change_max <= 1.0)
+    if (castro::change_max() <= 1.0)
     {
         std::cerr << "change_max must be greater than 1.0\n";
         amrex::Error();
     }
 
     // This interpolation is not currently implemented for some geometries
-    if (lin_limit_state_interp == 2) {
+    if (castro::lin_limit_state_interp() == 2) {
         if (dgeom.IsSPHERICAL()) {
             amrex::Error("lin_limit_state_interp == 2 is not currently implemented for spherical geometries");
         }
@@ -476,7 +473,7 @@ Castro::read_params ()
     // Post-timestep regrids only make sense if we're subcycling.
     std::string subcycling_mode;
     ppa.query("subcycling_mode", subcycling_mode);
-    if (use_post_step_regrid == 1 && subcycling_mode == "None") {
+    if (castro::use_post_step_regrid() == 1 && subcycling_mode == "None") {
         amrex::Error("castro.use_post_step_regrid == 1 is not consistent with amr.subcycling_mode = None.");
     }
 
@@ -489,48 +486,48 @@ Castro::read_params ()
     // may be used in variableSetUp, well before the call to the
     // Radiation constructor,
 
-    if (do_radiation == 1) {
+    if (castro::do_radiation() == 1) {
       Radiation::read_static_params();
     }
 
     // radiation is only supported with CTU
-    if (do_radiation && time_integration_method != CornerTransportUpwind) {
+    if (castro::do_radiation() && castro::time_integration_method() != CornerTransportUpwind) {
         amrex::Error("Radiation is currently only supported for CTU time advancement.");
     }
 #endif
 
 #ifdef ROTATION
-    if (do_rotation == 1) {
-      if (rotational_period <= 0.0) {
+    if (castro::do_rotation() == 1) {
+      if (castro::rotational_period() <= 0.0) {
         std::cerr << "Error:Castro::Rotation enabled but rotation period less than zero\n";
         amrex::Error();
       }
     }
 
     if (dgeom.IsRZ() == 1) {
-        rot_axis = 2;
+        castro::set_rot_axis(2);
     }
 #if (AMREX_SPACEDIM == 1)
-    if (do_rotation == 1) {
+    if (castro::do_rotation() == 1) {
         std::cerr << "ERROR:Castro::Rotation not implemented in 1d\n";
         amrex::Error();
     }
 #endif
 
-    AMREX_ALWAYS_ASSERT(rot_axis >= 1 && rot_axis <= 3);
+    AMREX_ALWAYS_ASSERT(castro::rot_axis() >= 1 && castro::rot_axis() <= 3);
 
 #endif
 
 #ifdef SPONGE
-    if (do_sponge == 1) {
-        if (sponge_timescale <= 0.0) {
+    if (castro::do_sponge() == 1) {
+        if (castro::sponge_timescale() <= 0.0) {
             amrex::Error("If using the sponge, the sponge_timescale must be positive.");
         }
-        if (amrex::max(sponge_upper_radius, sponge_upper_density, sponge_upper_pressure) < 0.0) {
+        if (amrex::max(castro::sponge_upper_radius(), castro::sponge_upper_density(), castro::sponge_upper_pressure()) < 0.0) {
             amrex::Error("If using the sponge, at least one of the upper radius, density, "
                          "or pressure must be non-negative.");
         }
-        if (amrex::max(sponge_lower_radius, sponge_lower_density, sponge_lower_pressure) < 0.0) {
+        if (amrex::max(castro::sponge_lower_radius(), castro::sponge_lower_density(), castro::sponge_lower_pressure()) < 0.0) {
             amrex::Error("If using the sponge, at least one of the lower radius, density, "
                          "or pressure must be non-negative.");
         }
@@ -541,12 +538,12 @@ Castro::read_params ()
    // rotation and gravity have been compiled in.
 
 #if !defined(GRAVITY) || !defined(ROTATION)
-   if (do_scf_initial_model) {
+   if (castro::do_scf_initial_model()) {
        amrex::Error("SCF initial model construction is only permitted if USE_GRAV=TRUE and USE_ROTATION=TRUE at compile time.");
    }
 #endif
 
-   StateDescriptor::setBndryFuncThreadSafety(bndry_func_thread_safe);
+   StateDescriptor::setBndryFuncThreadSafety(castro::bndry_func_thread_safe());
 
    // Open up Castro data logs
    // Note that this functionality also exists in the Amr class
@@ -555,7 +552,7 @@ Castro::read_params ()
    // we should use consistent indexing regardless of ifdefs (so some
    // logs may be unused in a given run).
 
-   if (sum_interval > 0 && ParallelDescriptor::IOProcessor()) {
+   if (castro::sum_interval() > 0 && ParallelDescriptor::IOProcessor()) {
 
        data_logs.resize(4);
 
@@ -705,7 +702,7 @@ Castro::Castro (Amr&            papa,
 
     // Coterminous AMR boundaries are not supported in Castro if we're doing refluxing.
 
-    if (do_hydro == 1 && do_reflux == 1) {
+    if (castro::do_hydro() == 1 && castro::do_reflux() == 1) {
         for (int ilev = 0; ilev <= parent->maxLevel(); ++ilev) {
             if (parent->nErrorBuf(ilev) == 0) {
                 amrex::Error("n_error_buf = 0 is unsupported when using hydro.");
@@ -721,7 +718,7 @@ Castro::Castro (Amr&            papa,
 
 #ifdef GRAVITY
 
-    if (do_grav == 1) {
+    if (castro::do_grav() == 1) {
       // gravity is a static object, only alloc if not already there
       if (gravity == nullptr) {
         gravity = std::make_unique<Gravity>(parent, parent->finestLevel(), &phys_bc, URHO);
@@ -744,7 +741,7 @@ Castro::Castro (Amr&            papa,
 
       gravity->install_level(level,this,volume,area.data());
 
-      if (verbose && level == 0 &&  ParallelDescriptor::IOProcessor()) {
+      if (castro::verbose() && level == 0 &&  ParallelDescriptor::IOProcessor()) {
         std::cout << "Setting the gravity type to " << gravity->get_gravity_type() << std::endl;
       }
    }
@@ -762,7 +759,7 @@ Castro::Castro (Amr&            papa,
 #endif
 
 #ifdef RADIATION
-    if (do_radiation) {
+    if (castro::do_radiation()) {
       if (radiation == nullptr) {
         // radiation is a static object, only alloc if not already there
         radiation = std::make_unique<Radiation>(parent, this);
@@ -910,7 +907,7 @@ Castro::initMFs()
     }
 #endif
 
-    if (do_reflux && level > 0) {
+    if (castro::do_reflux() && level > 0) {
 
         flux_reg.define(grids, dmap, crse_ratio, level, NUM_STATE);
         flux_reg.setVal(0.0);
@@ -930,7 +927,7 @@ Castro::initMFs()
 #endif
 
 #ifdef GRAVITY
-        if (do_grav && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0) {
+        if (castro::do_grav() && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0) {
             phi_reg.define(grids, dmap, crse_ratio, level, 1);
             phi_reg.setVal(0.0);
         }
@@ -940,14 +937,14 @@ Castro::initMFs()
 
 
 #ifdef REACTIONS
-    if (store_burn_weights) {
-        if (castro::time_integration_method == CornerTransportUpwind) {
+    if (castro::store_burn_weights()) {
+        if (castro::time_integration_method() == CornerTransportUpwind) {
             // we have 2 components: first half and second half
             burn_weights.define(grids, dmap, 2, 0);
         }
-        else if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+        else if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
             // we have a component for each sdc iteration + 1 extra for retries
-            burn_weights.define(grids, dmap, sdc_iters+1, 0);
+            burn_weights.define(grids, dmap, castro::sdc_iters()+1, 0);
         }
 
         burn_weights.setVal(0.0);
@@ -956,7 +953,7 @@ Castro::initMFs()
 
     // Set the flux register scalings.
 
-    if (do_reflux) {
+    if (castro::do_reflux()) {
 
         flux_crse_scale = -1.0;
         flux_fine_scale = 1.0;
@@ -1050,12 +1047,12 @@ Castro::initData ()
 #ifdef MHD
     check_cell_spacing(geom);
 #else
-    if (! allow_non_unit_aspect_zones) {
+    if (! castro::allow_non_unit_aspect_zones()) {
         check_cell_spacing(geom);
     }
 #endif
 
-    if (verbose && ParallelDescriptor::IOProcessor()) {
+    if (castro::verbose() && ParallelDescriptor::IOProcessor()) {
       std::cout << "Initializing the data at level " << level << std::endl;
     }
 
@@ -1088,7 +1085,7 @@ Castro::initData ()
 #endif
 
 #ifdef REACTIONS
-   if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+   if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
        MultiFab& react_src_new = get_new_data(Simplified_SDC_React_Type);
        react_src_new.setVal(0.0, react_src_new.nGrow());
    }
@@ -1164,17 +1161,17 @@ Castro::initData ()
 
 #ifdef RNG_STATE_INIT
           amrex::ParallelForRNG(box,
-          [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k, amrex::RandomEngine const& engine) noexcept
+          [=] AMREX_GPU_DEVICE (int i, int j, int k, amrex::RandomEngine const& engine) noexcept
           {
               // problem initialization
-              call_problem_initialize_state_data(cp, i, j, k, s, geomdata, engine);
+              problem_initialize_state_data(i, j, k, s, geomdata, engine);
           });
 #else
           amrex::ParallelFor(box,
-          [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+          [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
           {
               // problem initialization
-              call_problem_initialize_state_data(cp, i, j, k, s, geomdata);
+              problem_initialize_state_data(i, j, k, s, geomdata);
           });
 #endif
        }
@@ -1212,19 +1209,19 @@ Castro::initData ()
            auto S_arr = S_new.array(mfi);
 
            reduce_op.eval(bx, reduce_data,
-           [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+           [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
            {
                // if the problem tried to initialize a thermodynamic
                // state that is at or below small_temp, then we abort.
                // This is dangerous and we should recommend a smaller
                // small_temp
                int T_failed = 0;
-               if (S_arr(i,j,k,UTEMP) < cp.small_temp * 1.001) {
+               if (S_arr(i,j,k,UTEMP) < castro::small_temp() * 1.001) {
                    T_failed = 1;
                }
 
                int rho_failed = 0;
-               if (S_arr(i,j,k,URHO) < cp.small_dens * 1.001) {
+               if (S_arr(i,j,k,URHO) < castro::small_dens() * 1.001) {
                    rho_failed = 1;
                }
 
@@ -1280,7 +1277,7 @@ Castro::initData ()
        }
 
 #ifdef TRUE_SDC
-       if (initialization_is_cell_average == 0) {
+       if (castro::initialization_is_cell_average() == 0) {
          // we are assuming that the initialization was done to cell-centers
 
          // Enforce that the total and internal energies are consistent.
@@ -1294,7 +1291,7 @@ Castro::initData ()
          // (to second-order, these are cell-averages, so we're done in that case).
 
 #ifndef AMREX_USE_GPU
-         if (sdc_order == 4) {
+         if (castro::sdc_order() == 4) {
            Sborder.define(grids, dmap, NUM_STATE, NUM_GROW);
            AmrLevel::FillPatch(*this, Sborder, NUM_GROW, cur_time, State_Type, 0, NUM_STATE);
 
@@ -1420,7 +1417,7 @@ Castro::initData ()
 
 
 #ifdef RADIATION
-    if (do_radiation) {
+    if (castro::do_radiation()) {
 #ifdef AMREX_USE_OMP
 #pragma omp parallel
 #endif
@@ -1477,7 +1474,7 @@ Castro::initData ()
 
     Gpu::Device::profilerStart();
 
-    if (verbose && ParallelDescriptor::IOProcessor()) {
+    if (castro::verbose() && ParallelDescriptor::IOProcessor()) {
       std::cout << "Done initializing the level " << level << " data " << std::endl;
     }
 }
@@ -1566,13 +1563,13 @@ Castro::initialTimeStep ()
 {
     Real init_dt  = 0.0;
 
-    if (initial_dt > 0.0)
+    if (castro::initial_dt() > 0.0)
     {
-       init_dt = initial_dt;
+       init_dt = castro::initial_dt();
     }
     else
     {
-       init_dt = init_shrink*estTimeStep();
+       init_dt = castro::init_shrink()*estTimeStep();
     }
 
     return init_dt;
@@ -1583,11 +1580,11 @@ Castro::estTimeStep (int is_new)
 {
     BL_PROFILE("Castro::estTimeStep()");
 
-    if (fixed_dt > 0.0) {
-      return fixed_dt;
+    if (castro::fixed_dt() > 0.0) {
+      return castro::fixed_dt();
     }
 
-    Real estdt = max_dt;
+    Real estdt = castro::max_dt();
 
     const MultiFab& stateMF = is_new ? get_new_data(State_Type) : get_old_data(State_Type);
 #ifdef MHD
@@ -1618,9 +1615,9 @@ Castro::estTimeStep (int is_new)
     // This ensures that if max_dt is more restrictive than the hydro
     // criterion, we will get exactly max_dt for a timestep.
 
-    Real estdt_hydro = max_dt / cfl;
+    Real estdt_hydro = castro::max_dt() / castro::cfl();
 
-    if (do_hydro)
+    if (castro::do_hydro())
     {
 
 #ifdef RADIATION
@@ -1628,8 +1625,8 @@ Castro::estTimeStep (int is_new)
 
             Real lestdt_hydro = timestep::estdt_rad(stateMF, radMF, geomdata);
             ParallelDescriptor::ReduceRealMin(lestdt_hydro);
-            estdt_hydro = amrex::min(estdt_hydro, lestdt_hydro) * cfl;
-            if (verbose) {
+            estdt_hydro = amrex::min(estdt_hydro, lestdt_hydro) * castro::cfl();
+            if (castro::verbose()) {
                 amrex::Print() << "...estimated hydro-limited timestep at level " << level << ": " << estdt_hydro << std::endl;
             }
         }
@@ -1644,8 +1641,8 @@ Castro::estTimeStep (int is_new)
 #endif
 
           amrex::ParallelAllReduce::Min(hydro_dt, MPI_COMM_WORLD);
-          estdt_hydro = amrex::min(estdt_hydro, hydro_dt.value) * cfl;
-          if (verbose) {
+          estdt_hydro = amrex::min(estdt_hydro, hydro_dt.value) * castro::cfl();
+          if (castro::verbose()) {
               amrex::Print() << "...estimated hydro-limited timestep at level " << level << ": " << estdt_hydro << std::endl;
               std::string idx_str = "(i";
 #if AMREX_SPACEDIM >= 2
@@ -1678,15 +1675,15 @@ Castro::estTimeStep (int is_new)
     // Note that the diffusion uses the same CFL safety factor
     // as the main hydrodynamics timestep limiter.
 
-    Real estdt_diffusion = max_dt / cfl;
+    Real estdt_diffusion = castro::max_dt() / castro::cfl();
 
-    if (diffuse_temp)
+    if (castro::diffuse_temp())
     {
         auto diffuse_dt = timestep::estdt<timestep::diffusion>(geomdata, maskMF, stateMF);
         ParallelAllReduce::Min(diffuse_dt, MPI_COMM_WORLD);
-        estdt_diffusion = amrex::min(estdt_diffusion, diffuse_dt.value) * cfl;
+        estdt_diffusion = amrex::min(estdt_diffusion, diffuse_dt.value) * castro::cfl();
 
-        if (verbose) {
+        if (castro::verbose()) {
             amrex::Print() << "...estimated diffusion-limited timestep at level " << level << ": " << estdt_diffusion << std::endl;
             std::string idx_str = "(i";
 #if AMREX_SPACEDIM >= 2
@@ -1712,9 +1709,9 @@ Castro::estTimeStep (int is_new)
 
 #ifdef REACTIONS
     // Dummy value to start with
-    Real estdt_burn = max_dt;
+    Real estdt_burn = castro::max_dt();
 
-    if (do_react && (castro::dtnuc_e < 1.e199_rt || castro::dtnuc_X < 1.e199_rt)) {
+    if (castro::do_react() && (castro::dtnuc_e() < 1.e199_rt || castro::dtnuc_X() < 1.e199_rt)) {
 
         // Compute burning-limited timestep.
 
@@ -1723,7 +1720,7 @@ Castro::estTimeStep (int is_new)
         ParallelAllReduce::Min(burn_dt, MPI_COMM_WORLD);
         estdt_burn = amrex::min(estdt_burn, burn_dt.value);
 
-        if (verbose) {
+        if (castro::verbose()) {
             amrex::Print() << "...estimated burning-limited timestep at level " << level << ": " << estdt_burn << std::endl;
             std::string idx_str = "(i";
 #if AMREX_SPACEDIM >= 2
@@ -1746,7 +1743,7 @@ Castro::estTimeStep (int is_new)
     }
 #endif
 
-    if (verbose) {
+    if (castro::verbose()) {
         amrex::Print() << "Castro::estTimeStep (" << limiter << "-limited) at level " << level << ":  estdt = " << estdt << '\n' << std::endl;
     }
 
@@ -1781,7 +1778,7 @@ Castro::computeNewDt (int                    finest_level,
         dt_min[i] = adv_level.estTimeStep();
     }
 
-    if (fixed_dt <= 0.0)
+    if (castro::fixed_dt() <= 0.0)
     {
        if (post_regrid_flag == 1)
        {
@@ -1812,19 +1809,19 @@ Castro::computeNewDt (int                    finest_level,
 
               for (int i = 0; i <= finest_level; i++)
               {
-                  if (verbose && ParallelDescriptor::IOProcessor()) {
-                    if (dt_min[i] > change_max*dt_level[i])
+                  if (castro::verbose() && ParallelDescriptor::IOProcessor()) {
+                    if (dt_min[i] > castro::change_max()*dt_level[i])
                       {
                           std::cout << "Castro::compute_new_dt : limiting dt at level "
                                     << i << '\n';
                           std::cout << " ... new dt computed: " << dt_min[i]
                                     << '\n';
                           std::cout << " ... but limiting to: "
-                                    << change_max * dt_level[i] << " = " << change_max
+                                    << castro::change_max() * dt_level[i] << " = " << castro::change_max()
                                     << " * " << dt_level[i] << '\n';
                       }
                   }
-                  dt_min[i] = std::min(dt_min[i],change_max*dt_level[i]);
+                  dt_min[i] = std::min(dt_min[i],castro::change_max()*dt_level[i]);
               }
 
           }
@@ -1844,7 +1841,7 @@ Castro::computeNewDt (int                    finest_level,
     // Optionally, limit dt's by the value of
     // plot_per or small_plot_per.
     //
-    if (plot_per_is_exact) {
+    if (castro::plot_per_is_exact()) {
 
         const Real plot_per = parent->plotPer();
 
@@ -1880,7 +1877,7 @@ Castro::computeNewDt (int                    finest_level,
                 const Real epsDt = 1.e-4 * lastDtBeforePlotLimiting;
                 dt_0 = std::max(dt_0, epsDt);
 
-                if (verbose) {
+                if (castro::verbose()) {
                   amrex::Print() << " ... limiting dt to " << dt_0 << " to hit the next plot interval.\n";
                 }
             }
@@ -1889,7 +1886,7 @@ Castro::computeNewDt (int                    finest_level,
 
     }
 
-    if (small_plot_per_is_exact) {
+    if (castro::small_plot_per_is_exact()) {
 
         const Real small_plot_per = parent->smallplotPer();
 
@@ -1918,7 +1915,7 @@ Castro::computeNewDt (int                    finest_level,
                 const Real epsDt = 1.e-4 * lastDtBeforePlotLimiting;
                 dt_0 = std::max(dt_0, epsDt);
 
-                if (verbose) {
+                if (castro::verbose()) {
                     amrex::Print() << " ... limiting dt to " << dt_0 << " to hit the next smallplot interval.\n";
                 }
             }
@@ -1935,7 +1932,7 @@ Castro::computeNewDt (int                    finest_level,
     if (stop_time >= 0.0) {
         if ((cur_time + dt_0) >= (stop_time - eps)) {
             dt_0 = stop_time - cur_time;
-            if (verbose) {
+            if (castro::verbose()) {
                 amrex::Print() << " ... limiting dt to " << dt_0 << " to hit the stop_time.\n";
             }
         }
@@ -2012,12 +2009,12 @@ Castro::post_timestep (int iteration_local)
     int finest_level = parent->finestLevel();
 
 #ifdef RADIATION
-    if (do_radiation && (level < finest_level)) {
+    if (castro::do_radiation() && (level < finest_level)) {
         // computeTemp is not needed before or after this call because
         // setup for deferred sync does not touch state, only flux registers.
         radiation->deferred_sync_setup(level);
 
-        if (do_reflux) {
+        if (castro::do_reflux()) {
             radiation->reflux(level);
             // Since radiation->reflux does not touch the fluid state,
             // we do need to recompute Temp here.
@@ -2028,7 +2025,7 @@ Castro::post_timestep (int iteration_local)
     // Now do the refluxing. If we're using gravity it
     // will also do the sync solve associated with the reflux.
 
-    if (do_reflux && level < parent->finestLevel()) {
+    if (castro::do_reflux() && level < parent->finestLevel()) {
         if (parent->subcyclingMode() != "None") {
             reflux(level, level+1, true);
         }
@@ -2075,9 +2072,9 @@ Castro::post_timestep (int iteration_local)
 
         bool sum_int_test = false;
 
-        if (sum_interval > 0) {
+        if (castro::sum_interval() > 0) {
 
-          if (nstep%sum_interval == 0) {
+          if (nstep%castro::sum_interval() == 0) {
             sum_int_test = true;
           }
 
@@ -2085,10 +2082,10 @@ Castro::post_timestep (int iteration_local)
 
         bool sum_per_test = false;
 
-        if (sum_per > 0.0) {
+        if (castro::sum_per() > 0.0) {
 
-          const int num_per_old = static_cast<int>(std::floor((cumtime - dtlev) / sum_per));
-          const int num_per_new = static_cast<int>(std::floor((cumtime        ) / sum_per));
+          const int num_per_old = static_cast<int>(std::floor((cumtime - dtlev) / castro::sum_per()));
+          const int num_per_new = static_cast<int>(std::floor((cumtime        ) / castro::sum_per()));
 
           if (num_per_old != num_per_new) {
             sum_per_test = true;
@@ -2101,7 +2098,7 @@ Castro::post_timestep (int iteration_local)
         }
 
 #ifdef GRAVITY
-        if (moving_center) {
+        if (castro::moving_center()) {
           write_center();
         }
 #endif
@@ -2135,15 +2132,15 @@ Castro::post_timestep (int iteration_local)
 
     // Check to see if the user-supplied stopping criterion has been met.
 
-    if (!castro::stopping_criterion_field.empty() && level == 0) {
+    if (!castro::stopping_criterion_field().empty() && level == 0) {
         Real max_field_val = std::numeric_limits<Real>::lowest();
 
         for (int lev = 0; lev <= parent->finestLevel(); ++lev) {
-            auto mf = getLevel(lev).derive(castro::stopping_criterion_field, state[State_Type].curTime(), 0);
+            auto mf = getLevel(lev).derive(castro::stopping_criterion_field(), state[State_Type].curTime(), 0);
             max_field_val = std::max(max_field_val, mf->max(0));
         }
 
-        int to_stop = (max_field_val >= castro::stopping_criterion_value);
+        int to_stop = (max_field_val >= castro::stopping_criterion_value());
 
         amrex::ParallelDescriptor::ReduceIntMax(to_stop);
 
@@ -2190,7 +2187,7 @@ Castro::post_restart ()
 #endif
 
 #ifdef GRAVITY
-    if (do_grav)
+    if (castro::do_grav())
     {
         Real cur_time = state[State_Type].curTime();
 
@@ -2213,7 +2210,7 @@ Castro::post_restart ()
                                        cs_level.Volume(),cs_level.Area());
             }
 
-            if (moving_center == 1)
+            if (castro::moving_center() == 1)
             {
                const MultiFab& S_new = get_new_data(State_Type);
                define_new_center(S_new,cur_time);
@@ -2233,7 +2230,7 @@ Castro::post_restart ()
                 }
             }
 
-            if (grown_factor > 1) {
+            if (castro::grown_factor() > 1) {
                 post_grown_restart();
             }
         }
@@ -2269,7 +2266,7 @@ Castro::postCoarseTimeStep (Real cumtime)
     BL_ASSERT(level == 0);
     AmrLevel::postCoarseTimeStep(cumtime);
 #ifdef GRAVITY
-    if (do_grav) {
+    if (castro::do_grav()) {
         gravity->set_mass_offset(cumtime, false);
     }
 #endif
@@ -2295,10 +2292,10 @@ Castro::post_regrid (int lbase,
 #endif
 
 #ifdef GRAVITY
-    if (do_grav)
+    if (castro::do_grav())
     {
 
-        if (use_post_step_regrid && getLevel(lbase).post_step_regrid && gravity->get_gravity_type() == "PoissonGrav") {
+        if (castro::use_post_step_regrid() && getLevel(lbase).post_step_regrid && gravity->get_gravity_type() == "PoissonGrav") {
 
            if (level > lbase) {
 
@@ -2413,7 +2410,7 @@ Castro::post_init (Real /*stop_time*/)
 
 #ifdef GRAVITY
 
-    if (do_grav) {
+    if (castro::do_grav()) {
 
        Real cur_time = state[State_Type].curTime();
 
@@ -2444,7 +2441,7 @@ Castro::post_init (Real /*stop_time*/)
 
 
 #ifdef RADIATION
-    if (do_radiation) {
+    if (castro::do_radiation()) {
       // The option of whether to do a multilevel initialization is
       // controlled within the radiation class.
 
@@ -2475,7 +2472,7 @@ Castro::post_init (Real /*stop_time*/)
 
 #ifdef GRAVITY
 #ifdef ROTATION
-    if (do_scf_initial_model) {
+    if (castro::do_scf_initial_model()) {
         scf_relaxation();
     }
 #endif
@@ -2490,19 +2487,19 @@ Castro::post_init (Real /*stop_time*/)
 
         bool sum_int_test = false;
 
-        if (sum_interval > 0) {
+        if (castro::sum_interval() > 0) {
 
-          if (nstep%sum_interval == 0) {
+          if (nstep%castro::sum_interval() == 0) {
             sum_int_test = true;
           }
         }
 
         bool sum_per_test = false;
 
-        if (sum_per > 0.0) {
+        if (castro::sum_per() > 0.0) {
 
-          const int num_per_old = static_cast<int>(std::floor((cumtime - dtlev) / sum_per));
-          const int num_per_new = static_cast<int>(std::floor((cumtime        ) / sum_per));
+          const int num_per_old = static_cast<int>(std::floor((cumtime - dtlev) / castro::sum_per()));
+          const int num_per_new = static_cast<int>(std::floor((cumtime        ) / castro::sum_per()));
 
           if (num_per_old != num_per_new) {
             sum_per_test = true;
@@ -2515,7 +2512,7 @@ Castro::post_init (Real /*stop_time*/)
         }
 
 #ifdef GRAVITY
-    if (level == 0 && moving_center == 1) {
+    if (level == 0 && castro::moving_center() == 1) {
        write_center();
     }
 #endif
@@ -2566,7 +2563,7 @@ Castro::post_grown_restart ()
     }
 
 #ifdef GRAVITY
-    if (do_grav) {
+    if (castro::do_grav()) {
         int finest_level = parent->finestLevel();
         Real cur_time = state[State_Type].curTime();
 
@@ -2595,7 +2592,7 @@ Castro::post_grown_restart ()
 #endif
 
 #ifdef RADIATION
-    if (do_radiation) {
+    if (castro::do_radiation()) {
       // The option of whether to do a multilevel initialization is
       // controlled within the radiation class.
 
@@ -2632,7 +2629,7 @@ Castro::okToContinue ()
         std::cout << " Signalling a stop of the run due to signalStopJob = true." << std::endl;
       }
     }
-    else if (parent->dtLevel(level) < dt_cutoff * parent->cumTime()) {
+    else if (parent->dtLevel(level) < castro::dt_cutoff() * parent->cumTime()) {
       test = 0;
       if (ParallelDescriptor::IOProcessor()) {
         std::cout << " Signalling a stop of the run because dt < dt_cutoff * time." << std::endl;
@@ -2740,7 +2737,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
     Vector<std::unique_ptr<MultiFab> > drho(nlevs);
     Vector<std::unique_ptr<MultiFab> > dphi(nlevs);
 
-    if (do_grav && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0 && in_post_timestep)  {
+    if (castro::do_grav() && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0 && in_post_timestep)  {
 
         for (int lev = crse_level; lev <= fine_level; ++lev) {
 
@@ -2850,7 +2847,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
                 crse_lev.limit_hydro_fluxes_on_small_dens(nbx, idir, U, V, F, A, dt, scale_by_dAdt);
 #endif
                 amrex::ParallelFor(nbx,
-                [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+                [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
                 {
                     bool zero_fluxes = false;
 
@@ -2863,8 +2860,8 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
                         Real drhoX = F(i,j,k,UFS+n) / V(i,j,k);
                         Real XNew = (rhoX + AMREX_SPACEDIM * drhoX) * rhoInvNew;
 
-                        if (XNew < -cp.abundance_failure_tolerance ||
-                            XNew > 1.0_rt + cp.abundance_failure_tolerance) {
+                        if (XNew < -castro::abundance_failure_tolerance() ||
+                            XNew > 1.0_rt + castro::abundance_failure_tolerance()) {
                             zero_fluxes = true;
                             break;
                         }
@@ -2893,7 +2890,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
             // Update the coarse fluxes MultiFabs using the reflux data. This should only make
             // a difference if we re-evaluate the source terms later.
 
-            if (update_sources_after_reflux || !in_post_timestep) {
+            if (castro::update_sources_after_reflux() || !in_post_timestep) {
 
                 MultiFab::Add(*crse_lev.fluxes[idir], temp_fluxes[idir], 0, 0, crse_lev.fluxes[idir]->nComp(), 0);
 
@@ -2913,7 +2910,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
 #ifdef GRAVITY
         int ilev = lev - crse_level - 1;
 
-        if (do_grav && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0 && in_post_timestep) {
+        if (castro::do_grav() && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0 && in_post_timestep) {
             reg->Reflux(*drho[ilev], crse_lev.volume, 1.0, 0, URHO, 1, crse_lev.geom);
             amrex::average_down(*drho[ilev + 1], *drho[ilev], 0, 1, getLevel(lev).crse_ratio);
         }
@@ -2936,7 +2933,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
 
             reg->Reflux(crse_state, dr, 1.0, 0, UMX, 1, crse_lev.geom);
 
-            if (update_sources_after_reflux || !in_post_timestep) {
+            if (castro::update_sources_after_reflux() || !in_post_timestep) {
 
                 MultiFab tmp_fluxes(crse_lev.P_radial.boxArray(),
                                     crse_lev.P_radial.DistributionMap(),
@@ -2973,7 +2970,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
 
             reg->Reflux(crse_lev.get_new_data(Rad_Type), crse_lev.volume, 1.0, 0, 0, Radiation::nGroups, crse_lev.geom);
 
-            if (update_sources_after_reflux || !in_post_timestep) {
+            if (castro::update_sources_after_reflux() || !in_post_timestep) {
 
                 for (int idir = 0; idir < AMREX_SPACEDIM; ++idir) {
 
@@ -3003,7 +3000,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
 #endif
 
 #ifdef GRAVITY
-        if (do_grav && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0 && in_post_timestep)  {
+        if (castro::do_grav() && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0 && in_post_timestep)  {
 
             reg = &getLevel(lev).phi_reg;
 
@@ -3032,7 +3029,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
     // Do the sync solve across all levels.
 
 #ifdef GRAVITY
-    if (do_grav && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0 && in_post_timestep) {
+    if (castro::do_grav() && gravity->get_gravity_type() == "PoissonGrav" && gravity->NoSync() == 0 && in_post_timestep) {
       gravity->gravity_sync(crse_level, fine_level, amrex::GetVecOfPtrs(drho), amrex::GetVecOfPtrs(dphi));
     }
 #endif
@@ -3048,9 +3045,9 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
     // ghost zone fills like diffusion depend on the data in the
     // coarser levels.
 
-    if (update_sources_after_reflux && in_post_timestep &&
-        (time_integration_method == CornerTransportUpwind ||
-         time_integration_method == SimplifiedSpectralDeferredCorrections)) {
+    if (castro::update_sources_after_reflux() && in_post_timestep &&
+        (castro::time_integration_method() == CornerTransportUpwind ||
+         castro::time_integration_method() == SimplifiedSpectralDeferredCorrections)) {
 
         for (int lev = fine_level; lev >= crse_level; --lev) {
 
@@ -3081,7 +3078,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
             // Temporarily restore the last iteration's old data for the purposes of recalculating the corrector.
             // This is only necessary if we've done subcycles on that level.
 
-            if (use_retry && dt_advance_local < dt_amr && getLevel(lev).keep_prev_state) {
+            if (castro::use_retry() && dt_advance_local < dt_amr && getLevel(lev).keep_prev_state) {
 
                 for (int k = 0; k < num_state_type; k++) {
 
@@ -3119,7 +3116,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
                 getLevel(lev).do_sources(time, dt_advance_local, false, false);
             }
 
-            if (use_retry && dt_advance_local < dt_amr && getLevel(lev).keep_prev_state) {
+            if (castro::use_retry() && dt_advance_local < dt_amr && getLevel(lev).keep_prev_state) {
 
                 for (int k = 0; k < num_state_type; k++) {
 
@@ -3150,7 +3147,7 @@ Castro::reflux (int crse_level, int fine_level, bool in_post_timestep)
 
     }
 
-    if (verbose)
+    if (castro::verbose())
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real end = ParallelDescriptor::second() - strt;
@@ -3217,7 +3214,7 @@ Castro::normalize_species (MultiFab& S_new, int ng)
         // then normalize them so that they sum to 1.
 
         reduce_op.eval(bx, reduce_data,
-        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
         {
 
             auto U_cell = u.cellData(i, j, k);
@@ -3232,9 +3229,9 @@ Castro::normalize_species (MultiFab& S_new, int ng)
                 Real X = U_cell[UFS+n] * rhoInv;
 
                 // Only do the abort check if the density is greater than a user-defined cutoff.
-                if (rho >= cp.abundance_failure_rho_cutoff) {
-                    if (X < -cp.abundance_failure_tolerance ||
-                        X > 1.0_rt + cp.abundance_failure_tolerance) {
+                if (rho >= castro::abundance_failure_rho_cutoff()) {
+                    if (X < -castro::abundance_failure_tolerance() ||
+                        X > 1.0_rt + castro::abundance_failure_tolerance()) {
 #ifndef AMREX_USE_GPU
                         std::cout << "(i, j, k) = " << i << " " << j << " " << k << " " << ", X[" << n << "] = " << X
                                   << "  (density here is: " << rho << ")" << std::endl;
@@ -3333,7 +3330,7 @@ Castro::enforce_min_density (MultiFab& state_in, int ng)
 
     MultiFab reset_source;
 
-    if (print_update_diagnostics)
+    if (castro::print_update_diagnostics())
     {
 
         // Before we do anything, make a copy of the state.
@@ -3353,7 +3350,7 @@ Castro::enforce_min_density (MultiFab& state_in, int ng)
         do_enforce_minimum_density(bx, state_in.array(mfi));
     }
 
-    if (print_update_diagnostics)
+    if (castro::print_update_diagnostics())
     {
         // Evaluate what the effective reset source was.
 
@@ -3386,7 +3383,7 @@ Castro::check_for_negative_density ()
         const auto S_new_arr = S_new.array(mfi);
 
         reduce_op.eval(bx, reduce_data,
-        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept -> ReduceTuple
         {
             int rho_check_failed = 0;
             int X_check_failed = 0;
@@ -3399,20 +3396,20 @@ Castro::check_for_negative_density ()
             // if the minimum density occurs in material that is not
             // dynamically important; in that case, a density reset suffices.
 
-            if (S_old_arr(i,j,k,URHO) >= cp.retry_small_density_cutoff && rho < cp.small_dens) {
+            if (S_old_arr(i,j,k,URHO) >= castro::retry_small_density_cutoff() && rho < castro::small_dens()) {
 #ifndef AMREX_USE_GPU
                 std::cout << "Invalid density = " << rho << " at index " << i << ", " << j << ", " << k << "\n";
 #endif
                 rho_check_failed = 1;
             }
 
-            if (rho >= cp.abundance_failure_rho_cutoff) {
+            if (rho >= castro::abundance_failure_rho_cutoff()) {
 
                 for (int n = 0; n < NumSpec; ++n) {
                     Real X = S_new_arr(i,j,k,UFS+n) * rhoInv;
 
-                    if (X < -cp.abundance_failure_tolerance ||
-                        X > 1.0_rt + cp.abundance_failure_tolerance) {
+                    if (X < -castro::abundance_failure_tolerance() ||
+                        X > 1.0_rt + castro::abundance_failure_tolerance()) {
 #ifndef AMREX_USE_GPU
                         std::cout << "Invalid X[" << n << "] = " << X << " in zone "
                                   << i << ", " << j << ", " << k
@@ -3466,7 +3463,7 @@ Castro::enforce_speed_limit (MultiFab& state_in, int ng)
     // This routine sets the velocity in state_in to be no larger than the
     // speed limit, if one has been applied.
 
-    if (castro::speed_limit <= 0.0_rt) {
+    if (castro::speed_limit() <= 0.0_rt) {
         return;
     }
 
@@ -3479,7 +3476,7 @@ Castro::enforce_speed_limit (MultiFab& state_in, int ng)
         auto u = state_in[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             Real rho = u(i,j,k,URHO);
             Real rhoInv = 1.0_rt / rho;
@@ -3490,8 +3487,8 @@ Castro::enforce_speed_limit (MultiFab& state_in, int ng)
 
             Real v = std::sqrt(vx * vx + vy * vy + vz * vz);
 
-            if (v > cp.speed_limit) {
-                Real reduce_factor = cp.speed_limit / v;
+            if (v > castro::speed_limit()) {
+                Real reduce_factor = castro::speed_limit() / v;
 
                 u(i,j,k,UMX) *= reduce_factor;
                 u(i,j,k,UMY) *= reduce_factor;
@@ -3643,7 +3640,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
     // added as padding around tagged zones.
 
 #ifdef GRAVITY
-    if (gravity::gravity_type == "PoissonGrav") {
+    if (gravity::gravity_type() == "PoissonGrav") {
 
         int lev = level;
 
@@ -3719,7 +3716,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
         auto tag = tags[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             const Real* problo = geomdata.ProbLo();
             const Real* probhi = geomdata.ProbHi();
@@ -3745,7 +3742,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
                 max_dist_hi = amrex::max(max_dist_hi, std::abs(probhi[dim] - problem::center[dim]));
             }
 
-            if (r > cp.max_tagging_radius * amrex::max(max_dist_lo, max_dist_hi)) {
+            if (r > castro::max_tagging_radius() * amrex::max(max_dist_lo, max_dist_hi)) {
                 tag(i,j,k) = TagBox::CLEAR;
             }
         });
@@ -3873,7 +3870,7 @@ Castro::reset_internal_energy(const Box& bx,
     BL_PROFILE("Castro::reset_internal_energy(Fab)");
 
     amrex::ParallelFor(bx,
-    [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
 
         auto U_cell = u.cellData(i, j, k);
@@ -3887,7 +3884,7 @@ Castro::reset_internal_energy(const Box& bx,
         eos_re_t eos_state;
 
         eos_state.rho = U_cell[URHO];
-        eos_state.T   = cp.small_temp;
+        eos_state.T   = castro::small_temp();
         for (int n = 0; n < NumSpec; ++n) {
             eos_state.xn[n] = U_cell[UFS+n] * rhoInv;
         }
@@ -3923,7 +3920,7 @@ Castro::reset_internal_energy(const Box& bx,
 
         const Real rho_eint = U_cell[UEDEN] - U_cell[URHO] * ke - B_ener;
 
-        if (rho_eint > cp.dual_energy_eta2 * U_cell[UEDEN]) {
+        if (rho_eint > castro::dual_energy_eta2() * U_cell[UEDEN]) {
             U_cell[UEINT] = rho_eint;
         }
     });
@@ -3946,7 +3943,7 @@ Castro::reset_internal_energy(
 
     // Make a copy of the state so we can evaluate how much changed.
 
-    if (print_update_diagnostics)
+    if (castro::print_update_diagnostics())
     {
         old_state.define(State.boxArray(), State.DistributionMap(), State.nComp(), 0);
         MultiFab::Copy(old_state, State, 0, 0, State.nComp(), 0);
@@ -3967,7 +3964,7 @@ Castro::reset_internal_energy(
                               State.array(mfi));
     }
 
-    if (print_update_diagnostics)
+    if (castro::print_update_diagnostics())
     {
         // Evaluate what the effective reset source was.
 
@@ -4113,7 +4110,7 @@ Castro::computeTemp(
   MultiFab Eint_lap;
 
 #ifdef TRUE_SDC
-  if (sdc_order == 4) {
+  if (castro::sdc_order() == 4) {
 
     // we need to make the data live at cell-centers first
 
@@ -4152,7 +4149,7 @@ Castro::computeTemp(
 #endif
 
 #ifdef TRUE_SDC
-  if (sdc_order == 4) {
+  if (castro::sdc_order() == 4) {
     // we need to enforce minimum density here, since the conversion
     // from cell-average to centers could have made rho < 0 near steep
     // gradients
@@ -4176,7 +4173,7 @@ Castro::computeTemp(
   {
       int num_ghost = ng;
 #ifdef TRUE_SDC
-      if (sdc_order == 4) {
+      if (castro::sdc_order() == 4) {
           // only one ghost cell is at cell-centers
           num_ghost = 1;
       }
@@ -4185,7 +4182,7 @@ Castro::computeTemp(
       const Box& bx = mfi.growntilebox(num_ghost);
 
 #ifdef TRUE_SDC
-      FArrayBox& u_fab = (sdc_order == 4) ? Stemp[mfi] : State[mfi];
+      FArrayBox& u_fab = (castro::sdc_order() == 4) ? Stemp[mfi] : State[mfi];
 #else
       FArrayBox& u_fab = State[mfi];
 #endif
@@ -4193,7 +4190,7 @@ Castro::computeTemp(
       Array4<Real> const u = u_fab.array();
 
       amrex::ParallelFor(bx,
-      [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+      [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
 
           Real rhoInv = 1.0_rt / u(i,j,k,URHO);
@@ -4212,8 +4209,8 @@ Castro::computeTemp(
           }
 #endif
 
-          if (cp.clamp_ambient_temp &&
-              eos_state.rho <= cp.ambient_safety_factor * ambient::ambient_state[URHO]) {
+          if (castro::clamp_ambient_temp() &&
+              eos_state.rho <= castro::ambient_safety_factor() * ambient::ambient_state[URHO]) {
               // Evaluate the ambient temperature at the local density and composition.
               eos_state.T = ambient::ambient_state[UTEMP];
               eos(eos_input_rt, eos_state);
@@ -4231,7 +4228,7 @@ Castro::computeTemp(
   }
 
 #ifdef TRUE_SDC
-  if (sdc_order == 4) {
+  if (castro::sdc_order() == 4) {
 
     // we need to copy back from Stemp into S_new, making it
     // cell-average in the process.  For temperature, we will
@@ -4286,7 +4283,7 @@ Castro::create_source_predictor(Real dt)
 {
     BL_PROFILE("Castro::create_source_predictor()");
     source_predictor.setVal(0.0_rt, source_predictor.nGrow());
-    if (!source_term_predictor || !state[Source_Type].hasOldData()) {
+    if (!castro::source_term_predictor() || !state[Source_Type].hasOldData()) {
         return;
     }
     const Real old_time = state[Source_Type].prevTime();
@@ -4296,8 +4293,8 @@ Castro::create_source_predictor(Real dt)
         return;
     }
 
-    const bool ctu = time_integration_method == CornerTransportUpwind;
-    if (!ctu && time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    const bool ctu = castro::time_integration_method() == CornerTransportUpwind;
+    if (!ctu && castro::time_integration_method() != SimplifiedSpectralDeferredCorrections) {
         return;
     }
     const int start = ctu ? UMX : 0;
@@ -4336,7 +4333,7 @@ Castro::swap_state_time_levels(const Real dt)
         // don't want to allocate memory for it.
 
 #ifdef REACTIONS
-        if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+        if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
             if (k == Simplified_SDC_React_Type) {
                 state[k].swapTimeLevels(0.0);
             }
@@ -4345,8 +4342,8 @@ Castro::swap_state_time_levels(const Real dt)
 
 #ifdef TRUE_SDC
 #ifdef REACTIONS
-        if (time_integration_method == SpectralDeferredCorrections &&
-            sdc_order == 4 && k == SDC_Source_Type) {
+        if (castro::time_integration_method() == SpectralDeferredCorrections &&
+            castro::sdc_order() == 4 && k == SDC_Source_Type) {
           state[k].swapTimeLevels(0.0);
         }
 #endif
@@ -4381,7 +4378,7 @@ Castro::get_numpts ()
      numpts_1d = int(std::sqrt(ndiagsq))+2*NUM_GROW;
 #endif
 
-     if (verbose && ParallelDescriptor::IOProcessor()) {
+     if (castro::verbose() && ParallelDescriptor::IOProcessor()) {
          std::cout << "Castro::numpts_1d at level  " << level << " is " << numpts_1d << std::endl;
      }
 
@@ -4489,7 +4486,7 @@ Castro::write_center ()
 {
     int ndatalogs = parent->NumDataLogs();
 
-    if ( (moving_center==1) && (ndatalogs > 0) && ParallelDescriptor::IOProcessor())
+    if ( (castro::moving_center()==1) && (ndatalogs > 0) && ParallelDescriptor::IOProcessor())
     {
        std::ostream& data_logc = parent->DataLog(0);
 
@@ -4643,7 +4640,7 @@ Castro::clean_state(
     // Sync the linear and hybrid momenta.
 
 #ifdef HYBRID_MOMENTUM
-    if (hybrid_hydro) {
+    if (castro::hybrid_hydro()) {
         hybrid_to_linear_momentum(state_in, ng);
     }
 #endif

@@ -37,7 +37,7 @@ Diffusion::install_level (int                   level,
                           MultiFab&             _volume,
                           MultiFab*             _area)
 {
-    if (verbose) {
+    if (castro::verbose()) {
         amrex::Print() << "Installing Diffusion level " << level << '\n';
     }
 
@@ -98,7 +98,7 @@ Diffusion::applyop_mlmg (int level, MultiFab& Temperature,
 {
     BL_PROFILE("Diffusion::applyop_mlmg()");
 
-    if (verbose && ParallelDescriptor::IOProcessor()) {
+    if (castro::verbose() && ParallelDescriptor::IOProcessor()) {
         std::cout << "   " << '\n';
         std::cout << "... compute diffusive term at level " << level << '\n';
     }
@@ -130,6 +130,6 @@ Diffusion::applyop_mlmg (int level, MultiFab& Temperature,
                                                                              temp_cond_coef[2].get())});
 
     MLMG mlmg(mlabec);
-    mlmg.setVerbose(verbose);
+    mlmg.setVerbose(castro::verbose());
     mlmg.apply({&DiffTerm}, {&Temperature});
 }

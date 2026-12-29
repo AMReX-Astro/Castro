@@ -92,7 +92,7 @@ exact_riemann() {
         for (int n = 0; n < NumSpec; ++n) {
             eos_state.xn[n] = xn_s[n];
         }
-        eos_state.T = castro::T_guess;
+        eos_state.T = castro::T_guess();
 
         eos(eos_input_rp, eos_state);
 

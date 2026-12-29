@@ -327,7 +327,7 @@ Castro::gwstrain (Real time,
 
     // We have nothing to do if the user did not request the gravitational wave
     // strain (inferred from whether the observation distance is positive).
-    if (castro::gw_dist <= 0.0_rt) {
+    if (castro::gw_dist() <= 0.0_rt) {
         return;
     }
 
@@ -381,7 +381,7 @@ Castro::gwstrain (Real time,
         // integral is a linear operator and each part of the domain contributes independently.
 
         reduce_op.eval(box, reduce_data,
-        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
+        [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
         {
             Real maskFactor = mask_available ? mask(i,j,k) : 1.0_rt;
 
@@ -404,8 +404,8 @@ Castro::gwstrain (Real time,
 
             GpuArray<Real, 3> pos{r};
 #ifdef ROTATION
-            auto omega = get_omega_vec(cp, geomdata, j);
-            pos = inertial_rotation(cp, r, omega, time);
+            auto omega = get_omega_vec(geomdata, j);
+            pos = inertial_rotation(r, omega, time);
 #endif
 
             // For constructing the velocity in the inertial frame, we need to
@@ -424,7 +424,7 @@ Castro::gwstrain (Real time,
 
             GpuArray<Real, 3> inertial_vel{vel};
 #ifdef ROTATION
-            rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, inertial_vel);
+            rotational_to_inertial_velocity(i, j, k, geomdata, time, inertial_vel);
 #endif
 
             GpuArray<Real, 3> g;
@@ -436,7 +436,7 @@ Castro::gwstrain (Real time,
 
             GpuArray<Real, 3> inertial_g{g};
 #ifdef ROTATION
-            inertial_g = inertial_rotation(cp, g, omega, time);
+            inertial_g = inertial_rotation(g, omega, time);
 #endif
 
             // Absorb the factor of 2 outside the integral into the zone mass, for efficiency.
@@ -537,7 +537,7 @@ Castro::gwstrain (Real time,
     for (int dir = 0; dir < 3; ++dir) {
 
         Real dist[3] = {0.0};
-        dist[dir] = castro::gw_dist;
+        dist[dir] = castro::gw_dist();
 
         Real r = std::sqrt(dist[0] * dist[0] + dist[1] * dist[1] + dist[2] * dist[2]);
 

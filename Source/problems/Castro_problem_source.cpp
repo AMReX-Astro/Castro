@@ -1,19 +1,6 @@
 #include <Castro.H>
 #include <problem_source.H>
 
-/// Pass the launch-time snapshot when the problem hook accepts it as its first argument.
-template <typename... Args>
-AMREX_GPU_DEVICE AMREX_INLINE
-void call_problem_source(castro_values const& cp, Args const&... args)
-{
-    if constexpr (requires { problem_source(cp, args...); }) {
-        problem_source(cp, args...);
-    } else {
-        problem_source(args...);
-    }
-}
-
-
 using namespace amrex;
 
 void
@@ -21,7 +8,7 @@ Castro::construct_old_ext_source(MultiFab& source, const MultiFab& state_in, Rea
 {
     const Real strt_time = ParallelDescriptor::second();
 
-    if (!add_ext_src) {
+    if (!castro::add_ext_src()) {
         return;
     }
 
@@ -35,7 +22,7 @@ Castro::construct_old_ext_source(MultiFab& source, const MultiFab& state_in, Rea
 
     MultiFab::Saxpy(source, mult_factor, ext_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
 
-    if (verbose > 1)
+    if (castro::verbose() > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -59,7 +46,7 @@ Castro::construct_new_ext_source(MultiFab& source, const MultiFab& state_old, co
 {
     const Real strt_time = ParallelDescriptor::second();
 
-    if (!add_ext_src) {
+    if (!castro::add_ext_src()) {
         return;
     }
 
@@ -82,7 +69,7 @@ Castro::construct_new_ext_source(MultiFab& source, const MultiFab& state_old, co
 
     Real old_time = time - dt;
 
-    if (ext_src_implicit) {
+    if (castro::ext_src_implicit()) {
         mult_factor = -1.0;
     } else {
         mult_factor = -0.5;
@@ -96,7 +83,7 @@ Castro::construct_new_ext_source(MultiFab& source, const MultiFab& state_old, co
 
     ext_src.setVal(0.0);
 
-    if (ext_src_implicit) {
+    if (castro::ext_src_implicit()) {
         mult_factor = 1.0;
     } else {
         mult_factor = 0.5;
@@ -106,7 +93,7 @@ Castro::construct_new_ext_source(MultiFab& source, const MultiFab& state_old, co
 
     MultiFab::Saxpy(source, mult_factor, ext_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
 
-    if (verbose > 1)
+    if (castro::verbose() > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -146,9 +133,9 @@ Castro::fill_ext_source (const Real time, const Real dt,
         Array4<Real> const src = ext_src.array(mfi);
 
         amrex::ParallelFor(bx,
-        [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
-            call_problem_source(cp, i, j, k, geomdata, snew, src, dt, time);
+            problem_source(i, j, k, geomdata, snew, src, dt, time);
         });
     }
 }

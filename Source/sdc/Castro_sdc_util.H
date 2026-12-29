@@ -1,7 +1,6 @@
 #ifndef CASTRO_SDC_UTIL_H
 #define CASTRO_SDC_UTIL_H
 
-#include <params_type.H>
 #include <Castro.H>
 #ifdef REACTIONS
 #ifdef NEW_NETWORK_IMPLEMENTATION
@@ -49,7 +48,7 @@ normalize_species_sdc(const int i, const int j, const int k,
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-sdc_solve(castro_values const& cp, const Real dt_m,
+sdc_solve(const Real dt_m,
           GpuArray<Real, NUM_STATE> const& U_old,
           GpuArray<Real, NUM_STATE>& U_new,
           GpuArray<Real, NUM_STATE> const& C,
@@ -58,38 +57,38 @@ sdc_solve(castro_values const& cp, const Real dt_m,
     int ierr;
     Real err_out;
 
-    if (cp.sdc_solver == sdc_solvers::newton) {
+    if (castro::sdc_solver() == sdc_solvers::newton) {
         // We are going to assume we already have a good guess
         // for the solve in U_new and just pass the solve onto
         // the main Newton solve
-        newton::sdc_newton_subdivide(cp, dt_m, U_old, U_new, C, sdc_iteration, err_out, ierr);
+        newton::sdc_newton_subdivide(dt_m, U_old, U_new, C, sdc_iteration, err_out, ierr);
 
         // failing?
         if (ierr != newton_status::success) {
             amrex::Abort("Newton subcycling failed in sdc_solve");
         }
-    } else if (cp.sdc_solver == sdc_solvers::vode) {
+    } else if (castro::sdc_solver() == sdc_solvers::vode) {
         // Use VODE to do the solution
-        sdc_vode_solve(cp, dt_m, U_old, U_new, C, sdc_iteration);
+        sdc_vode_solve(dt_m, U_old, U_new, C, sdc_iteration);
 
-    } else if (cp.sdc_solver == sdc_solvers::vode_and_newton) {
+    } else if (castro::sdc_solver() == sdc_solvers::vode_and_newton) {
         // If it is the first iteration, we will use VODE to
         // predict the solution. Otherwise, we will use Newton.
         if (sdc_iteration == 0) {
-            sdc_vode_solve(cp, dt_m, U_old, U_new, C, sdc_iteration);
+            sdc_vode_solve(dt_m, U_old, U_new, C, sdc_iteration);
         }
 
         // Now U_new is the update that VODE predicts, so we
         // will use that as the initial guess to the Newton solve
-        newton::sdc_newton_subdivide(cp, dt_m, U_old, U_new, C, sdc_iteration, err_out, ierr);
+        newton::sdc_newton_subdivide(dt_m, U_old, U_new, C, sdc_iteration, err_out, ierr);
 
         // Failing?
         if (ierr != newton_status::success) {
             amrex::Abort("Newton failure in sdc_solve");
         }
 
-    } else if (cp.sdc_solver == sdc_solvers::hybrid_powell) {
-        powell::sdc_powell_solve(cp, dt_m, U_old, U_new, C, sdc_iteration);
+    } else if (castro::sdc_solver() == sdc_solvers::hybrid_powell) {
+        powell::sdc_powell_solve(dt_m, U_old, U_new, C, sdc_iteration);
 
     } else {
         amrex::Abort("invalid sdc_solver value");
@@ -98,7 +97,7 @@ sdc_solve(castro_values const& cp, const Real dt_m,
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-sdc_solve(castro_values const& cp, const int i, const int j, const int k,
+sdc_solve(const int i, const int j, const int k,
           const Real dt_m,
           Array4<const Real> const& U_old,
           Array4<Real> const& U_new,
@@ -116,7 +115,7 @@ sdc_solve(castro_values const& cp, const int i, const int j, const int k,
         C_zone[n] = C(i,j,k,n);
     }
 
-    sdc_solve(cp, dt_m, U_old_zone, U_new_zone, C_zone, sdc_iteration);
+    sdc_solve(dt_m, U_old_zone, U_new_zone, C_zone, sdc_iteration);
 
     for (int n = 0; n < NUM_STATE; ++n) {
         U_new(i,j,k,n) = U_new_zone[n];
@@ -125,7 +124,7 @@ sdc_solve(castro_values const& cp, const int i, const int j, const int k,
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-sdc_update_o2(castro_values const& cp, const int i, const int j, const int k,
+sdc_update_o2(const int i, const int j, const int k,
               Array4<const Real> const& k_m,
               Array4<Real> const& k_n,
               Array4<const Real> const& A_m,
@@ -151,7 +150,7 @@ sdc_update_o2(castro_values const& cp, const int i, const int j, const int k,
 
     // Only burn if we are within the temperature and density
     // limits for burning
-    if (!okay_to_burn(cp, U_old)) {
+    if (!okay_to_burn(U_old)) {
         for (int n = 0; n < NUM_STATE; ++n) {
             R_full[n] = 0.0_rt;
         }
@@ -173,7 +172,7 @@ sdc_update_o2(castro_values const& cp, const int i, const int j, const int k,
             }
         }
 
-        sdc_solve(cp, dt_m, U_old, U_new, C_zone, sdc_iteration);
+        sdc_solve(dt_m, U_old, U_new, C_zone, sdc_iteration);
 
         // we solved our system to some tolerance, but let's be sure
         // we are conservative by reevaluating the reactions and
@@ -181,7 +180,7 @@ sdc_update_o2(castro_values const& cp, const int i, const int j, const int k,
         burn_t burn_state;
 
         copy_cons_to_burn_type(U_new, burn_state);
-        single_zone_react_source(cp, burn_state, R_full);
+        single_zone_react_source(burn_state, R_full);
     }
 
     for (int n = 0; n < NUM_STATE; ++n) {
@@ -195,7 +194,7 @@ sdc_update_o2(castro_values const& cp, const int i, const int j, const int k,
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-sdc_update_centers_o4(castro_values const& cp, const int i, const int j, const int k,
+sdc_update_centers_o4(const int i, const int j, const int k,
                       Array4<const Real> const& U_old,
                       Array4<Real> const& U_new,
                       Array4<const Real> const& C,
@@ -207,8 +206,8 @@ sdc_update_centers_o4(castro_values const& cp, const int i, const int j, const i
     // m+1
 
     // We come in with U_new being a guess for the updated solution
-    if (okay_to_burn(cp, i, j, k, U_old)) {
-        sdc_solve(cp, i, j, k, dt_m, U_old, U_new, C, sdc_iteration);
+    if (okay_to_burn(i, j, k, U_old)) {
+        sdc_solve(i, j, k, dt_m, U_old, U_new, C, sdc_iteration);
     } else {
         // no reactions, so it is a straightforward update
         for (int n = 0; n < NUM_STATE; ++n) {
@@ -219,7 +218,7 @@ sdc_update_centers_o4(castro_values const& cp, const int i, const int j, const i
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
 void
-instantaneous_react(castro_values const& cp, const int i, const int j, const int k,
+instantaneous_react(const int i, const int j, const int k,
                     Array4<const Real> const& state,
                     Array4<Real> const& R_source) {
 
@@ -227,8 +226,8 @@ instantaneous_react(castro_values const& cp, const int i, const int j, const int
     // or should I do things like we do in burn_state and convert it manually?
     // (in that case, I am not sure if I can assume UTEMP is defined)
 
-    if (okay_to_burn(cp, i, j, k, state)) {
-        single_zone_react_source(cp, i, j, k, state, R_source);
+    if (okay_to_burn(i, j, k, state)) {
+        single_zone_react_source(i, j, k, state, R_source);
     } else {
         for (int n = 0; n < NUM_STATE; ++n) {
             R_source(i, j, k, n) = 0.0_rt;

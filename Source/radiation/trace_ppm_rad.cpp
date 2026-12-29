@@ -126,8 +126,7 @@ Castro::trace_ppm_rad(const Box& bx,
   }
 
   // Trace to left and right edges using upwind PPM
-  amrex::ParallelFor(bx,
-  [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  AMREX_PARALLEL_FOR_3D(bx, i, j, k,
   {
 
    Real lam0[NGROUPS];
@@ -171,10 +170,10 @@ Castro::trace_ppm_rad(const Box& bx,
 
     Real flat = 1.0;
 
-    if (cp.first_order_hydro) {
+    if (castro::first_order_hydro()) {
         flat = 0.0;
     }
-    else if (cp.use_flattening) {
+    else if (castro::use_flattening()) {
         flat = hydro::flatten(i, j, k, q_arr, QPRES);
 
 #ifdef RADIATION
@@ -205,7 +204,7 @@ Castro::trace_ppm_rad(const Box& bx,
       if (n == QTEMP) continue;
 
       load_stencil(q_arr, idir, i, j, k, n, s);
-      ppm_reconstruct(cp, s, flat, sm, sp);
+      ppm_reconstruct(s, flat, sm, sp);
       ppm_int_profile(sm, sp, s[i0], un, cc, dtdx, Ip[n], Im[n]);
 
     }
@@ -218,7 +217,7 @@ Castro::trace_ppm_rad(const Box& bx,
       const int nc = upassmap(ipassive);
 
       load_passive_stencil(U_arr, rho_inv_arr, idir, i, j, k, nc, s);
-      ppm_reconstruct(cp, s, flat, sm, sp);
+      ppm_reconstruct(s, flat, sm, sp);
       ppm_int_profile(sm, sp, s[i0], un, cc, dtdx, Ip[n], Im[n]);
 
     }
@@ -262,7 +261,7 @@ Castro::trace_ppm_rad(const Box& bx,
       if (do_trace) {
 
           load_stencil(srcQ, idir, i, j, k, n, s);
-          ppm_reconstruct(cp, s, flat, sm, sp);
+          ppm_reconstruct(s, flat, sm, sp);
           ppm_int_profile(sm, sp, s[i0], un, cc, dtdx, Ip_src[n], Im_src[n]);
 
       } else {
@@ -335,8 +334,8 @@ Castro::trace_ppm_rad(const Box& bx,
         er_ref[g] = Im[QRAD+g][0];
       }
 
-      rho_ref = amrex::max(rho_ref, cp.small_dens);
-      p_ref = amrex::max(p_ref, cp.small_pres);
+      rho_ref = amrex::max(rho_ref, castro::small_dens());
+      p_ref = amrex::max(p_ref, castro::small_pres());
 
       // *m are the jumps carried by u-c
       // *p are the jumps carried by u+c
@@ -388,7 +387,7 @@ Castro::trace_ppm_rad(const Box& bx,
       // The final interface states are just
       // q_s = q_ref - sum(l . dq) r
       // note that the a{mpz}right as defined above have the minus already
-      qp(i,j,k,QRHO) = amrex::max(cp.small_dens, rho_ref + alphap + alpham + alpha0r);
+      qp(i,j,k,QRHO) = amrex::max(castro::small_dens(), rho_ref + alphap + alpham + alpha0r);
       qp(i,j,k,QUN) = un_ref + (alphap - alpham)*cc/rho;
       qp(i,j,k,QREINT) = rhoe_g_ref + (alphap + alpham)*h_g*csq + alpha0e_g;
 
@@ -396,7 +395,7 @@ Castro::trace_ppm_rad(const Box& bx,
       for (int g = 0; g < NGROUPS; g++) {
         qp(i,j,k,QPRES) += -lamp[g]*alphar[g];
       }
-      qp(i,j,k,QPRES) = amrex::max(cp.small_pres, qp(i,j,k,QPRES));
+      qp(i,j,k,QPRES) = amrex::max(castro::small_pres(), qp(i,j,k,QPRES));
 
       qp(i,j,k,QPTOT) = ptot_ref + (alphap + alpham)*csq;
       qp(i,j,k,QREITOT) = qp(i,j,k,QREINT);
@@ -449,8 +448,8 @@ Castro::trace_ppm_rad(const Box& bx,
         er_ref[g] = Ip[QRAD+g][2];
       }
 
-      rho_ref = amrex::max(rho_ref, cp.small_dens);
-      p_ref = amrex::max(p_ref, cp.small_pres);
+      rho_ref = amrex::max(rho_ref, castro::small_dens());
+      p_ref = amrex::max(p_ref, castro::small_pres());
 
       // *m are the jumps carried by u-c
       // *p are the jumps carried by u+c
@@ -500,7 +499,7 @@ Castro::trace_ppm_rad(const Box& bx,
       // note that the a{mpz}left as defined above have the minus already
 
       if (idir == 0) {
-        qm(i+1,j,k,QRHO) = amrex::max(cp.small_dens, rho_ref + alphap + alpham + alpha0r);
+        qm(i+1,j,k,QRHO) = amrex::max(castro::small_dens(), rho_ref + alphap + alpham + alpha0r);
         qm(i+1,j,k,QUN) = un_ref + (alphap - alpham)*cc/rho;
         qm(i+1,j,k,QREINT) = rhoe_g_ref + (alphap + alpham)*h_g*csq + alpha0e_g;
 
@@ -533,7 +532,7 @@ Castro::trace_ppm_rad(const Box& bx,
         qm(i+1,j,k,QUTT) = Ip[QUTT][1] + hdt*Ip_src[QUTT][1];
 
       } else if (idir == 1) {
-        qm(i,j+1,k,QRHO) = amrex::max(cp.small_dens, rho_ref + alphap + alpham + alpha0r);
+        qm(i,j+1,k,QRHO) = amrex::max(castro::small_dens(), rho_ref + alphap + alpham + alpha0r);
         qm(i,j+1,k,QUN) = un_ref + (alphap - alpham)*cc/rho;
         qm(i,j+1,k,QREINT) = rhoe_g_ref + (alphap + alpham)*h_g*csq + alpha0e_g;
 
@@ -574,7 +573,7 @@ Castro::trace_ppm_rad(const Box& bx,
 
       } else {
 
-        qm(i,j,k+1,QRHO) = amrex::max(cp.small_dens, rho_ref + alphap + alpham + alpha0r);
+        qm(i,j,k+1,QRHO) = amrex::max(castro::small_dens(), rho_ref + alphap + alpham + alpha0r);
         qm(i,j,k+1,QUN) = un_ref + (alphap - alpham)*cc/rho;
         qm(i,j,k+1,QREINT) = rhoe_g_ref + (alphap + alpham)*h_g*csq + alpha0e_g;
 
@@ -634,7 +633,7 @@ Castro::trace_ppm_rad(const Box& bx,
 
       if (i <= vhi[0]) {
         qm(i+1,j,k,QRHO) = qm(i+1,j,k,QRHO) + sourcr;
-        qm(i+1,j,k,QRHO) = amrex::max(qm(i+1,j,k,QRHO), cp.small_dens);
+        qm(i+1,j,k,QRHO) = amrex::max(qm(i+1,j,k,QRHO), castro::small_dens());
         qm(i+1,j,k,QPRES ) = qm(i+1,j,k,QPRES ) + sourcp;
         qm(i+1,j,k,QREINT) = qm(i+1,j,k,QREINT) + source;
         for (int g = 0; g < NGROUPS; g++) {
@@ -650,7 +649,7 @@ Castro::trace_ppm_rad(const Box& bx,
 
       if (i >= vlo[0]) {
         qp(i,j,k,QRHO) = qp(i,j,k,QRHO) + sourcr;
-        qp(i,j,k,QRHO) = amrex::max(qp(i,j,k,QRHO), cp.small_dens);
+        qp(i,j,k,QRHO) = amrex::max(qp(i,j,k,QRHO), castro::small_dens());
         qp(i,j,k,QPRES) = qp(i,j,k,QPRES) + sourcp;
         qp(i,j,k,QREINT) = qp(i,j,k,QREINT) + source;
         for (int g = 0; g < NGROUPS; g++) {

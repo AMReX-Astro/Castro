@@ -1,4 +1,3 @@
-#include <Castro.H>
 #include <Radiation.H>
 #include <rad_util.H>
 #include <filter.H>
@@ -885,13 +884,13 @@ void Radiation::update_matter(MultiFab& rhoe_new, MultiFab& temp_new,
             Gpu::synchronize();
 
             amrex::ParallelFor(bx,
-            [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k)
+            [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
             {
                 // Get T from rhoe (temp_new comes in with rhoe)
 
                 if (Tp_n(i,j,k) <= 0.e0_rt)
                 {
-                    Tp_n(i,j,k) = cp.small_temp;
+                    Tp_n(i,j,k) = castro::small_temp();
                 }
                 else
                 {

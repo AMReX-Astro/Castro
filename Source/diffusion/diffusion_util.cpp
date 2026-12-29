@@ -1,4 +1,3 @@
-#include <Castro.H>
 #include <AMReX_Geometry.H>
 #include <AMReX_Gpu.H>
 
@@ -16,7 +15,7 @@ fill_temp_cond(const Box& bx,
                Array4<Real> const& coeff_arr) {
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     eos_t eos_state;
@@ -35,25 +34,25 @@ fill_temp_cond(const Box& bx,
 #endif
 
     if (eos_state.e < 0.0_rt) {
-      eos_state.T = cp.small_temp;
+      eos_state.T = castro::small_temp();
       eos(eos_input_rt, eos_state);
     } else {
       eos(eos_input_re, eos_state);
     }
 
 
-    if (eos_state.rho > cp.diffuse_cutoff_density) {
+    if (eos_state.rho > castro::diffuse_cutoff_density()) {
       conductivity(eos_state);
 
-      if (eos_state.rho < cp.diffuse_cutoff_density_hi) {
-        Real multiplier = (eos_state.rho - cp.diffuse_cutoff_density) /
-          (cp.diffuse_cutoff_density_hi - cp.diffuse_cutoff_density);
+      if (eos_state.rho < castro::diffuse_cutoff_density_hi()) {
+        Real multiplier = (eos_state.rho - castro::diffuse_cutoff_density()) /
+          (castro::diffuse_cutoff_density_hi() - castro::diffuse_cutoff_density());
         eos_state.conductivity = eos_state.conductivity * multiplier;
       }
     } else {
       eos_state.conductivity = 0.0_rt;
     }
-    coeff_arr(i,j,k) = cp.diffuse_cond_scale_fac * eos_state.conductivity;
+    coeff_arr(i,j,k) = castro::diffuse_cond_scale_fac() * eos_state.conductivity;
 
   });
 }
@@ -65,7 +64,7 @@ fill_temp_diff_coeff(const Box& bx,
                      Array4<Real> const& coeff_arr) {
 
   amrex::ParallelFor(bx,
-  [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+  [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
 
     eos_t eos_state;
@@ -84,25 +83,25 @@ fill_temp_diff_coeff(const Box& bx,
 #endif
 
     if (eos_state.e < 0.0_rt) {
-      eos_state.T = cp.small_temp;
+      eos_state.T = castro::small_temp();
       eos(eos_input_rt, eos_state);
     } else {
       eos(eos_input_re, eos_state);
     }
 
 
-    if (eos_state.rho > cp.diffuse_cutoff_density) {
+    if (eos_state.rho > castro::diffuse_cutoff_density()) {
       conductivity(eos_state);
 
-      if (eos_state.rho < cp.diffuse_cutoff_density_hi) {
-        Real multiplier = (eos_state.rho - cp.diffuse_cutoff_density) /
-          (cp.diffuse_cutoff_density_hi - cp.diffuse_cutoff_density);
+      if (eos_state.rho < castro::diffuse_cutoff_density_hi()) {
+        Real multiplier = (eos_state.rho - castro::diffuse_cutoff_density()) /
+          (castro::diffuse_cutoff_density_hi() - castro::diffuse_cutoff_density());
         eos_state.conductivity = eos_state.conductivity * multiplier;
       }
     } else {
       eos_state.conductivity = 0.0_rt;
     }
-    coeff_arr(i,j,k) = cp.diffuse_cond_scale_fac * eos_state.conductivity *
+    coeff_arr(i,j,k) = castro::diffuse_cond_scale_fac() * eos_state.conductivity *
       rhoinv / eos_state.cv;
 
   });

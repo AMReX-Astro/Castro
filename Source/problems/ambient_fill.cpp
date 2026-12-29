@@ -9,12 +9,12 @@ ambient_denfill(const Box& bx, Array4<Real> const& state,
 
     // Make a copy of the BC that can be passed by value to the ParallelFor.
 
-    if (! castro::fill_ambient_bc) {
+    if (! castro::fill_ambient_bc()) {
         return;
     }
 
     const BCRec bc = bcr[URHO];
-    const int dir = castro::ambient_fill_dir;
+    const int dir = castro::ambient_fill_dir();
 
     const auto domlo = geom.Domain().loVect3d();
     const auto domhi = geom.Domain().hiVect3d();
@@ -69,12 +69,12 @@ ambient_fill(const Box& bx, Array4<Real> const& state,
     // Make a copy of the BC that can be passed by value to the ParallelFor.
     // even though this fills all components, we only check the density BCs
 
-    if (! castro::fill_ambient_bc) {
+    if (! castro::fill_ambient_bc()) {
         return;
     }
 
     const BCRec bc = bcr[URHO];
-    const int dir = castro::ambient_fill_dir;
+    const int dir = castro::ambient_fill_dir();
 
     const auto domlo = geom.Domain().loVect3d();
     const auto domhi = geom.Domain().hiVect3d();
@@ -100,7 +100,7 @@ ambient_fill(const Box& bx, Array4<Real> const& state,
 
 
     amrex::ParallelFor(bx,
-    [=, cp = Castro::cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
         if ((ambient_x_lo && i < domlo[0]) ||
             (ambient_x_hi && i > domhi[0])
@@ -119,7 +119,7 @@ ambient_fill(const Box& bx, Array4<Real> const& state,
                 state(i,j,k,n) = ambient::ambient_state[n];
             }
 
-            if (cp.ambient_outflow_vel == 1) {
+            if (castro::ambient_outflow_vel() == 1) {
 
                 // extrapolate the normal velocity only if it is outgoing
                 if (i < domlo[0]) {

@@ -1,7 +1,6 @@
 #ifndef wdmerger_util_H
 #define wdmerger_util_H
 
-#include <params_type.H>
 #include <AMReX.H>
 
 #include <Castro.H>
@@ -41,7 +40,7 @@ void update_roche_radii ();
 // (-1) for zones outside the star.
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-Real stellar_mask (castro_values const& cp, int i, int j, int k,
+Real stellar_mask (int i, int j, int k,
                    const amrex::GeometryData& geomdata,
                    Real rho, bool is_primary = true)
 {
@@ -91,9 +90,9 @@ Real stellar_mask (castro_values const& cp, int i, int j, int k,
         loc[iloc] -= problem::center[iloc];
     }
 
-    auto omega = get_omega_vec(cp, geomdata, j);
+    auto omega = get_omega_vec(geomdata, j);
 
-    Real phi_rot = rotational_potential(cp, loc, omega, geomdata.Coord());
+    Real phi_rot = rotational_potential(loc, omega, geomdata.Coord());
 
     Real phi_p = -C::Gconst * problem::mass_P / r_P + phi_rot;
     Real phi_s = -C::Gconst * problem::mass_S / r_S + phi_rot;

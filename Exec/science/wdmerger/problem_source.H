@@ -1,7 +1,6 @@
 #ifndef problem_source_H
 #define problem_source_H
 
-#include <params_type.H>
 #include <prob_parameters.H>
 #ifdef HYBRID_MOMENTUM
 #include <hybrid.H>
@@ -15,7 +14,7 @@
 using namespace amrex;
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE
-void problem_source (castro_values const& cp, int i, int j, int k,
+void problem_source (int i, int j, int k,
                      GeometryData const& geomdata,
                      Array4<const Real> const& state,
                      Array4<Real> const& src,
@@ -114,28 +113,28 @@ void problem_source (castro_values const& cp, int i, int j, int k,
 
         // Determine the initial orbital velocity of the reduced mass system.
 
-        Real v_init = 2.0_rt * M_PI * problem::a / cp.rotational_period;
+        Real v_init = 2.0_rt * M_PI * problem::a / castro::rotational_period();
 
-        if (stellar_mask(cp, i, j, k, geomdata, state(i,j,k,URHO), true) > 0.0_rt) {
+        if (stellar_mask(i, j, k, geomdata, state(i,j,k,URHO), true) > 0.0_rt) {
             GpuArray<Real, 3> v = {0.0_rt};
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
                 v[dir] = problem::vel_P[dir];
             }
-            if (cp.do_rotation == 1) {
-                rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, v);
+            if (castro::do_rotation() == 1) {
+                rotational_to_inertial_velocity(i, j, k, geomdata, time, v);
             }
 
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
                 acceleration[dir] = -0.5_rt * (problem::radial_damping_velocity_factor * v_init / a_curr) * v[dir];
             }
         }
-        else if (stellar_mask(cp, i, j, k, geomdata, state(i,j,k,URHO), false) > 0.0_rt) {
+        else if (stellar_mask(i, j, k, geomdata, state(i,j,k,URHO), false) > 0.0_rt) {
             GpuArray<Real, 3> v = {0.0_rt};
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
                 v[dir] = problem::vel_S[dir];
             }
-            if (cp.do_rotation == 1) {
-                rotational_to_inertial_velocity(cp, i, j, k, geomdata, time, v);
+            if (castro::do_rotation() == 1) {
+                rotational_to_inertial_velocity(i, j, k, geomdata, time, v);
             }
 
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {

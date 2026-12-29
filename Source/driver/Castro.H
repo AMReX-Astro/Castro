@@ -10,8 +10,7 @@
 #include <prob_parameters.H>
 #include <Castro_io.H>
 #include <Castro_util.H>
-
-using namespace castro;
+#include <timestep.H>
 
 #ifdef AMREX_PARTICLES
 #include <particles_params.H>
@@ -46,8 +45,6 @@ using namespace castro;
 
 #include <memory>
 #include <iostream>
-
-#include <params_type.H>
 
 using std::istream;
 using std::ostream;
@@ -1175,12 +1172,6 @@ public:
     static Vector<std::unique_ptr<std::fstream> > data_logs;
     static Vector<std::unique_ptr<std::fstream> > problem_data_logs;
 
-///
-/// runtime parameters
-//
-#include <params_members.H>
-
-
 protected:
 
 
@@ -1533,7 +1524,7 @@ inline
 int
 Castro::get_output_at_completion()
 {
-    return output_at_completion;
+    return castro::output_at_completion();
 }
 
 #ifdef GRAVITY
@@ -1541,14 +1532,14 @@ inline
 amrex::Real
 Castro::get_point_mass ()
 {
-    return point_mass;
+    return castro::point_mass();
 }
 
 inline
 int
 Castro::using_point_mass ()
 {
-    return use_point_mass;
+    return castro::use_point_mass();
 }
 #endif
 

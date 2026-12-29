@@ -36,9 +36,9 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
 #ifdef REACTIONS
     // SDC_Source_Type is only defined for 4th order
     MultiFab tmp;
-    MultiFab& C_source = (sdc_order == 4) ? get_new_data(SDC_Source_Type) : tmp;
+    MultiFab& C_source = (castro::sdc_order() == 4) ? get_new_data(SDC_Source_Type) : tmp;
 
-    if (sdc_order == 4) {
+    if (castro::sdc_order() == 4) {
 
         // for 4th order reacting flow, we need to create the "source" C
         // as averages and then convert it to cell centers.  The cell-center
@@ -56,7 +56,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             Array4<const Real> const& R_old_1_arr = (R_old[1])->array(mfi);
             Array4<const Real> const& R_old_2_arr = (R_old[2])->array(mfi);
 
-            if (sdc_quadrature == 0) {
+            if (castro::sdc_quadrature() == 0) {
                 ca_sdc_compute_C4_lobatto(bx, dt_m, dt, A_new_arr, A_old_0_arr, A_old_1_arr,
                                           A_old_2_arr, R_old_0_arr, R_old_1_arr, R_old_2_arr,
                                           C_source_arr, m_start);
@@ -126,7 +126,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
         const Box& bx1 = mfi.growntilebox(1);
 
         // advection + reactions
-        if (sdc_order == 2) {
+        if (castro::sdc_order() == 2) {
 
             // second order SDC reaction update -- we don't care about
             // the difference between cell-centers and averages
@@ -142,7 +142,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             Array4<const Real> const& R_old_0_arr = (R_old[0])->array(mfi);
             Array4<const Real> const& R_old_1_arr = (R_old[1])->array(mfi);
 
-            if (sdc_quadrature == 0) {
+            if (castro::sdc_quadrature() == 0) {
                 ca_sdc_compute_C2_lobatto(bx, dt_m, dt, A_new_arr, A_old_0_arr, A_old_1_arr,
                                           R_old_0_arr, R_old_1_arr, C2_arr, m_start);
             } else {
@@ -161,11 +161,11 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
 
             auto lsdc_iteration = sdc_iteration;   // avoid capturing this
             amrex::ParallelFor(bx,
-            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 // solve U^{n+1} - dt_m R(U^{n+1}) - U^n - dt_m C = 0
                 // we use A_m and R_m_old to construct an initial guess for U^{n+1}
-                sdc_update_o2(cp, i, j, k, k_m, k_n, A_m, R_m_old, C_arr, dt_m, lsdc_iteration, m_start);
+                sdc_update_o2(i, j, k, k_m, k_n, A_m, R_m_old, C_arr, dt_m, lsdc_iteration, m_start);
             });
 
         } else {
@@ -204,13 +204,13 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             auto lsdc_iteration = sdc_iteration;  // avoid capturing this
 
             amrex::ParallelFor(bx1,
-            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
                 // Reactions do not change density, so we can check both endpoints
                 // before the solve. Use averages consistently if centering fails.
                 const Real rho = U_center_arr(i,j,k,URHO);
-                if (rho < cp.small_dens || rho + dt_m * C_center_arr(i,j,k,URHO) < cp.small_dens ||
-                    U_new_center_arr(i,j,k,URHO) < cp.small_dens) {
+                if (rho < castro::small_dens() || rho + dt_m * C_center_arr(i,j,k,URHO) < castro::small_dens() ||
+                    U_new_center_arr(i,j,k,URHO) < castro::small_dens()) {
                     for (int n = 0; n < NUM_STATE; ++n) {
                         U_center_arr(i,j,k,n) = U_avg(i,j,k,n);
                         C_center_arr(i,j,k,n) = C_source_arr(i,j,k,n);
@@ -219,7 +219,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
                 }
 
                 normalize_species_sdc(i, j, k, U_center_arr);
-                sdc_update_centers_o4(cp, i, j, k, U_center_arr, U_new_center_arr, C_center_arr, dt_m, lsdc_iteration);
+                sdc_update_centers_o4(i, j, k, U_center_arr, U_new_center_arr, C_center_arr, dt_m, lsdc_iteration);
             });
 
             // enforce that the species sum to one after the reaction solve
@@ -235,9 +235,9 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             Array4<Real> const& R_new_arr = R_new.array();
 
             amrex::ParallelFor(bx1,
-            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
-                instantaneous_react(cp, i, j, k, U_new_center_arr, R_new_arr);
+                instantaneous_react(i, j, k, U_new_center_arr, R_new_arr);
             });
 
             tlap.resize(bx, 1);
@@ -259,9 +259,9 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
         Array4<const Real> const& A_old_1_arr = (A_old[1])->array(mfi);
 
         // pure advection
-        if (sdc_order == 2) {
+        if (castro::sdc_order() == 2) {
 
-            if (sdc_quadrature == 0) {
+            if (castro::sdc_quadrature() == 0) {
                 ca_sdc_update_advection_o2_lobatto(bx, dt_m, dt, k_new_m_start_arr,
                                                    k_new_m_end_arr,
                                                    A_new_arr, A_old_0_arr, A_old_1_arr,
@@ -278,7 +278,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
 
         } else {
             Array4<const Real> const& A_old_2_arr = (A_old[2])->array(mfi);
-            if (sdc_quadrature == 0) {
+            if (castro::sdc_quadrature() == 0) {
                 ca_sdc_update_advection_o4_lobatto(bx, dt_m, dt, k_new_m_start_arr,
                                                    k_new_m_end_arr,
                                                    A_new_arr, A_old_0_arr, A_old_1_arr, A_old_2_arr,
@@ -316,7 +316,7 @@ Castro::construct_old_react_source(MultiFab& U_state,
     auto domain_lo = geom.Domain().loVect3d();
     auto domain_hi = geom.Domain().hiVect3d();
 
-    if (sdc_order == 4 && input_is_average)
+    if (castro::sdc_order() == 4 && input_is_average)
     {
         // we have cell-averages
         // Note: we cannot tile these operations
@@ -340,9 +340,9 @@ Castro::construct_old_react_source(MultiFab& U_state,
 
             // A steep gradient can drive the reconstructed density below the floor.
             amrex::ParallelFor(obx,
-            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
-                if (U_center_arr(i,j,k,URHO) < cp.small_dens) {
+                if (U_center_arr(i,j,k,URHO) < castro::small_dens()) {
                     for (int n = 0; n < NUM_STATE; ++n) {
                         U_center_arr(i,j,k,n) = U_avg(i,j,k,n);
                     }
@@ -355,9 +355,9 @@ Castro::construct_old_react_source(MultiFab& U_state,
             auto const R_center_arr = R_center.array();
 
             amrex::ParallelFor(obx,
-            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
-                instantaneous_react(cp, i, j, k, U_center_arr, R_center_arr);
+                instantaneous_react(i, j, k, U_center_arr, R_center_arr);
             });
 
             // at this point, we have the reaction term on centers,
@@ -388,9 +388,9 @@ Castro::construct_old_react_source(MultiFab& U_state,
 
             // construct the reactive source term
             amrex::ParallelFor(bx,
-            [=, cp = cp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
-                instantaneous_react(cp, i, j, k, U_state_arr, R_source_arr);
+                instantaneous_react(i, j, k, U_state_arr, R_source_arr);
             });
         }
     }

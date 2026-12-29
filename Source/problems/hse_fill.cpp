@@ -38,7 +38,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].lo(0) == amrex::BCType::ext_dir && lo[0] < domlo[0]) {
 
-        if (xl_ext_bc_type == EXT_HSE) {
+        if (castro::xl_ext_bc_type() == EXT_HSE) {
 
             // we need to integrate in the i direction from adv_lo[0]
             // to domlo[0]-1, but we want that to be handled by a
@@ -48,7 +48,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                     IntVect(AMREX_D_DECL(domlo[0]-1, hi[1], hi[2])));
 
             amrex::ParallelFor(gbx,
-            [=, cp = Castro::cp, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
 
                 amrex::ignore_unused(i);
@@ -102,11 +102,11 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                     // temperature and species held constant in BCs
 
                     Real temp_zone;
-                    if (cp.hse_interp_temp == 1) {
+                    if (castro::hse_interp_temp() == 1) {
                         temp_zone = 2*adv(ii+1,j,k,UTEMP) - adv(ii+2,j,k,UTEMP);
                     } else {
-                        if (cp.hse_fixed_temp > 0.0_rt) {
-                            temp_zone = cp.hse_fixed_temp;
+                        if (castro::hse_fixed_temp() > 0.0_rt) {
+                            temp_zone = castro::hse_fixed_temp();
                         } else {
                             temp_zone = temp_above;
                         }
@@ -122,7 +122,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         // pressure needed from HSE
 
                         p_want = pres_above -
-                            dx[0] * 0.5_rt * (dens_zone + dens_above) * gp.const_grav;
+                            dx[0] * 0.5_rt * (dens_zone + dens_above) * gravity::const_grav();
 
                         // pressure from EOS
 
@@ -137,7 +137,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // Newton-Raphson - we want to zero A = p_want - p(rho)
                         Real A = p_want - pres_zone;
-                        drho = A / (dpdr + 0.5_rt * dx[0] * gp.const_grav);
+                        drho = A / (dpdr + 0.5_rt * dx[0] * gravity::const_grav());
 
                         dens_zone = amrex::max(0.9_rt*dens_zone,
                                                amrex::min(dens_zone + drho, 1.1_rt*dens_zone));
@@ -168,7 +168,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    // velocity
 
-                   if (cp.hse_zero_vels == 1) {
+                   if (castro::hse_zero_vels() == 1) {
 
                        // zero normal momentum causes pi waves to pass through
 
@@ -178,7 +178,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    } else {
 
-                      if (cp.hse_reflect_vels == 1) {
+                      if (castro::hse_reflect_vels() == 1) {
                           // reflect normal, zero gradient for transverse
                           // note: we need to match the corresponding
                           // zone on the other side of the interface
@@ -238,13 +238,13 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].hi(0) == amrex::BCType::ext_dir && hi[0] > domhi[0]) {
 
-       if (xr_ext_bc_type == EXT_HSE) {
+       if (castro::xr_ext_bc_type() == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(domhi[0]+1, lo[1], lo[2])),
                     IntVect(AMREX_D_DECL(domhi[0]+1, hi[1], hi[2])));
 
             amrex::ParallelFor(gbx,
-            [=, cp = Castro::cp, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
 
                 amrex::ignore_unused(i);
@@ -294,11 +294,11 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                     // temperature and species held constant in BCs
 
                     Real temp_zone;
-                    if (cp.hse_interp_temp == 1) {
+                    if (castro::hse_interp_temp() == 1) {
                         temp_zone = 2*adv(ii-1,j,k,UTEMP) - adv(ii-2,j,k,UTEMP);
                     } else {
-                        if (cp.hse_fixed_temp > 0.0_rt) {
-                            temp_zone = cp.hse_fixed_temp;
+                        if (castro::hse_fixed_temp() > 0.0_rt) {
+                            temp_zone = castro::hse_fixed_temp();
                         } else {
                             temp_zone = temp_below;
                         }
@@ -313,7 +313,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // pressure needed from HSE
                         p_want = pres_below +
-                            dx[0] * 0.5_rt * (dens_zone + dens_below) * gp.const_grav;
+                            dx[0] * 0.5_rt * (dens_zone + dens_below) * gravity::const_grav();
 
                         // pressure from EOS
 
@@ -328,7 +328,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // Newton-Raphson - we want to zero A = p_want - p(rho)
                         Real A = p_want - pres_zone;
-                        drho = A / (dpdr - 0.5_rt * dx[0] * gp.const_grav);
+                        drho = A / (dpdr - 0.5_rt * dx[0] * gravity::const_grav());
 
                         dens_zone = amrex::max(0.9_rt*dens_zone,
                                                amrex::min(dens_zone + drho, 1.1_rt*dens_zone));
@@ -359,7 +359,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    // velocity
 
-                   if (cp.hse_zero_vels == 1) {
+                   if (castro::hse_zero_vels() == 1) {
 
                        // zero normal momentum causes pi waves to pass through
 
@@ -369,7 +369,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    } else {
 
-                       if (cp.hse_reflect_vels == 1) {
+                       if (castro::hse_reflect_vels() == 1) {
                            // reflect normal, zero gradient for transverse
                            // note: we need to match the corresponding
                            // zone on the other side of the interface
@@ -434,13 +434,13 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].lo(1) == amrex::BCType::ext_dir && lo[1] < domlo[1]) {
 
-        if (yl_ext_bc_type == EXT_HSE) {
+        if (castro::yl_ext_bc_type() == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(lo[0], domlo[1]-1, lo[2])),
                     IntVect(AMREX_D_DECL(hi[0], domlo[1]-1, hi[2])));
 
             amrex::ParallelFor(gbx,
-            [=, cp = Castro::cp, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
 
                 amrex::ignore_unused(j);
@@ -491,11 +491,11 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                     // temperature and species held constant in BCs
 
                     Real temp_zone;
-                    if (cp.hse_interp_temp == 1) {
+                    if (castro::hse_interp_temp() == 1) {
                         temp_zone = 2*adv(i,jj+1,k,UTEMP) - adv(i,jj+2,k,UTEMP);
                     } else {
-                        if (cp.hse_fixed_temp > 0.0_rt) {
-                            temp_zone = cp.hse_fixed_temp;
+                        if (castro::hse_fixed_temp() > 0.0_rt) {
+                            temp_zone = castro::hse_fixed_temp();
                         } else {
                             temp_zone = temp_above;
                         }
@@ -511,7 +511,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         // pressure needed from HSE
 
                         p_want = pres_above -
-                            dx[1] * 0.5_rt * (dens_zone + dens_above) * gp.const_grav;
+                            dx[1] * 0.5_rt * (dens_zone + dens_above) * gravity::const_grav();
 
                         // pressure from EOS
 
@@ -526,7 +526,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // Newton-Raphson - we want to zero A = p_want - p(rho)
                         Real A = p_want - pres_zone;
-                        drho = A / (dpdr + 0.5_rt * dx[1] * gp.const_grav);
+                        drho = A / (dpdr + 0.5_rt * dx[1] * gravity::const_grav());
 
                         dens_zone = amrex::max(0.9_rt*dens_zone,
                                                amrex::min(dens_zone + drho, 1.1_rt*dens_zone));
@@ -557,7 +557,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    // velocity
 
-                   if (cp.hse_zero_vels == 1) {
+                   if (castro::hse_zero_vels() == 1) {
 
                        // zero normal momentum causes pi waves to pass through
 
@@ -567,7 +567,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    } else {
 
-                       if (cp.hse_reflect_vels == 1) {
+                       if (castro::hse_reflect_vels() == 1) {
                            // reflect normal, zero gradient for transverse
                            // note: we need to match the corresponding
                            // zone on the other side of the interface
@@ -628,13 +628,13 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].hi(1) == amrex::BCType::ext_dir && hi[1] > domhi[1]) {
 
-        if (yr_ext_bc_type == EXT_HSE) {
+        if (castro::yr_ext_bc_type() == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(lo[0], domhi[1]+1, lo[2])),
                     IntVect(AMREX_D_DECL(hi[0], domhi[1]+1, hi[2])));
 
             amrex::ParallelFor(gbx,
-            [=, cp = Castro::cp, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
 
                 amrex::ignore_unused(j);
@@ -684,11 +684,11 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                     // temperature and species held constant in BCs
 
                     Real temp_zone;
-                    if (cp.hse_interp_temp == 1) {
+                    if (castro::hse_interp_temp() == 1) {
                         temp_zone = 2*adv(i,jj-1,k,UTEMP) - adv(i,jj-2,k,UTEMP);
                     } else {
-                        if (cp.hse_fixed_temp > 0.0_rt) {
-                            temp_zone = cp.hse_fixed_temp;
+                        if (castro::hse_fixed_temp() > 0.0_rt) {
+                            temp_zone = castro::hse_fixed_temp();
                         } else {
                             temp_zone = temp_below;
                         }
@@ -703,7 +703,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // pressure needed from HSE
                         p_want = pres_below +
-                            dx[1] * 0.5_rt * (dens_zone + dens_below) * gp.const_grav;
+                            dx[1] * 0.5_rt * (dens_zone + dens_below) * gravity::const_grav();
 
                         // pressure from EOS
 
@@ -718,7 +718,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // Newton-Raphson - we want to zero A = p_want - p(rho)
                         Real A = p_want - pres_zone;
-                        drho = A / (dpdr - 0.5_rt * dx[1] * gp.const_grav);
+                        drho = A / (dpdr - 0.5_rt * dx[1] * gravity::const_grav());
 
                         dens_zone = amrex::max(0.9_rt*dens_zone,
                                                amrex::min(dens_zone + drho, 1.1_rt*dens_zone));
@@ -749,7 +749,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    // velocity
 
-                   if (cp.hse_zero_vels == 1) {
+                   if (castro::hse_zero_vels() == 1) {
 
                        // zero normal momentum causes pi waves to pass through
 
@@ -759,7 +759,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    } else {
 
-                       if (cp.hse_reflect_vels == 1) {
+                       if (castro::hse_reflect_vels() == 1) {
                            // reflect normal, zero gradient for transverse
                            // note: we need to match the corresponding
                            // zone on the other side of the interface
@@ -823,13 +823,13 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].lo(2) == amrex::BCType::ext_dir && lo[2] < domlo[2]) {
 
-        if (zl_ext_bc_type == EXT_HSE) {
+        if (castro::zl_ext_bc_type() == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(lo[0], lo[1], domlo[2]-1)),
                     IntVect(AMREX_D_DECL(hi[0], hi[1], domlo[2]-1)));
 
             amrex::ParallelFor(gbx,
-            [=, cp = Castro::cp, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
 
                 amrex::ignore_unused(k);
@@ -880,11 +880,11 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                     // temperature and species held constant in BCs
 
                     Real temp_zone;
-                    if (cp.hse_interp_temp == 1) {
+                    if (castro::hse_interp_temp() == 1) {
                         temp_zone = 2*adv(i,j,kk+1,UTEMP) - adv(i,j,kk+2,UTEMP);
                     } else {
-                        if (cp.hse_fixed_temp > 0.0_rt) {
-                            temp_zone = cp.hse_fixed_temp;
+                        if (castro::hse_fixed_temp() > 0.0_rt) {
+                            temp_zone = castro::hse_fixed_temp();
                         } else {
                             temp_zone = temp_above;
                         }
@@ -900,7 +900,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                         // pressure needed from HSE
 
                         p_want = pres_above -
-                            dx[2] * 0.5_rt * (dens_zone + dens_above) * gp.const_grav;
+                            dx[2] * 0.5_rt * (dens_zone + dens_above) * gravity::const_grav();
 
                         // pressure from EOS
 
@@ -915,7 +915,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // Newton-Raphson - we want to zero A = p_want - p(rho)
                         Real A = p_want - pres_zone;
-                        drho = A / (dpdr + 0.5_rt * dx[2] * gp.const_grav);
+                        drho = A / (dpdr + 0.5_rt * dx[2] * gravity::const_grav());
 
                         dens_zone = amrex::max(0.9_rt*dens_zone,
                                                amrex::min(dens_zone + drho, 1.1_rt*dens_zone));
@@ -946,7 +946,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    // velocity
 
-                   if (cp.hse_zero_vels == 1) {
+                   if (castro::hse_zero_vels() == 1) {
 
                        // zero normal momentum causes pi waves to pass through
 
@@ -956,7 +956,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    } else {
 
-                       if (cp.hse_reflect_vels == 1) {
+                       if (castro::hse_reflect_vels() == 1) {
                            // reflect normal, zero gradient for transverse
                            // note: we need to match the corresponding
                            // zone on the other side of the interface
@@ -1014,13 +1014,13 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
     if (bcr[URHO].hi(2) == amrex::BCType::ext_dir && hi[2] > domhi[2]) {
 
-        if (zr_ext_bc_type == EXT_HSE) {
+        if (castro::zr_ext_bc_type() == EXT_HSE) {
 
             Box gbx(IntVect(AMREX_D_DECL(lo[0], lo[1], domhi[2]+1)),
                     IntVect(AMREX_D_DECL(hi[0], hi[1], domhi[2]+1)));
 
             amrex::ParallelFor(gbx,
-            [=, cp = Castro::cp, gp = Castro::gp] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+            [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
 
                 // Each thread integrates one column outward through all ghost cells.
@@ -1071,11 +1071,11 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
                     // Extrapolate temperature or use the prescribed or boundary value.
 
                     Real temp_zone;
-                    if (cp.hse_interp_temp == 1) {
+                    if (castro::hse_interp_temp() == 1) {
                         temp_zone = 2*adv(i,j,kk-1,UTEMP) - adv(i,j,kk-2,UTEMP);
                     } else {
-                        if (cp.hse_fixed_temp > 0.0_rt) {
-                            temp_zone = cp.hse_fixed_temp;
+                        if (castro::hse_fixed_temp() > 0.0_rt) {
+                            temp_zone = castro::hse_fixed_temp();
                         } else {
                             temp_zone = temp_below;
                         }
@@ -1090,7 +1090,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // pressure needed from HSE
                         p_want = pres_below +
-                            dx[2] * 0.5_rt * (dens_zone + dens_below) * gp.const_grav;
+                            dx[2] * 0.5_rt * (dens_zone + dens_below) * gravity::const_grav();
 
                         // pressure from EOS
 
@@ -1105,7 +1105,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                         // Newton-Raphson - we want to zero A = p_want - p(rho)
                         Real A = p_want - pres_zone;
-                        drho = A / (dpdr - 0.5_rt * dx[2] * gp.const_grav);
+                        drho = A / (dpdr - 0.5_rt * dx[2] * gravity::const_grav());
 
                         dens_zone = amrex::max(0.9_rt*dens_zone,
                                                amrex::min(dens_zone + drho, 1.1_rt*dens_zone));
@@ -1136,7 +1136,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    // velocity
 
-                   if (cp.hse_zero_vels == 1) {
+                   if (castro::hse_zero_vels() == 1) {
 
                        adv(i,j,kk,UMX) = 0.0_rt;
                        adv(i,j,kk,UMY) = 0.0_rt;
@@ -1144,7 +1144,7 @@ hse_fill(const Box& bx, Array4<Real> const& adv,
 
                    } else {
 
-                       if (cp.hse_reflect_vels == 1) {
+                       if (castro::hse_reflect_vels() == 1) {
                            // reflect normal, zero gradient for transverse
                            // note: we need to match the corresponding
                            // zone on the other side of the interface
