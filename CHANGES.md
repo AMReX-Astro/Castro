@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Preserve Cartesian momentum and avoid a singular centrifugal source
+    in hybrid momentum cells centered on the rotation axis (PR number pending).
+
   * Avoid host reads of managed runtime parameters between GPU kernel
     launches in hydrodynamics and initialization (#2685, #3518).
 
