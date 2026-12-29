@@ -4,6 +4,7 @@
 #include <format>
 
 #include <state_indices.H>
+#include <castro_limits.H>
 
 // runtime parameters
 #include <castro_params.H>

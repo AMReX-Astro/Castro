@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-  * Use getters and host setters for Castro and gravity parameters. Numeric
+  * Use getters and host setters for all groups in `_cpp_parameters`. Numeric
     getters read device storage in GPU kernels. Input names are unchanged
     (#2685, #3525).
 

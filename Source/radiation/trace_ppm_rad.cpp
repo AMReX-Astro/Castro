@@ -179,11 +179,11 @@ Castro::trace_ppm_rad(const Box& bx,
 #ifdef RADIATION
         flat *= hydro::flatten(i, j, k, q_arr, QPTOT);
 
-        if (radiation::flatten_pp_threshold > 0.0) {
+        if (radiation::flatten_pp_threshold() > 0.0) {
             if ( q_arr(i-1,j,k,QU) + q_arr(i,j-1,k,QV) + q_arr(i,j,k-1,QW) >
                  q_arr(i+1,j,k,QU) + q_arr(i,j+1,k,QV) + q_arr(i,j,k+1,QW) ) {
 
-                if (q_arr(i,j,k,QPRES) < radiation::flatten_pp_threshold * q_arr(i,j,k,QPTOT)) {
+                if (q_arr(i,j,k,QPRES) < radiation::flatten_pp_threshold() * q_arr(i,j,k,QPTOT)) {
                     flat = 0.0;
                 }
             }

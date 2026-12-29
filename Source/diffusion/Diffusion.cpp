@@ -114,7 +114,7 @@ Diffusion::applyop_mlmg (int level, MultiFab& Temperature,
     info.setConsolidation(false);
 
     MLABecLaplacian mlabec({geom}, {ba}, {dm}, info);
-    mlabec.setMaxOrder(diffusion::mlmg_maxorder);
+    mlabec.setMaxOrder(diffusion::mlmg_maxorder());
 
     mlabec.setDomainBC(mlmg_lobc, mlmg_hibc);
 

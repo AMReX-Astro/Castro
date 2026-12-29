@@ -12,7 +12,7 @@ namespace parameter_update {
 template <typename Device, typename Values>
 void publish (Device& device, Values const& host)
 {
-#if defined(AMREX_USE_CUDA)
+#ifdef AMREX_USE_CUDA
     AMREX_CUDA_SAFE_CALL(cudaMemcpyToSymbolAsync(device, &host, sizeof(host), 0,
                                                 cudaMemcpyHostToDevice, cudaStreamLegacy));
     AMREX_CUDA_SAFE_CALL(cudaStreamSynchronize(cudaStreamLegacy));

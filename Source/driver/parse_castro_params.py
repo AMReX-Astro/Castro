@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 
-"""Generate runtime parameters and numeric snapshots for device captures.
+"""Generate runtime parameter getters and host setters for all namespaces.
 The query and job_info headers use the same storage for each parameter.
 
 parameters have the format:
@@ -34,7 +34,7 @@ Note: categories listed in the input file aren't used for code generation
 but are used for the documentation generation
 
 
-Castro and gravity use getters and host setters. Other groups retain their namespace globals.
+Numeric getters select host or device storage. Strings stay on the host.
 """
 
 import argparse
@@ -126,14 +126,17 @@ def write_group(stream, fields, render):
             stream.write("#endif\n")
 
 
-def write_accessors(header, source, name, fields):
+def write_accessors(header, source, fields):
     """Generate host setters and host/device getters for one parameter group."""
     numeric = [p for p in fields if p.dtype != "string"]
     strings = [p for p in fields if p.dtype == "string"]
     header.write("""namespace detail {
 struct Values {
 """)
-    write_group(header, numeric, lambda p: f"    {p.get_cxx_decl()} {p.cpp_var_name};\n")
+    # Group by type before feature guards to keep the device copy compact.
+    for dtype in sorted({p.dtype for p in numeric}, reverse=True):
+        write_group(header, [p for p in numeric if p.dtype == dtype],
+                    lambda p: f"    {p.get_cxx_decl()} {p.cpp_var_name};\n")
     header.write("""};
 
 extern Values const& host;
@@ -160,16 +163,17 @@ void read_parameters (amrex::ParmParse& pp);
 
 """)
     source.write("""namespace detail {
-static Values current{};
-Values const& host = current;
 #ifdef AMREX_USE_SYCL
 AMREX_DEVICE_GLOBAL_VARIABLE(Values, device);
 #elif defined(AMREX_USE_GPU)
 AMREX_GPU_CONSTANT Values device;
 #endif
 
+namespace {
+Values current{};
+
 /// Publish the entire group once after parsing or after a host update.
-static void publish ()
+void publish ()
 {
 #ifdef AMREX_USE_GPU
     parameter_update::publish(device, current);
@@ -177,8 +181,8 @@ static void publish ()
 }
 
 """)
-    write_group(source, strings, lambda p: f"static std::string {p.cpp_var_name};\n")
-    source.write("}\n\n")
+    write_group(source, strings, lambda p: f"std::string {p.cpp_var_name};\n")
+    source.write("}\nValues const& host = current;\n}\n\n")
     source.write("/// Read all inputs before the first device copy.\n"
                  "void read_parameters (amrex::ParmParse& pp)\n{\n")
     for p in fields:
@@ -215,42 +219,32 @@ def write_headers_and_source(params, out_directory):
     """Generate storage, input queries and job_info output for each group."""
     with open(f"{out_directory}/runtime_params.cpp", "w", encoding="UTF-8") as source:
         source.write(CWARNING)
-        source.write("#include <parameter_update.H>\n#include <AMReX_ParmParse.H>\n")
+        source.write("#include <castro_limits.H>\n#include <parameter_update.H>\n#include <AMReX_ParmParse.H>\n")
         source.write('using amrex::literals::operator""_rt;\n')
         for name in sorted({p.namespace for p in params}):
             fields = [p for p in params if p.namespace == name]
-            use_accessors = name in ("castro", "gravity")
             source.write(f"#include <{name}_params.H>\nnamespace {name} {{\n")
             with open(f"{out_directory}/{name}_params.H", "w", encoding="UTF-8") as header:
                 header.write(CWARNING)
-                header.write("#pragma once\n#include <AMReX_REAL.H>\n#include <AMReX_Gpu.H>\n")
-                header.write("#include <castro_limits.H>\n#include <string>\n")
-                if use_accessors:
-                    header.write("#include <AMReX_ParmParse.H>\n")
+                guard = f"CASTRO_{name.upper()}_PARAMS_H"
+                header.write(f"#ifndef {guard}\n#define {guard}\n")
+                header.write("#include <AMReX_REAL.H>\n#include <AMReX_Gpu.H>\n")
+                header.write("#include <string>\n")
+                header.write("#include <AMReX_ParmParse.H>\n")
                 header.write(f"namespace {name} {{\n")
-                if use_accessors:
-                    write_accessors(header, source, name, fields)
-                else:
-                    write_group(header, fields, lambda p: p.get_declare_string(with_extern=True))
-                    write_group(source, fields, lambda p: p.get_declare_string())
-                header.write("}\n")
+                write_accessors(header, source, fields)
+                header.write("}\n#endif\n")
             source.write("}\n\n")
 
             with open(f"{out_directory}/{name}_queries.H", "w", encoding="UTF-8") as queries:
                 queries.write(CWARNING)
-                if use_accessors:
-                    queries.write(f"{name}::read_parameters(pp);\n")
-                else:
-                    write_group(queries, fields, lambda p: p.get_default_string() + p.get_query_string() + "\n")
+                queries.write(f"{name}::read_parameters(pp);\n")
 
             def job_entry(p):
                 """Use the same getters for output as for application reads."""
                 p.nm_pre = f"{name}::"
-                text = p.get_job_info_test()
-                if use_accessors:
-                    key = f"{name}::{p.cpp_var_name}"
-                    text = text.replace(key, key + "()")
-                return text
+                key = f"{name}::{p.cpp_var_name}"
+                return p.get_job_info_test().replace(key, key + "()")
 
             with open(f"{out_directory}/{name}_job_info_tests.H", "w", encoding="UTF-8") as job_info:
                 write_group(job_info, fields, job_entry)

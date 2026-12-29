@@ -91,7 +91,7 @@ compute_flux_q(const int i, const int j, const int k, const int idir,
 #endif
 
 #ifdef RADIATION
-    if (radiation::fspace_advection_type == 1) {
+    if (radiation::fspace_advection_type() == 1) {
         for (int g = 0; g < NGROUPS; g++) {
             Real eddf = Edd_factor(qint.lam[g]);
             Real f1 = 0.5e0_rt*(1.0_rt-eddf);

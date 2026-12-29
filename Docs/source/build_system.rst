@@ -244,8 +244,10 @@ This is the current build system process.
     ``castro.small_dens`` and ``gravity.const_grav`` are unchanged.
 
   * Use the same numeric getters in host code, device functions and
-    problem hooks. Include ``castro_params.H`` or ``gravity_params.H``
-    for the corresponding namespace. For example, with gravity enabled:
+    problem hooks. Each namespace in ``_cpp_parameters`` has its own
+    header named ``<namespace>_params.H``. This applies to ``castro``,
+    ``gravity``, ``particles``, ``diffusion``, ``radiation`` and ``radsolve``.
+    For example, with gravity enabled:
 
     .. code-block:: c++
 

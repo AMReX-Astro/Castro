@@ -229,14 +229,14 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
             dre += -cdtdx * luge[g];
         }
 
-        if (radiation::fspace_advection_type == 1 && radiation::comoving) {
+        if (radiation::fspace_advection_type() == 1 && radiation::comoving()) {
             for (int g = 0; g < NGROUPS; ++g) {
                 Real eddf = Edd_factor(lambda[g]);
                 Real f1 = 0.5_rt * (1.0_rt - eddf);
                 der[g] = cdtdx * uav * f1 * (ergp[g] - ergm[g]);
             }
         }
-        else if (radiation::fspace_advection_type == 2) {
+        else if (radiation::fspace_advection_type() == 2) {
 #if AMREX_SPACEDIM == 2
             Real divu = (area_t(ir,jr,kr) * ugp - area_t(il,jl,kl) * ugm) * volinv;
             for (int g = 0; g < NGROUPS; g++) {
@@ -750,7 +750,7 @@ Castro::actual_trans_final(const Box& bx,  // NOLINT(readability-convert-member-
 
         Real der[NGROUPS];
 
-        if (radiation::fspace_advection_type == 1 && radiation::comoving) {
+        if (radiation::fspace_advection_type() == 1 && radiation::comoving()) {
             for (int g = 0; g < NGROUPS; ++g) {
                 Real eddf = Edd_factor(lambda[g]);
                 Real f1 = 0.5_rt * (1.0_rt - eddf);
@@ -758,7 +758,7 @@ Castro::actual_trans_final(const Box& bx,  // NOLINT(readability-convert-member-
                                cdtdx_t2 * 0.5_rt * (ugt2p + ugt2m) * (ergt2p[g] - ergt2m[g]));
             }
         }
-        else if (radiation::fspace_advection_type == 2) {
+        else if (radiation::fspace_advection_type() == 2) {
             for (int g = 0; g < NGROUPS; ++g) {
                 Real eddf = Edd_factor(lambda[g]);
                 Real f1 = 0.5_rt * (1.0_rt - eddf);

@@ -21,18 +21,18 @@ RadSolve::RadSolve (Amr* Parent, int level, const BoxArray& grids, const Distrib
 {
     read_params();
 
-    if (radsolve::level_solver_flag < 100) {
-        hd.reset(new HypreABec(grids, dmap, parent->Geom(level), radsolve::level_solver_flag));
+    if (radsolve::level_solver_flag() < 100) {
+        hd.reset(new HypreABec(grids, dmap, parent->Geom(level), radsolve::level_solver_flag()));
     }
     else {
-        if (radsolve::use_hypre_nonsymmetric_terms == 0) {
-            hm.reset(new HypreMultiABec(level, level, radsolve::level_solver_flag));
+        if (radsolve::use_hypre_nonsymmetric_terms() == 0) {
+            hm.reset(new HypreMultiABec(level, level, radsolve::level_solver_flag()));
             hm->addLevel(level, parent->Geom(level), grids, dmap,
                          IntVect::TheUnitVector());
             hm->buildMatrixStructure();
         }
         else {
-            hem.reset(new HypreExtMultiABec(level, level, radsolve::level_solver_flag));
+            hem.reset(new HypreExtMultiABec(level, level, radsolve::level_solver_flag()));
             cMulti  = hem->cMultiplier();
             d1Multi = hem->d1Multiplier();
             d2Multi = hem->d2Multiplier();
@@ -52,13 +52,13 @@ RadSolve::read_params ()
 
     if (Radiation::SolverType == Radiation::SGFLDSolver ||
         Radiation::SolverType == Radiation::MGFLDSolver) {
-        radsolve::abstol = 0.0;
+        radsolve::set_abstol(0.0);
     }
 
     // Check for unsupported options.
 
     if (AMREX_SPACEDIM == 1) {
-        if (radsolve::level_solver_flag == 1) {
+        if (radsolve::level_solver_flag() == 1) {
             amrex::Error("radsolve.level_solver_flag = 1 is not supported in 1D");
         }
     }
@@ -66,11 +66,11 @@ RadSolve::read_params ()
     if (Radiation::SolverType == Radiation::SGFLDSolver
         && Radiation::Er_Lorentz_term) {
 
-        if (radsolve::level_solver_flag < 100) {
+        if (radsolve::level_solver_flag() < 100) {
             amrex::Error("To do Lorentz term implicitly level_solver_flag must be >= 100.");
         }
 
-        if (radsolve::use_hypre_nonsymmetric_terms == 0) {
+        if (radsolve::use_hypre_nonsymmetric_terms() == 0) {
             amrex::Error("To do Lorentz term implicitly use_hypre_nonsymmetric_terms must be 1.");
         }
     }
@@ -78,11 +78,11 @@ RadSolve::read_params ()
     if (Radiation::SolverType == Radiation::MGFLDSolver &&
         Radiation::accelerate == 2 && Radiation::nGroups > 1) {
 
-        if (radsolve::level_solver_flag < 100) {
+        if (radsolve::level_solver_flag() < 100) {
             amrex::Error("When accelerate is 2, level_solver_flag must be >= 100.");
         }
 
-        if (radsolve::use_hypre_nonsymmetric_terms == 0) {
+        if (radsolve::use_hypre_nonsymmetric_terms() == 0) {
             amrex::Error("When accelerate is 2, use_hypre_nonsymmetric_terms must be 1.");
         }
     }
@@ -583,17 +583,17 @@ void RadSolve::levelSolve(int level,
 
   // Set coeffs, build solver, solve
   if (hd) {
-    hd->setScalars(radsolve::alpha, radsolve::beta);
+    hd->setScalars(radsolve::alpha(), radsolve::beta());
   }
   else if (hm) {
-    hm->setScalars(radsolve::alpha, radsolve::beta);
+    hm->setScalars(radsolve::alpha(), radsolve::beta());
   }
   else if (hem) {
-    hem->setScalars(radsolve::alpha, radsolve::beta);
+    hem->setScalars(radsolve::alpha(), radsolve::beta());
   }
 
   if (hd) {
-    hd->setupSolver(radsolve::reltol, radsolve::abstol, radsolve::maxiter);
+    hd->setupSolver(radsolve::reltol(), radsolve::abstol(), radsolve::maxiter());
     hd->solve(Er, igroup, rhs, Inhomogeneous_BC);
     Real res = hd->getAbsoluteResidual();
     if (castro::verbose() >= 2 && ParallelDescriptor::IOProcessor()) {
@@ -609,7 +609,7 @@ void RadSolve::levelSolve(int level,
     hm->finalizeMatrix();
     hm->loadLevelVectors(level, Er, igroup, rhs, Inhomogeneous_BC);
     hm->finalizeVectors();
-    hm->setupSolver(radsolve::reltol, radsolve::abstol, radsolve::maxiter);
+    hm->setupSolver(radsolve::reltol(), radsolve::abstol(), radsolve::maxiter());
     hm->solve();
     hm->getSolution(level, Er, igroup);
     Real res = hm->getAbsoluteResidual();
@@ -626,7 +626,7 @@ void RadSolve::levelSolve(int level,
     hem->finalizeMatrix();
     hem->loadLevelVectors(level, Er, igroup, rhs, Inhomogeneous_BC);
     hem->finalizeVectors();
-    hem->setupSolver(radsolve::reltol, radsolve::abstol, radsolve::maxiter);
+    hem->setupSolver(radsolve::reltol(), radsolve::abstol(), radsolve::maxiter());
     hem->solve();
     hem->getSolution(level, Er, igroup);
     Real res = hem->getAbsoluteResidual();
@@ -733,7 +733,7 @@ void RadSolve::levelFlux(int level,
           auto bcoef_arr = bcoef[mfi].array();
           auto Flux_arr = Flux[n][mfi].array();
 
-          Real beta = radsolve::beta;
+          Real beta = radsolve::beta();
 
           amrex::ParallelFor(bx,
           [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)

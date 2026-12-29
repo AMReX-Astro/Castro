@@ -976,7 +976,7 @@ void Radiation::compute_limiter(int level, const BoxArray& grids,
     BL_ASSERT(ngrow == 4);
   }
 
-  if (radiation::limiter == 0) {
+  if (radiation::limiter() == 0) {
 
     lamborder.setVal(1./3., ngrow);
 
@@ -1264,7 +1264,7 @@ void Radiation::estimate_gamrPr(const FArrayBox& state, const FArrayBox& Er,
     auto gPr_arr = gPr.array();
     auto Er_arr = Er.array();
 
-    if (radiation::limiter == 0) {
+    if (radiation::limiter() == 0) {
 
         amrex::ParallelFor(gPr.box(),
         [=] AMREX_GPU_DEVICE (int i, int j, int k)
@@ -1698,7 +1698,7 @@ void Radiation::estimate_gamrPr(const FArrayBox& state, const FArrayBox& Er,
                 Real lam = FLDlambda(r);
 
                 Real gamr;
-                if (radiation::comoving == 1) {
+                if (radiation::comoving() == 1) {
                     Real f = Edd_factor(lam);
                     gamr = (3.0_rt - f) / 2.0_rt;
                 }

@@ -24,26 +24,26 @@ void
 Castro::read_particle_params ()
 {
 
-    if (!castro::do_tracer_particles() || particles::timestamp_dir.empty()) {
+    if (!castro::do_tracer_particles() || particles::timestamp_dir().empty()) {
         return;
     }
 
     if (ParallelDescriptor::IOProcessor()) {
-        if (!amrex::UtilCreateDirectory(particles::timestamp_dir, 0755)) {
-            amrex::CreateDirectoryFailed(particles::timestamp_dir);
+        if (!amrex::UtilCreateDirectory(particles::timestamp_dir(), 0755)) {
+            amrex::CreateDirectoryFailed(particles::timestamp_dir());
         }
 
-        const auto filename = particles::timestamp_dir + "/HEADER";
+        const auto filename = particles::timestamp_dir() + "/HEADER";
         if (!amrex::FileExists(filename)) {
             std::ofstream header(filename);
             header << "part-ID\norigin-CPU\n"
                    AMREX_D_TERM(<< "x\n", << "y\n", << "z\n")
                    << "time\n"
                    AMREX_D_TERM(<< "vx\n", << "vy\n", << "vz\n");
-            if (particles::timestamp_density) {
+            if (particles::timestamp_density()) {
                 header << "density\n";
             }
-            if (particles::timestamp_temperature) {
+            if (particles::timestamp_temperature()) {
                 header << "temperature\n";
             }
             header.close();
@@ -72,11 +72,11 @@ Castro::init_particles ()
 
         TracerPC = std::make_unique<AmrTracerParticleContainer>(parent);
 
-        TracerPC->SetVerbose(particles::particle_verbose);
+        TracerPC->SetVerbose(particles::particle_verbose());
 
-        if (! particles::particle_init_file.empty())
+        if (! particles::particle_init_file().empty())
         {
-            TracerPC->InitFromAsciiFile(particles::particle_init_file,0);
+            TracerPC->InitFromAsciiFile(particles::particle_init_file(),0);
         }
     }
 }
@@ -114,24 +114,24 @@ Castro::ParticlePostRestart (const std::string& restart_file)
 
             TracerPC = std::make_unique<AmrTracerParticleContainer>(parent);
 
-            TracerPC->SetVerbose(particles::particle_verbose);
+            TracerPC->SetVerbose(particles::particle_verbose());
             //
             // We want to be able to add new particles on a restart.
             // As well as the ability to write the particles out to an ascii file.
             //
-            if (!particles::restart_from_nonparticle_chkfile)
+            if (!particles::restart_from_nonparticle_chkfile())
             {
                 TracerPC->Restart(parent->theRestartFile(), chk_tracer_particle_file);
             }
 
-            if (!particles::particle_restart_file.empty())
+            if (!particles::particle_restart_file().empty())
             {
-                TracerPC->InitFromAsciiFile(particles::particle_restart_file,0);
+                TracerPC->InitFromAsciiFile(particles::particle_restart_file(),0);
             }
 
-            if (!particles::particle_output_file.empty())
+            if (!particles::particle_output_file().empty())
             {
-                TracerPC->WriteAsciiFile(particles::particle_output_file);
+                TracerPC->WriteAsciiFile(particles::particle_output_file());
             }
         }
     }
@@ -224,11 +224,11 @@ Castro::TimestampParticles (int ngrow)
 
         // have to do it here, not in read_particle_params, because Density, ..., are set after
         // read_particle_params is called.
-        if (particles::timestamp_density) {
+        if (particles::timestamp_density()) {
             timestamp_indices.push_back(URHO);
             std::cout << "Density = " << URHO << std::endl;
         }
-        if (particles::timestamp_temperature) {
+        if (particles::timestamp_temperature()) {
             timestamp_indices.push_back(UTEMP);
             std::cout << "Temp = " << UTEMP << std::endl;
         }
@@ -238,9 +238,9 @@ Castro::TimestampParticles (int ngrow)
         }
     }
 
-    if ( TracerPC && !particles::timestamp_dir.empty())
+    if ( TracerPC && !particles::timestamp_dir().empty())
     {
-        std::string basename = particles::timestamp_dir;
+        std::string basename = particles::timestamp_dir();
 
         if (basename[basename.length()-1] != '/') basename += '/';
 
