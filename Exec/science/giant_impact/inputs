@@ -1,0 +1,61 @@
+max_step = 16000
+stop_time = 2800
+
+# Head-on approach along the symmetry axis in cylindrical R-Z geometry.
+problem.binary = 1
+problem.separation = 2.0
+problem.nsub = 4
+
+geometry.is_periodic = 0 0
+geometry.coord_sys = 1
+geometry.prob_lo = 0 -2.56e9
+geometry.prob_hi = 2.56e9 2.56e9
+castro.lo_bc = 3 2
+castro.hi_bc = 2 2
+
+# Refine both bodies and their surfaces to 200 km.
+amr.n_cell = 64 128
+amr.max_level = 1
+amr.subcycling_mode = None
+amr.max_grid_size = 256
+amr.blocking_factor = 8
+amr.ref_ratio = 2
+amr.regrid_int = 4
+amr.n_error_buf = 3
+amr.refinement_indicators = rock
+amr.refine.rock.value_greater = 0.05
+amr.refine.rock.field_name = density
+amr.refine.rock.max_level = 1
+
+castro.do_hydro = 1
+castro.do_react = 0
+castro.ppm_type = 1
+castro.cfl = 0.3
+castro.init_shrink = 0.1
+castro.change_max = 1.1
+castro.limit_fluxes_on_small_dens = 1
+castro.lin_limit_state_interp = 1
+
+# Dilute granite at rest outside the bodies.
+castro.ambient_density = 1.e-8
+castro.ambient_temp = 300
+castro.clamp_ambient_temp = 1
+castro.small_temp = 1
+castro.small_dens = 1.e-12
+castro.small_pres = 10
+
+castro.do_grav = 1
+gravity.gravity_type = PoissonGrav
+gravity.max_multipole_order = 4
+gravity.rel_tol = 1.e-10
+
+amr.checkpoint_files_output = 0
+amr.plot_file = plt
+amr.plot_per = 700
+amr.derive_plot_vars = pressure soundspeed Gamma_1
+castro.sum_interval = 1
+amr.v = 1
+castro.v = 1
+amrex.fpe_trap_invalid = 1
+amrex.fpe_trap_zero = 1
+amrex.fpe_trap_overflow = 1
