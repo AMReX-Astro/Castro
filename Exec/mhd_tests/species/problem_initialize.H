@@ -38,6 +38,9 @@ void problem_initialize ()
         eos_state.xn[n] = xn[n];
     }
 
+#ifdef AUX_THERMO
+    set_aux_comp_from_X(eos_state);
+#endif
     eos(eos_input_rp, eos_state);
 
     problem::rhoe = problem::rho * eos_state.e;

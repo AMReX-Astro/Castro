@@ -27,6 +27,10 @@ TRUE`` in the ``GNUmakefile`` and ``castro.do_grav`` = 1 in the inputs
 file. If both of these are set then the user is required to specify
 the gravity type in the inputs file or the program will abort.
 
+True SDC (both second and fourth order) uses the same gravitational
+field at every time node.  When gravity is enabled, true SDC therefore
+requires ``gravity.gravity_type = ConstantGrav``.
+
 .. note:: make sure you have set the ``problem::center[]`` variable
    appropriately for you problem.  This can be done by directly
    setting it in the ``problem_initialize()`` function.

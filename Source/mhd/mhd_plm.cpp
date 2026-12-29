@@ -1,4 +1,5 @@
 #include <Castro.H>
+#include <Castro_util.H>
 
 using namespace amrex;
 
@@ -276,12 +277,13 @@ Castro::plm(const Box& bx,
       qright(i,j,k,QMAGZ) = Bz(i,j,k); // Bz stuff
     }
 
-    // species
-    for (int n = 0; n < NumSpec; n++) {
+    // passive scalars
+    for (int n = 0; n < npassive; n++) {
+      const int iq = qpassmap(n);
       Real un{};
       Real X[nslp];
 
-      load_stencil(s, idir, i, j, k, QFS+n, X);
+      load_stencil(s, idir, i, j, k, iq, X);
 
       if (idir == 0) {
         un = s(i,j,k,QU);
@@ -294,13 +296,13 @@ Castro::plm(const Box& bx,
       Real dX = uslope(X, flatn(i,j,k), false, false);
 
       if (idir == 0) {
-        qleft(i+1,j,k,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
+        qleft(i+1,j,k,iq) = q_zone(iq) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
       } else if (idir == 1) {
-        qleft(i,j+1,k,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
+        qleft(i,j+1,k,iq) = q_zone(iq) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
       } else {
-        qleft(i,j,k+1,QFS+n) = q_zone(QFS+n) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
+        qleft(i,j,k+1,iq) = q_zone(iq) + 0.5_rt*(1.0_rt - dtdx*un) * dX;
       }
-      qright(i,j,k,QFS+n) = q_zone(QFS+n) - 0.5_rt*(1.0_rt + dtdx*un) * dX;
+      qright(i,j,k,iq) = q_zone(iq) - 0.5_rt*(1.0_rt + dtdx*un) * dX;
     }
 
     // rho e

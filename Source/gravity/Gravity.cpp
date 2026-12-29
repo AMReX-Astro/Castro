@@ -122,6 +122,13 @@ Gravity::read_params ()
                 amrex::Abort("Options are ConstantGrav, PoissonGrav, or MonopoleGrav");
              }
 
+#ifdef TRUE_SDC
+        // True SDC reuses the old gravity field at every node.
+        if (gravity::gravity_type != "ConstantGrav") {
+            amrex::Abort("True SDC does not support self-gravity. Set gravity.gravity_type = ConstantGrav or castro.do_grav = 0.");
+        }
+#endif
+
 #if (AMREX_SPACEDIM == 1)
         if (gravity::gravity_type == "PoissonGrav")
         {
