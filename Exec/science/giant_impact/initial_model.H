@@ -29,7 +29,8 @@ struct layer_t {
 
 struct model_t {
     layer_t core, mantle;
-    Real z, velocity;
+    // The initial line of centers is the second coordinate (y or axial Z).
+    Real y, vx, vy;
 };
 
 inline AMREX_GPU_MANAGED model_t target;

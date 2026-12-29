@@ -1,20 +1,33 @@
 max_step = 16000
 stop_time = 2800
 
-# Head-on approach along the symmetry axis in cylindrical R-Z geometry.
 problem.binary = 1
 problem.separation = 2.0
 problem.nsub = 4
 
-geometry.is_periodic = 0 0
-geometry.coord_sys = 1
-geometry.prob_lo = 0 -2.56e9
-geometry.prob_hi = 2.56e9 2.56e9
-castro.lo_bc = 3 2
-castro.hi_bc = 2 2
+#if AMREX_SPACEDIM == 3
+  # Angle from head-on at contact, in degrees. Reflect across the orbital plane.
+  problem.impact_angle = 45
+  geometry.is_periodic = 0 0 0
+  geometry.coord_sys = 0
+  geometry.prob_lo = -2.56e9 -2.56e9 0
+  geometry.prob_hi =  2.56e9  2.56e9 2.56e9
+  castro.lo_bc = 2 2 3
+  castro.hi_bc = 2 2 2
+  amr.n_cell = 128 128 64
+#elif AMREX_SPACEDIM == 2
+  # Axisymmetric head-on collision in R-Z.
+  problem.impact_angle = 0
+  geometry.is_periodic = 0 0
+  geometry.coord_sys = 1
+  geometry.prob_lo = 0 -2.56e9
+  geometry.prob_hi = 2.56e9 2.56e9
+  castro.lo_bc = 3 2
+  castro.hi_bc = 2 2
+  amr.n_cell = 64 128
+#endif
 
 # Refine both bodies and their surfaces to 200 km.
-amr.n_cell = 64 128
 amr.max_level = 1
 amr.subcycling_mode = None
 amr.max_grid_size = 256

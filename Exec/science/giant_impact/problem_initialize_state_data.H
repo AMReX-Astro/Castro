@@ -36,7 +36,8 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
                                     const GeometryData& geomdata)
 {
     using namespace giant_impact;
-    static_assert(AMREX_SPACEDIM == 2 && NumSpec == 2);
+    static_assert(AMREX_SPACEDIM == 2 || AMREX_SPACEDIM == 3);
+    static_assert(NumSpec == 2);
 
     const auto dx = geomdata.CellSize();
     const auto lo = geomdata.ProbLo();
@@ -47,49 +48,69 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     Real cell_mass = 0.0_rt;
     Real iron_mass = 0.0_rt;
     Real granite_mass = 0.0_rt;
-    Real momentum = 0.0_rt;
+    Real xmom = 0.0_rt;
+    Real ymom = 0.0_rt;
     Real energy = 0.0_rt;
 
-    // Integrate conserved quantities over the cell. Only the radius varies
-    // in the cylindrical volume element across equal-sized subcells.
-    for (int a = 0; a < n; ++a) {
-        const Real r = lo[0] + dx[0] * (i + (a + 0.5_rt) / n);
+    // In R-Z the first coordinate is cylindrical radius and the volume
+    // weight is proportional to it. Cartesian subcells have equal volume.
+    const int nz = AMREX_SPACEDIM == 3 ? n : 1;
+    for (int c = 0; c < nz; ++c) {
+#if AMREX_SPACEDIM == 3
+        const Real z = lo[2] + dx[2] * (k + (c + 0.5_rt) / n);
+#else
+        constexpr Real z = 0.0_rt;
+#endif
         for (int b = 0; b < n; ++b) {
-            const Real z = lo[1] + dx[1] * (j + (b + 0.5_rt) / n);
-            const Real rt = std::hypot(r, z - target.z);
-            const Real ri = std::hypot(r, z - impactor.z);
-            point_t point{0.0_rt, ambient_state[URHO], ambient_state[UEINT] / ambient_state[URHO]};
-            Real velocity = 0.0_rt;
-            bool core = false;
-            if (rt < target.mantle.radius()) {
-                core = rt < target.core.radius();
-                point = core ? sample(target.core, rt) : sample(target.mantle, rt);
-                velocity = target.velocity;
-            } else if (problem::binary && ri < impactor.mantle.radius()) {
-                core = ri < impactor.core.radius();
-                point = core ? sample(impactor.core, ri) : sample(impactor.mantle, ri);
-                velocity = impactor.velocity;
-            }
+            const Real y = lo[1] + dx[1] * (j + (b + 0.5_rt) / n);
+            for (int a = 0; a < n; ++a) {
+                const Real x = lo[0] + dx[0] * (i + (a + 0.5_rt) / n);
+                const Real weight = AMREX_SPACEDIM == 3 ? 1.0_rt : x;
+                const Real r2 = x * x + z * z;
+                const Real rt = std::sqrt(r2 + (y - target.y) * (y - target.y));
+                const Real ri = std::sqrt(r2 + (y - impactor.y) * (y - impactor.y));
 
-            const Real dm = r * point.rho;
-            if (core) {
-                iron_mass += dm;
-            } else {
-                granite_mass += dm;
+                const model_t* body = nullptr;
+                Real radius = 0.0_rt;
+                if (rt < target.mantle.radius()) {
+                    body = &target;
+                    radius = rt;
+                } else if (problem::binary && ri < impactor.mantle.radius()) {
+                    body = &impactor;
+                    radius = ri;
+                }
+
+                volume += weight;
+                if (body == nullptr) {
+                    const Real dm = weight * ambient_state[URHO];
+                    cell_mass += dm;
+                    granite_mass += dm;
+                    energy += weight * ambient_state[UEINT];
+                    continue;
+                }
+
+                const bool core = radius < body->core.radius();
+                const auto point = sample(core ? body->core : body->mantle, radius);
+                const Real dm = weight * point.rho;
+                if (core) {
+                    iron_mass += dm;
+                } else {
+                    granite_mass += dm;
+                }
+                cell_mass += dm;
+                xmom += dm * body->vx;
+                ymom += dm * body->vy;
+                energy += dm * (point.e + 0.5_rt * (body->vx * body->vx + body->vy * body->vy));
             }
-            volume += r;
-            cell_mass += dm;
-            momentum += dm * velocity;
-            energy += dm * (point.e + 0.5_rt * velocity * velocity);
         }
     }
 
     state(i,j,k,URHO) = cell_mass / volume;
-    state(i,j,k,UMX) = 0.0_rt;
-    state(i,j,k,UMY) = momentum / volume;
+    state(i,j,k,UMX) = xmom / volume;
+    state(i,j,k,UMY) = ymom / volume;
     state(i,j,k,UMZ) = 0.0_rt;
     state(i,j,k,UEDEN) = energy / volume;
-    state(i,j,k,UEINT) = (energy - 0.5_rt * momentum * momentum / cell_mass) / volume;
+    state(i,j,k,UEINT) = (energy - 0.5_rt * (xmom * xmom + ymom * ymom) / cell_mass) / volume;
     state(i,j,k,UTEMP) = temperature;
     state(i,j,k,UFS + Species::Iron - 1) = iron_mass / volume;
     state(i,j,k,UFS + Species::Granite - 1) = granite_mass / volume;

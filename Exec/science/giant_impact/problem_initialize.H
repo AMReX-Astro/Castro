@@ -13,23 +13,49 @@ void problem_initialize ()
         amrex::Abort("giant_impact requires nsub >= 1 and non-overlapping bodies");
     }
 
+    if (problem::impact_angle < 0.0_rt || problem::impact_angle > 90.0_rt) {
+        amrex::Abort("giant_impact requires an impact angle between 0 and 90 degrees");
+    }
+#if AMREX_SPACEDIM == 2
+    if (problem::impact_angle != 0.0_rt) {
+        amrex::Abort("Axisymmetric giant impacts must be head-on");
+    }
+#endif
+
     using namespace giant_impact;
+
+    // Center the gravity multipole expansion on the barycenter, including
+    // when the orbital plane is a symmetry boundary.
+    for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+        problem::center[d] = 0.0_rt;
+    }
 
     constexpr Real mass = 5.9722e27_rt;
     constexpr Real fraction = 0.1_rt;
     build_model(target, (1.0_rt - fraction) * mass);
-    target.z = 0.0_rt;
-    target.velocity = 0.0_rt;
+    target.y = 0.0_rt;
+    target.vx = 0.0_rt;
+    target.vy = 0.0_rt;
     if (problem::binary) {
         build_model(impactor, fraction * mass);
 
-        // Parabolic approach along the symmetry axis in the center-of-mass frame.
-        const Real separation = problem::separation * (target.mantle.radius() + impactor.mantle.radius());
+        // On a parabolic orbit v(r) = sqrt(2 G M / r). Conserve the
+        // specific angular momentum R v(R) sin(theta) from contact at R
+        // back to the initial separation. Choose angular momentum along +z.
+        const Real contact = target.mantle.radius() + impactor.mantle.radius();
+        const Real separation = problem::separation * contact;
         const Real speed = std::sqrt(2.0_rt * C::Gconst * mass / separation);
-        target.z = -fraction * separation;
-        impactor.z = (1.0_rt - fraction) * separation;
-        target.velocity = fraction * speed;
-        impactor.velocity = -(1.0_rt - fraction) * speed;
+        const Real theta = problem::impact_angle * M_PI / 180.0_rt;
+        const Real sin_initial = std::sin(theta) * std::sqrt(contact / separation);
+        const Real transverse = speed * sin_initial;
+        const Real inward = speed * std::sqrt(1.0_rt - sin_initial * sin_initial);
+
+        target.y = -fraction * separation;
+        impactor.y = (1.0_rt - fraction) * separation;
+        target.vx = fraction * transverse;
+        target.vy = fraction * inward;
+        impactor.vx = -(1.0_rt - fraction) * transverse;
+        impactor.vy = -(1.0_rt - fraction) * inward;
     }
 
     // Use the mantle composition outside both bodies.
