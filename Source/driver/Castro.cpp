@@ -79,8 +79,6 @@ BCRec        Castro::phys_bc;
 int          Castro::lastDtPlotLimited = 0;
 Real         Castro::lastDtBeforePlotLimiting = 0.0;
 
-params_t     Castro::params;
-
 Real         Castro::num_zones_advanced = 0.0;
 
 Vector<std::string> Castro::source_names;
@@ -521,16 +519,15 @@ Castro::read_params ()
 #endif
 
 #ifdef SPONGE
-    const auto& castro = params.castro;
-    if (castro.do_sponge == 1) {
-        if (castro.sponge_timescale <= 0.0) {
+    if (cp.do_sponge == 1) {
+        if (cp.sponge_timescale <= 0.0) {
             amrex::Error("If using the sponge, the sponge_timescale must be positive.");
         }
-        if (amrex::max(castro.sponge_upper_radius, castro.sponge_upper_density, castro.sponge_upper_pressure) < 0.0) {
+        if (amrex::max(cp.sponge_upper_radius, cp.sponge_upper_density, cp.sponge_upper_pressure) < 0.0) {
             amrex::Error("If using the sponge, at least one of the upper radius, density, "
                          "or pressure must be non-negative.");
         }
-        if (amrex::max(castro.sponge_lower_radius, castro.sponge_lower_density, castro.sponge_lower_pressure) < 0.0) {
+        if (amrex::max(cp.sponge_lower_radius, cp.sponge_lower_density, cp.sponge_lower_pressure) < 0.0) {
             amrex::Error("If using the sponge, at least one of the lower radius, density, "
                          "or pressure must be non-negative.");
         }
@@ -3719,7 +3716,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
         auto tag = tags[mfi].array();
 
         amrex::ParallelFor(bx,
-        [=, castro = params.castro.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+        [=, cp = cp.values()] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
             const Real* problo = geomdata.ProbLo();
             const Real* probhi = geomdata.ProbHi();
@@ -3745,7 +3742,7 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
                 max_dist_hi = amrex::max(max_dist_hi, std::abs(probhi[dim] - problem::center[dim]));
             }
 
-            if (r > castro.max_tagging_radius * amrex::max(max_dist_lo, max_dist_hi)) {
+            if (r > cp.max_tagging_radius * amrex::max(max_dist_lo, max_dist_hi)) {
                 tag(i,j,k) = TagBox::CLEAR;
             }
         });

@@ -116,9 +116,14 @@ def read_param_file(infile):
 
 def write_headers_and_source(params, out_directory, struct_name, without_castro_class):
 
-    owner = struct_name if without_castro_class else f"Castro::{struct_name}"
+    # Static members of Castro, keyed by the input file namespace.
+    members = {"castro": "cp", "gravity": "gp", "radiation": "rp",
+               "diffusion": "dp", "particles": "partp", "radsolve": "rsp"}
     for p in params:
-        p.nm_pre = f"{owner}.{p.namespace}."
+        if without_castro_class:
+            p.nm_pre = f"{struct_name}.{p.namespace}."
+        else:
+            p.nm_pre = f"Castro::{members[p.namespace]}."
 
     # find all the namespaces
     namespaces = sorted({q.namespace for q in params})
@@ -183,10 +188,12 @@ def write_headers_and_source(params, out_directory, struct_name, without_castro_
                 sf.write(f"static_assert(std::is_trivially_copyable_v<{nm}_values>);\n")
             sf.write("\n")
 
-    sf.write(f"struct {struct_name}_t {{\n")
-    for nm in namespaces:
-        sf.write(f"    {nm}_t {nm};\n")
-    sf.write("};\n\n")
+    # Standalone utilities have no Castro class to own the groups.
+    if without_castro_class:
+        sf.write(f"struct {struct_name}_t {{\n")
+        for nm in namespaces:
+            sf.write(f"    {nm}_t {nm};\n")
+        sf.write("};\n\n")
 
     sf.write("#endif\n")
     sf.close()

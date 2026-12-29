@@ -1172,7 +1172,12 @@ public:
 ///
 /// runtime parameters
 //
-    static params_t params;
+    inline static castro_t cp;
+    inline static gravity_t gp;
+    inline static radiation_t rp;
+    inline static diffusion_t dp;
+    inline static particles_t partp;
+    inline static radsolve_t rsp;
 
 
 protected:
