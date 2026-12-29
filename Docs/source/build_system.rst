@@ -264,6 +264,13 @@ This is the current build system process.
     mutable reference, pass a local value and use the setter to store
     the result. String getters and setters are host-only.
 
+  * Always include the parentheses when reading a parameter. For example,
+    ``if (castro::do_hydro)`` tests the address of a function and can
+    silently succeed when hydrodynamics is disabled. Use
+    ``if (castro::do_hydro())`` instead. The build checks qualified names
+    in application sources and headers before compilation. Run
+    ``make check_param_access`` to perform this check on its own.
+
   * Initialization copies each group of numeric parameters to the device
     once. A setter that changes a numeric value copies its group again.
     Call setters from the host control thread between kernel launches.

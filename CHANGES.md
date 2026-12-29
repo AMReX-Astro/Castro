@@ -3,7 +3,8 @@
 ## Unreleased
 
   * Use getters and host setters for all groups in `_cpp_parameters`. Numeric
-    getters read device storage in GPU kernels. Input names are unchanged
+    getters read device storage in GPU kernels. The build checks for missing
+    parentheses on qualified parameter names. Input names are unchanged
     (#2685, #3525).
 
   * Preserve Cartesian momentum and avoid a singular centrifugal source

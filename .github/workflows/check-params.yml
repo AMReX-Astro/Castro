@@ -33,3 +33,11 @@ jobs:
       - name: Run check-params
         run: |
           PYTHONPATH=external/Microphysics/util/build_scripts python .github/workflows/check_params.py .
+
+      - name: Check runtime parameter access
+        env:
+          PYTHONPATH: external/Microphysics/util/build_scripts
+        run: |
+          python .github/workflows/test_param_access.py
+          git ls-files -z '*.H' '*.h' '*.hh' '*.hpp' '*.inl' '*.cuh' '*.cpp' '*.cc' '*.cxx' '*.cu' |
+            xargs -0 python Source/driver/check_param_access.py
