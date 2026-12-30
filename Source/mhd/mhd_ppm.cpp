@@ -163,16 +163,19 @@ Castro::ppm_mhd(const Box& bx,
 
     }
 
-    // MHD Source Terms -- from the Miniati paper, Eq. 32 and 33
+    // MHD Source Terms -- from the Miniati paper, Eq. 32 and 33,
+    // with the gas-pressure source -(dp/de)_{rho,X}/rho * (u . B) * dB_n/dx_n
+    // (Gardiner & Stone 2005, Eq. 31; generalizes -(gamma - 1) to general EOS)
     Real smhd[NEIGN];
 
     smhd[IEIGN_RHO] = 0.0_rt;
     smhd[IEIGN_U] = q_zone(QMAGX) / q_zone(QRHO);
     smhd[IEIGN_V] = q_zone(QMAGY) / q_zone(QRHO);
     smhd[IEIGN_W] = q_zone(QMAGZ) / q_zone(QRHO);
-    smhd[IEIGN_P] = q_zone(QMAGX) * q_zone(QU) +
-                    q_zone(QMAGY) * q_zone(QV) +
-                    q_zone(QMAGZ) * q_zone(QW);
+    smhd[IEIGN_P] = -qaux(i,j,k,QDPDE_RHO) *
+                    (q_zone(QMAGX) * q_zone(QU) +
+                     q_zone(QMAGY) * q_zone(QV) +
+                     q_zone(QMAGZ) * q_zone(QW));
 
     if (idir == 0) {
       smhd[IEIGN_BT] = q_zone(QV);

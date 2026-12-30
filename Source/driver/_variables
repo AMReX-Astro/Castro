@@ -52,6 +52,7 @@
    gamma_c-gas            QGAMCG    None            1                   RADIATION
    sound-speed-gas        QCG       None            1                   RADIATION
    flux-limiter           QLAMS     None            NGROUPS             RADIATION
+   dpde-over-rho          QDPDE_RHO None            1                   MHD
 
 
 # godunov interface states

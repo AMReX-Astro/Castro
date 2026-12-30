@@ -202,6 +202,7 @@ void conservative_to_primitive(int i, int j, int k,
 
 #ifdef MHD
     q(QPTOT) = q(QPRES) + B_ener;
+    qaux(QDPDE_RHO) = eos_state.dpde * rhoinv;
 #endif
 
 #ifdef RADIATION
