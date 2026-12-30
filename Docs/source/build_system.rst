@@ -265,11 +265,12 @@ This is the current build system process.
     the result. String getters and setters are host-only.
 
   * Always include the parentheses when reading a parameter. For example,
-    ``if (castro::do_hydro)`` tests the address of a function and can
-    silently succeed when hydrodynamics is disabled. Use
-    ``if (castro::do_hydro())`` instead. The build checks qualified names
-    in application sources and headers before compilation. Run
-    ``make check_param_access`` to perform this check on its own.
+    use ``if (castro::do_hydro())``. Each getter has a deleted overload
+    so the compiler rejects accidental conversions to a function pointer,
+    including ``if (do_hydro)`` after ``using castro::do_hydro;``.
+    The build also checks qualified names in application sources and
+    headers before compilation. Run ``make check_param_access`` to perform
+    just this source check.
 
   * Initialization copies each group of numeric parameters to the device
     once. A setter that changes a numeric value copies its group again.

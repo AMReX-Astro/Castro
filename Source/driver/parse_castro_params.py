@@ -200,10 +200,15 @@ void publish ()
     def accessors(p):
         """Emit the public API and keep all mutable data in the source file."""
         var = p.cpp_var_name
+        # A lone function decays to a pointer, so "if (do_hydro)" is
+        # always true. An overload set needs a target signature instead,
+        # even after a using declaration or macro expansion.
+        qualifier = "" if p.dtype == "string" else "AMREX_GPU_HOST_DEVICE "
+        guard = f"{qualifier}void {var} (int) = delete;\n"
         if p.dtype == "string":
-            return (f"std::string const& {var} ();\n"
+            return (guard + f"std::string const& {var} ();\n"
                     f"void set_{var} (std::string const& value);\n")
-        return (f"AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE {p.get_cxx_decl()} {var} () noexcept "
+        return (guard + f"AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE {p.get_cxx_decl()} {var} () noexcept "
                 f"{{ return detail::values().{var}; }}\n"
                 f"void set_{var} ({p.get_cxx_decl()} value);\n")
 

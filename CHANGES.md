@@ -3,8 +3,8 @@
 ## Unreleased
 
   * Use getters and host setters for all groups in `_cpp_parameters`. Numeric
-    getters read device storage in GPU kernels. The build checks for missing
-    parentheses on qualified parameter names. Input names are unchanged
+    getters read device storage in GPU kernels. The compiler rejects bare getters
+    in conditions, including after a `using` declaration. Input names are unchanged
     (#2685, #3525).
 
   * Skip allocating the source predictor MultiFab when source term prediction
