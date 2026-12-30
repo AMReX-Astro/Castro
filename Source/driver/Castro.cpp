@@ -4286,8 +4286,11 @@ void
 Castro::create_source_predictor(Real dt)
 {
     BL_PROFILE("Castro::create_source_predictor()");
+    if (!source_term_predictor) {
+        return;
+    }
     source_predictor.setVal(0.0_rt, source_predictor.nGrow());
-    if (!source_term_predictor || !state[Source_Type].hasOldData()) {
+    if (!state[Source_Type].hasOldData()) {
         return;
     }
     const Real old_time = state[Source_Type].prevTime();

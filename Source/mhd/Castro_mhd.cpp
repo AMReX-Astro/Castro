@@ -189,7 +189,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           auto elix_src_q = srcQ.elixir();
 
           Array4<Real> const old_src_arr = old_source.array(mfi);
-          Array4<Real> const src_corr_arr = source_predictor.array(mfi);
+          Array4<Real> const src_corr_arr = castro::source_term_predictor ? source_predictor.array(mfi) : Array4<Real>{};
 
           ctoprim(bx_gc, time,
                   u_arr,
