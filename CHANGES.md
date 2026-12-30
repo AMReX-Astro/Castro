@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Specialize CTU transverse corrections on `castro.transverse_use_eos`
+    so the default kernels omit the EOS calculation (#3497).
+
   * Use getters and host setters for all groups in `_cpp_parameters`. Numeric
     getters read device storage in GPU kernels. The compiler rejects bare getters
     and setters in conditions, including after a `using` declaration. Input

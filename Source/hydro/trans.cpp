@@ -8,6 +8,8 @@
 
 using namespace amrex;
 
+using TransverseEOSOptions = amrex::TypeList<amrex::CompileTimeOptions<0, 1>>;
+
 // add the transverse flux difference in direction idir_t to the
 // interface states in direction idir_n
 
@@ -133,8 +135,8 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
         khi += d;
     }
 
-    amrex::ParallelFor(bx,
-    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    amrex::ParallelFor(TransverseEOSOptions{}, {castro::transverse_use_eos()}, bx,
+    [=] AMREX_GPU_DEVICE (int i, int j, int k, auto use_eos) noexcept
     {
 
         // We are handling the states at the interface of
@@ -440,7 +442,7 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
             // Pretend QREINT has been fixed
             // We can get pressure update via eos or using p-evolution equation
 
-            if (castro::transverse_use_eos()) {
+            if constexpr (use_eos.value) {
 
                 // With the EOS route:
                 eos_rep_t eos_state;
@@ -576,8 +578,8 @@ Castro::actual_trans_final(const Box& bx,  // NOLINT(readability-convert-member-
                            Real cdtdx_t1, Real cdtdx_t2)
 {
 
-    amrex::ParallelFor(bx,
-    [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    amrex::ParallelFor(TransverseEOSOptions{}, {castro::transverse_use_eos()}, bx,
+    [=] AMREX_GPU_DEVICE (int i, int j, int k, auto use_eos) noexcept
     {
 
         // the normal state
@@ -907,7 +909,7 @@ Castro::actual_trans_final(const Box& bx,  // NOLINT(readability-convert-member-
             // Pretend QREINT has been fixed
             // We can get pressure update via eos or using p-evolution equation
 
-            if (castro::transverse_use_eos()) {
+            if constexpr (use_eos.value) {
 
                 // With the EOS route:
                 eos_rep_t eos_state;
