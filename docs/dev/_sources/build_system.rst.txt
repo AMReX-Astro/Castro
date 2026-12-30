@@ -238,11 +238,53 @@ This is the current build system process.
 
   .. index:: parse_castro_params.py
 
-  * This writes the C++ header files that manage and read the runtime
-    parameters.  These file are output in
-    ``tmp_build_dir/castro_sources/``.
+  * The ``castro_params.H`` rule in ``Make.auto_source`` generates the
+    parameter headers and ``runtime_params.cpp`` in
+    ``tmp_build_dir/castro_sources/``. Input keys such as
+    ``castro.small_dens`` and ``gravity.const_grav`` are unchanged.
 
-  * The hook for this is in ``Make.auto_source`` in the rule for ``castro_params.H``
+  * Use the same numeric getters in host code, device functions and
+    problem hooks. Each namespace in ``_cpp_parameters`` has its own
+    header named ``<namespace>_params.H``. This applies to ``castro``,
+    ``gravity``, ``particles``, ``diffusion``, ``radiation`` and ``radsolve``.
+    For example, with gravity enabled:
+
+    .. code-block:: c++
+
+       amrex::ParallelFor(bx,
+       [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+       {
+           if (rho(i,j,k) > castro::small_dens()) {
+               accel(i,j,k) = gravity::const_grav();
+           }
+       });
+
+  * Change a parameter on the host with its setter, for example
+    ``castro::set_small_dens(new_floor)``. When a routine takes a
+    mutable reference, pass a local value and use the setter to store
+    the result. String getters and setters are host-only.
+
+  * Numeric getters return values. Even ``const auto& floor = castro::small_dens();``
+    keeps the value from that call. Call the getter again after a setter
+    to read the updated value. Store the result of ``std::min`` or ``std::max``
+    by value, for example ``auto floor = std::max(castro::small_dens(), rho);``.
+    A reference to the result can dangle if the function returns a reference
+    to the temporary getter value.
+
+  * Always include the parentheses when reading a parameter. For example,
+    use ``if (castro::do_hydro())``. Getters and setters have deleted
+    overloads so the compiler rejects accidental conversions to a function pointer,
+    including ``if (do_hydro)`` after ``using castro::do_hydro;``.
+    The build also checks qualified getter names in application sources and
+    headers before compilation. Run ``make check_param_access`` to perform
+    just this source check.
+
+  * Initialization copies each group of numeric parameters to the device
+    once. A setter that changes a numeric value copies its group again.
+    Call setters from the host control thread between kernel launches.
+    CUDA updates use the legacy null stream, which orders them with
+    AMReX's blocking streams. Callers using external nonblocking streams
+    must finish outstanding reads before changing a parameter.
 
 * Problem-specific runtime parameters are parsed by ``write_probdata.py``
 
