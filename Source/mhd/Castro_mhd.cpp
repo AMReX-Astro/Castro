@@ -11,11 +11,11 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
 {
       advance_status status {};
 
-      if (!do_hydro) {
+      if (!castro::do_hydro()) {
           return status;
       }
 
-      if (verbose && ParallelDescriptor::IOProcessor())
+      if (castro::verbose() && ParallelDescriptor::IOProcessor())
         std::cout << "... mhd ...!!! " << std::endl << std::endl;
 
       const auto dx = geom.CellSizeArray();
@@ -189,7 +189,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           auto elix_src_q = srcQ.elixir();
 
           Array4<Real> const old_src_arr = old_source.array(mfi);
-          Array4<Real> const src_corr_arr = castro::source_term_predictor ? source_predictor.array(mfi) : Array4<Real>{};
+          Array4<Real> const src_corr_arr = castro::source_term_predictor() ? source_predictor.array(mfi) : Array4<Real>{};
 
           ctoprim(bx_gc, time,
                   u_arr,
@@ -211,7 +211,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
           auto flatn_arr = flatn.array();
           auto elix_flatn = flatn.elixir();
 
-          if (use_flattening == 0) {
+          if (castro::use_flattening() == 0) {
             amrex::ParallelFor(bxi,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
@@ -257,7 +257,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
 
           for (int idir = 0; idir < AMREX_SPACEDIM; idir++) {
 
-            if (ppm_type == 0) {
+            if (castro::ppm_type() == 0) {
               plm(bxi, idir,
                   q_arr, qaux_arr, flatn_arr,
                   Bx_arr, By_arr, Bz_arr,
@@ -711,7 +711,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
             Array4<Real> fluxes_fab = (*fluxes[idir]).array(mfi);
             const int numcomp = NUM_STATE;
 
-            if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+            if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
 
               AMREX_HOST_DEVICE_FOR_4D(mfi.nodaltilebox(idir), numcomp, i, j, k, n,
               {
@@ -760,7 +760,7 @@ Castro::construct_ctu_mhd_source(Real time, Real dt)
     // Perform reflux (for non-subcycling advances).
 
     if (parent->subcyclingMode() == "None") {
-        if (do_reflux == 1) {
+        if (castro::do_reflux() == 1) {
             FluxRegCrseInit();
             FluxRegFineAdd();
         }

@@ -252,7 +252,7 @@ void establish_hse (Real& mass_want, Real& central_density_want, Real& radius,
 
     // Check to make sure the initial temperature makes sense.
 
-    if (temperature < castro::small_temp) {
+    if (temperature < castro::small_temp()) {
         amrex::Error("Error: WD central temperature is less than small_temp. Aborting.");
     }
 

@@ -88,18 +88,18 @@ Castro::rsrc(const Box& bx,
 
     Real SrE;
 
-    if (rot_source_type == 1 || rot_source_type == 2) {  // NOLINT(bugprone-branch-clone)
+    if (castro::rot_source_type() == 1 || castro::rot_source_type() == 2) {  // NOLINT(bugprone-branch-clone)
 
       SrE = uold(i,j,k,UMX) * rhoInv * Sr[0] +
             uold(i,j,k,UMY) * rhoInv * Sr[1] +
             uold(i,j,k,UMZ) * rhoInv * Sr[2];
 
-    } else if (rot_source_type == 3) {
+    } else if (castro::rot_source_type() == 3) {
 
       Real new_ke = 0.5_rt * (snew[UMX] * snew[UMX] + snew[UMY] * snew[UMY] + snew[UMZ] * snew[UMZ]) * rhoInv;
       SrE = new_ke - old_ke;
 
-    } else if (rot_source_type == 4) {
+    } else if (castro::rot_source_type() == 4) {
 
       // The conservative energy formulation does not strictly require
       // any energy source-term here, because it depends only on the
@@ -256,7 +256,7 @@ Castro::corrrsrc(const Box& bx,
       Srcorr[n] = 0.5_rt * (Sr_new[n] - Sr_old[n]);
     }
 
-    if (implicit_rotation_update == 1) {
+    if (castro::implicit_rotation_update() == 1) {
 
       // Coupled/implicit momentum update (wdmerger paper I; Section 2.4)
       // http://adsabs.harvard.edu/abs/2016ApJ...819...94K
@@ -341,13 +341,13 @@ Castro::corrrsrc(const Box& bx,
 
     Real SrEcorr;
 
-    if (rot_source_type == 1) {
+    if (castro::rot_source_type() == 1) {
 
       // If rot_source_type == 1, then we calculated SrEcorr before updating the velocities.
 
       SrEcorr = 0.5_rt * (SrE_new - SrE_old);
 
-    } else if (rot_source_type == 2) {
+    } else if (castro::rot_source_type() == 2) {
 
       // For this source type, we first update the momenta
       // before we calculate the energy source term.
@@ -368,7 +368,7 @@ Castro::corrrsrc(const Box& bx,
 
       SrEcorr = 0.5_rt * (SrE_new - SrE_old);
 
-    } else if (rot_source_type == 3) {
+    } else if (castro::rot_source_type() == 3) {
 
       // Instead of calculating the energy source term explicitly,
       // we simply update the kinetic energy.
@@ -376,7 +376,7 @@ Castro::corrrsrc(const Box& bx,
       Real new_ke = 0.5_rt * (snew[UMX] * snew[UMX] + snew[UMY] * snew[UMY] + snew[UMZ] * snew[UMZ]) * rhoninv;
       SrEcorr = new_ke - old_ke;
 
-    } else if (rot_source_type == 4) {
+    } else if (castro::rot_source_type() == 4) {
 
       // Conservative energy update
 

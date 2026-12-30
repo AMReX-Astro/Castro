@@ -55,7 +55,7 @@ void problem_initialize_state_data (int i, int j, int k,
     // inside the torus, so at that point we just use a low ambient
     // density instead.
 
-    Real rho_s = std::pow(C::Gconst * point_mass /
+    Real rho_s = std::pow(C::Gconst * castro::point_mass() /
                           ((1.0_rt + polytrope_index) * K_const * problem::density_maximum_radius), polytrope_index);
 
     // The axis is outside the torus and has ambient density.
@@ -82,7 +82,7 @@ void problem_initialize_state_data (int i, int j, int k,
     }
 
     GpuArray<Real, 3> vel = {0.0};
-    if (rho > problem::ambient_density && do_rotation == 0) {
+    if (rho > problem::ambient_density && castro::do_rotation() == 0) {
         cross_product(omega, loc, vel);
     }
 

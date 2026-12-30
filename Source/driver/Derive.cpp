@@ -597,7 +597,7 @@ extern "C"
         loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
 #endif
 
-        if (domain_is_plane_parallel) {
+        if (castro::domain_is_plane_parallel()) {
 #if AMREX_SPACEDIM == 2
           // the radial velocity is just the horizontal velocity
           der(i,j,k,0) = dat(i,j,k,1)/dat(i,j,k,0);
@@ -650,7 +650,7 @@ extern "C"
         loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
 #endif
 
-        if (domain_is_plane_parallel) {
+        if (castro::domain_is_plane_parallel()) {
 #if AMREX_SPACEDIM == 2
           // the circumferential velocity is just the out-of-plane velocity
           der(i,j,k,0) = dat(i,j,k,3)/dat(i,j,k,0);

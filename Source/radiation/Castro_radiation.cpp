@@ -11,7 +11,7 @@ using namespace amrex;
 void
 Castro::final_radiation_call (MultiFab& S_new, int iteration, int ncycle)
 {
-    if (do_radiation) {
+    if (castro::do_radiation()) {
 
         if (Radiation::pure_hydro) {
           Castro::computeTemp(S_new, state[State_Type].curTime(), S_new.nGrow());

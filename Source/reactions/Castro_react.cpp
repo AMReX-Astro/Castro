@@ -25,7 +25,7 @@ Castro::do_old_reactions (Real time, Real dt) {  // NOLINT(readability-convert-m
     MultiFab& R_old = get_old_data(Reactions_Type);
     MultiFab& R_new = get_new_data(Reactions_Type);
 
-    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    if (castro::time_integration_method() != SimplifiedSpectralDeferredCorrections) {
         // The result of the reactions is added directly to Sborder.
         burn_success = react_state(Sborder, R_old, time, 0.5 * dt, 0);
 
@@ -65,9 +65,9 @@ Castro::do_new_reactions (Real time, Real dt)
 #ifdef SIMPLIFIED_SDC
     MultiFab& R_old = get_old_data(Reactions_Type);
 
-    if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+    if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
 
-        if (do_react) {
+        if (castro::do_react()) {
 
             // Do the ODE integration to capture the reaction source terms.
 
@@ -103,7 +103,7 @@ Castro::do_new_reactions (Real time, Real dt)
 
 #else // SIMPLIFIED_SDC
 
-    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    if (castro::time_integration_method() != SimplifiedSpectralDeferredCorrections) {
 
         burn_success = react_state(S_new, R_new, time - 0.5 * dt, 0.5 * dt, 1);
 
@@ -139,7 +139,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     // Sanity check: should only be in here if we're doing CTU.
 
-    if (time_integration_method != CornerTransportUpwind) {
+    if (castro::time_integration_method() != CornerTransportUpwind) {
         amrex::Error("Strang reactions are only supported for the CTU advance.");
     }
 
@@ -149,7 +149,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     int burn_success = 1;
 
-    if (do_react != 1) {
+    if (castro::do_react() != 1) {
 
         // Ensure we always have valid data, even if we don't do the burn.
         r.setVal(0.0, r.nGrow());
@@ -171,7 +171,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     const int ng = s.nGrow();
 
-    if (verbose) {
+    if (castro::verbose()) {
         amrex::Print() << "... Entering burner on level " << level << " and doing half-timestep of burning." << std::endl << std::endl;
     }
 
@@ -202,7 +202,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
         auto U = s.array(mfi);
         auto reactions = r.array(mfi);
-        auto weights = params.castro.store_burn_weights ? burn_weights.array(mfi) : Array4<Real>{};
+        auto weights = castro::store_burn_weights() ? burn_weights.array(mfi) : Array4<Real>{};
         Array4<Real> empty_arr{};
         const auto& mask = mask_covered_zones ? mask_mf.array(mfi) : empty_arr;
 
@@ -242,7 +242,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
             // Don't burn on zones inside shock regions, if the relevant option is set.
 
 #ifdef SHOCK_VAR
-            if (U(i,j,k,USHK) > 0.0_rt && disable_shock_burning == 1) {
+            if (U(i,j,k,USHK) > 0.0_rt && castro::disable_shock_burning() == 1) {
                 do_burn = false;
             }
 #endif
@@ -270,7 +270,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
             burn_state.T_fixed = -1.e30_rt;
 
 #ifdef MODEL_PARSER
-            if (drive_initial_convection) {
+            if (castro::drive_initial_convection()) {
                 GpuArray<Real, 3> rr = {0.0_rt};
 
                 rr[0] = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
@@ -283,7 +283,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
                 Real dist;
 
-                if (domain_is_plane_parallel) {
+                if (castro::domain_is_plane_parallel()) {
                     dist = rr[AMREX_SPACEDIM-1];
                 } else {
                     dist = distance(geomdata, rr);
@@ -325,8 +325,8 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
             // Don't burn if we're outside of the relevant (rho, T) range.
 
-            if (burn_state.T < castro::react_T_min || burn_state.T > castro::react_T_max ||
-                burn_state.rho < castro::react_rho_min || burn_state.rho > castro::react_rho_max) {
+            if (burn_state.T < castro::react_T_min() || burn_state.T > castro::react_T_max() ||
+                burn_state.rho < castro::react_rho_min() || burn_state.rho > castro::react_rho_max()) {
                 do_burn = false;
             }
 
@@ -347,7 +347,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
                     reactions(i,j,k,0) = (U(i,j,k,URHO) * burn_state.e - U(i,j,k,UEINT)) / dt;
 
-                    if (store_omegadot == 1) {
+                    if (castro::store_omegadot() == 1) {
                         if (reactions.contains(i,j,k)) {
                             for (int n = 0; n < NumSpec; ++n) {
                                 reactions(i,j,k,1+n) = U(i,j,k,URHO) * (burn_state.xn[n] - U(i,j,k,UFS+n) * rhoInv) / dt;
@@ -360,7 +360,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
                         }
                     }
 
-                    if (store_burn_weights) {
+                    if (castro::store_burn_weights()) {
 
                         if (integrator_rp::jacobian == 1) {
                             weights(i,j,k,strang_half) = amrex::max(1.0_rt, static_cast<Real>(burn_state.n_rhs + 2 * burn_state.n_jac));
@@ -370,7 +370,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
                         }
                     }
 #ifdef NSE
-                    if (store_omegadot == 1) {
+                    if (castro::store_omegadot() == 1) {
                         reactions(i,j,k,NumSpec+NumAux+1) = burn_state.nse;
                     }
                     else {
@@ -433,7 +433,7 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     ParallelDescriptor::ReduceIntMin(burn_success);
 
-    if (print_update_diagnostics) {
+    if (castro::print_update_diagnostics()) {
 
         Real e_added = r.sum(0);
 
@@ -443,11 +443,11 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
 
     }
 
-    if (verbose) {
+    if (castro::verbose()) {
         amrex::Print() << "... Leaving burner on level " << level << " after completing half-timestep of burning." << std::endl << std::endl;
     }
 
-    if (verbose > 0)
+    if (castro::verbose() > 0)
     {
         const int IOProc   = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -495,13 +495,13 @@ Castro::react_state(Real time, Real dt)
 
     // Sanity check: should only be in here if we're doing simplified SDC.
 
-    if (time_integration_method != SimplifiedSpectralDeferredCorrections) {
+    if (castro::time_integration_method() != SimplifiedSpectralDeferredCorrections) {
         amrex::Error("This react_state interface is only supported for simplified SDC.");
     }
 
     const Real strt_time = ParallelDescriptor::second();
 
-    if (verbose) {
+    if (castro::verbose()) {
         amrex::Print() << "... Entering burner on level " << level << " and doing full timestep of burning." << std::endl << std::endl;
     }
 
@@ -558,7 +558,7 @@ Castro::react_state(Real time, Real dt)
 #endif
         auto I     = SDC_react.array(mfi);
         auto react_src = reactions.array(mfi);
-        auto weights = params.castro.store_burn_weights ? burn_weights.array(mfi) : Array4<Real>{};
+        auto weights = castro::store_burn_weights() ? burn_weights.array(mfi) : Array4<Real>{};
         Array4<Real> empty_arr{};
         const auto& mask = mask_covered_zones ? mask_mf.array(mfi) : empty_arr;
 
@@ -600,7 +600,7 @@ Castro::react_state(Real time, Real dt)
             // relevant option is set.
 
 #ifdef SHOCK_VAR
-            if (U_new(i,j,k,USHK) > 0.0_rt && disable_shock_burning == 1) {
+            if (U_new(i,j,k,USHK) > 0.0_rt && castro::disable_shock_burning() == 1) {
                 do_burn = false;
             }
 #endif
@@ -621,7 +621,7 @@ Castro::react_state(Real time, Real dt)
             burn_state.T_fixed = -1.e30_rt;
 
 #ifdef MODEL_PARSER
-            if (drive_initial_convection) {
+            if (castro::drive_initial_convection()) {
                 GpuArray<Real, 3> rr = {0.0_rt};
 
                 rr[0] = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
@@ -634,7 +634,7 @@ Castro::react_state(Real time, Real dt)
 
                 Real dist;
 
-                if (domain_is_plane_parallel) {
+                if (castro::domain_is_plane_parallel()) {
                     dist = rr[AMREX_SPACEDIM-1];
                 } else {
                     dist = distance(geomdata, rr);
@@ -647,8 +647,8 @@ Castro::react_state(Real time, Real dt)
 
             // Don't burn if we're outside of the relevant (rho, T) range.
 
-            if (U_old(i,j,k,UTEMP) < castro::react_T_min || U_old(i,j,k,UTEMP) > castro::react_T_max ||
-                U_old(i,j,k,URHO) < castro::react_rho_min || U_old(i,j,k,URHO) > castro::react_rho_max) {
+            if (U_old(i,j,k,UTEMP) < castro::react_T_min() || U_old(i,j,k,UTEMP) > castro::react_T_max() ||
+                U_old(i,j,k,URHO) < castro::react_rho_min() || U_old(i,j,k,URHO) > castro::react_rho_max()) {
                 do_burn = false;
             }
 
@@ -710,7 +710,7 @@ Castro::react_state(Real time, Real dt)
 #endif
 
             burn_state.sdc_iter = lsdc_iteration;
-            burn_state.num_sdc_iters = sdc_iters;
+            burn_state.num_sdc_iters = castro::sdc_iters();
 
             if (do_burn) {
                 burner(burn_state, dt);
@@ -746,7 +746,7 @@ Castro::react_state(Real time, Real dt)
                     // rho enuc
                     react_src(i,j,k,0) = (U_new(i,j,k,UEINT) - U_old(i,j,k,UEINT)) * dtInv - burn_state.ydot_a[SEINT];
 
-                    if (store_omegadot) {
+                    if (castro::store_omegadot()) {
                         // rho omegadot_k
                         for (int n = 0; n < NumSpec; ++n) {
                             react_src(i,j,k,1+n) = (U_new(i,j,k,UFS+n) - U_old(i,j,k,UFS+n)) * dtInv - burn_state.ydot_a[SFS+n];
@@ -761,7 +761,7 @@ Castro::react_state(Real time, Real dt)
 
                     // burn weights
 
-                    if (store_burn_weights) {
+                    if (castro::store_burn_weights()) {
 
                          if (integrator_rp::jacobian == 1) {
                              weights(i,j,k,lsdc_iteration) = amrex::max(1.0_rt, static_cast<Real>(burn_state.n_rhs + 2 * burn_state.n_jac));
@@ -771,7 +771,7 @@ Castro::react_state(Real time, Real dt)
                          }
                      }
 #ifdef NSE
-                    if (store_omegadot == 1) {
+                    if (castro::store_omegadot() == 1) {
                         react_src(i,j,k,NumSpec+NumAux+1) = burn_state.nse;
                     }
                     else {
@@ -800,7 +800,7 @@ Castro::react_state(Real time, Real dt)
             //
             // so I_q = (q^{n+1} - q*) / dt
 
-            if (castro::add_sdc_react_source_to_advection) {
+            if (castro::add_sdc_react_source_to_advection()) {
                 for (int n = 0; n < NQ; ++n) {
                     I(i,j,k,n) = (q_new(n) - q_noreact(n)) * dtInv;
                 }
@@ -845,7 +845,7 @@ Castro::react_state(Real time, Real dt)
     Real cur_time = get_state_data(Simplified_SDC_React_Type).curTime();
     AmrLevel::FillPatch(*this, SDC_react, SDC_react.nGrow(), cur_time, Simplified_SDC_React_Type, 0, SDC_react.nComp());
 
-    if (print_update_diagnostics) {
+    if (castro::print_update_diagnostics()) {
 
         Real e_added = reactions.sum(0);
 
@@ -854,7 +854,7 @@ Castro::react_state(Real time, Real dt)
 
     }
 
-    if (verbose) {
+    if (castro::verbose()) {
 
         amrex::Print() << "... Leaving burner on level " << level << " after completing full timestep of burning." << std::endl << std::endl;
 
@@ -892,13 +892,13 @@ Castro::valid_zones_to_burn(const MultiFab& State)
 
     // Check whether we are limiting on either rho or T.
 
-    bool limit_small_rho = react_rho_min >= small;
-    bool limit_large_rho = react_rho_max <= large;
+    bool limit_small_rho = castro::react_rho_min() >= small;
+    bool limit_large_rho = castro::react_rho_max() <= large;
 
     bool limit_rho = limit_small_rho || limit_large_rho;
 
-    bool limit_small_T = react_T_min >= small;
-    bool limit_large_T = react_T_max <= large;
+    bool limit_small_T = castro::react_T_min() >= small;
+    bool limit_large_T = castro::react_T_max() <= large;
 
     bool limit_T = limit_small_T || limit_large_T;
 
@@ -984,17 +984,17 @@ Castro::valid_zones_to_burn(const MultiFab& State)
     // and large respectively, so if the limiters
     // are not on, these checks will not be triggered.
 
-    if (largedens >= react_rho_min &&
-        smalldens <= react_rho_max &&
-        large_T >= react_T_min &&
-        small_T <= react_T_max) {
+    if (largedens >= castro::react_rho_min() &&
+        smalldens <= castro::react_rho_max() &&
+        large_T >= castro::react_T_min() &&
+        small_T <= castro::react_T_max()) {
         return true;
     }
 
     // If we got to this point, we did not survive the limiters,
     // so there are no zones to burn.
 
-    if (verbose > 1) {
+    if (castro::verbose() > 1) {
         amrex::Print() << "  No valid zones to burn, skipping react_state()." << std::endl;
     }
 

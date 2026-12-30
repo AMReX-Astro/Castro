@@ -61,7 +61,7 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,UMX) = 0.0_rt;
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
-    state(i,j,k,UTEMP) = small_temp;
+    state(i,j,k,UTEMP) = castro::small_temp();
 
 }
 
