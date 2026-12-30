@@ -78,7 +78,7 @@ Castro::do_advance_sdc (Real time,
         clean_state(S_new, cur_time, 0);
 
         const bool skip_initial_node = (m == 0 && sdc_iteration > 0);
-        if (do_hydro && !skip_initial_node) {
+        if (castro::do_hydro() && !skip_initial_node) {
             check_for_cfl_violation(S_new, dt);
         }
 
@@ -94,7 +94,7 @@ Castro::do_advance_sdc (Real time,
         // node, including the final node of the last iteration, where
         // we skip the advective term because the step is complete.
         if (!skip_initial_node &&
-            !(sdc_iteration == sdc_order+sdc_extra-1 && m == SDC_NODES-1)) {
+            !(sdc_iteration == castro::sdc_order()+castro::sdc_extra()-1 && m == SDC_NODES-1)) {
 
             // Construct the "old-time" sources from Sborder.  Since we are
             // working from Sborder, this will actually evaluate the sources
@@ -106,7 +106,7 @@ Castro::do_advance_sdc (Real time,
 #endif
 
             if (apply_sources()) {
-                if (sdc_order == 4) {
+                if (castro::sdc_order() == 4) {
                     // if we are 4th order, convert to cell-center Sborder -> Sborder_cc
                     // we'll use Sburn for this memory buffer at the moment
 
@@ -150,7 +150,7 @@ Castro::do_advance_sdc (Real time,
                 // update construction.  The only exception is if we are doing
                 // the well-balanced method in the reconstruction of the
                 // pressure.
-                if (sdc_order == 2 && use_pslope == 1) {
+                if (castro::sdc_order() == 2 && castro::use_pslope() == 1) {
                     AmrLevel::FillPatch(*this, old_source, old_source.nGrow(), prev_time, Source_Type, 0, NSRC);
                 }
             }
@@ -160,7 +160,7 @@ Castro::do_advance_sdc (Real time,
 
 
             // Construct the primitive variables.
-            if (sdc_order == 4) {
+            if (castro::sdc_order() == 4) {
                 cons_to_prim_fourth(time);
             } else {
                 cons_to_prim(time);
@@ -223,7 +223,7 @@ Castro::do_advance_sdc (Real time,
     // the final time node.  This means we can still use S_new as
     // "scratch" until we finally set it.
 
-    if (sdc_iteration != sdc_order+sdc_extra-1) {
+    if (sdc_iteration != castro::sdc_order()+castro::sdc_extra()-1) {
         // store A_old for the next SDC iteration -- don't need to do n=0,
         // since that is unchanged
         for (int n=1; n < SDC_NODES; n++) {
@@ -245,7 +245,7 @@ Castro::do_advance_sdc (Real time,
     }
 #endif
 
-    if (sdc_iteration == sdc_order+sdc_extra-1) {
+    if (sdc_iteration == castro::sdc_order()+castro::sdc_extra()-1) {
 
         // store the new solution
         MultiFab::Copy(S_new, *(k_new[SDC_NODES-1]), 0, 0, S_new.nComp(), 0);
@@ -284,7 +284,7 @@ Castro::do_advance_sdc (Real time,
     // this is done only for the plotfile
     MultiFab& R_new = get_new_data(Reactions_Type);
 
-    if (sdc_order == 4) {
+    if (castro::sdc_order() == 4) {
         // fill ghost cells on S_new -- we'll need these to convert to
         // centers
         // we'll use Sborder to expand the state, but we already cleared
@@ -303,7 +303,7 @@ Castro::do_advance_sdc (Real time,
         const Box& bx = mfi.tilebox();
         const Box& obx = mfi.growntilebox(1);
 
-        if (sdc_order == 4) {
+        if (castro::sdc_order() == 4) {
 
             // At this point, Sburn contains the cell-center reaction
             // source on one ghost-cell, since it was stored at the
@@ -341,7 +341,7 @@ Castro::do_advance_sdc (Real time,
 
     }
 
-    if (sdc_order == 4) {
+    if (castro::sdc_order() == 4) {
         Sborder.clear();
     }
 

@@ -37,11 +37,11 @@ void src_to_prim(int i, int j, int k, const Real dt,
     for (int n = 0; n < NSRC; n++) {
 
 #ifndef TRUE_SDC
-        if (time_integration_method == CornerTransportUpwind && source_term_predictor == 1) {
+        if (castro::time_integration_method() == CornerTransportUpwind && castro::source_term_predictor() == 1) {
             if (n == UMX || n == UMY || n == UMZ) {
                 srcU[n] += 0.5 * dt * src_corr(i,j,k,n);
             }
-        } else if (time_integration_method == SimplifiedSpectralDeferredCorrections  && source_term_predictor == 1) {
+        } else if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections  && castro::source_term_predictor() == 1) {
             srcU[n] += src_corr(i,j,k,n);
         }
 #endif
@@ -116,7 +116,7 @@ void conservative_to_primitive(int i, int j, int k,
         std::cout << ">>> Error: conservative_to_primitive " << i << " " << j << " " << k << std::endl;
         std::cout << ">>> ... negative density " << uin(i,j,k,URHO) << std::endl;
         amrex::Error("Error:: hydro::conservative_to_primitive()");
-    } else if (uin(i,j,k,URHO) < castro::small_dens) {
+    } else if (uin(i,j,k,URHO) < castro::small_dens()) {
         std::cout << std::endl;
         std::cout << ">>> Error: conservative_to_primitive " << i << " " << j << " " << k << std::endl;
         std::cout << ">>> ... small density " << uin(i,j,k,URHO) << std::endl;
@@ -155,7 +155,7 @@ void conservative_to_primitive(int i, int j, int k,
     const Real kineng = 0.5_rt * q(QRHO) * (q(QU) * q(QU) + q(QV) * q(QV) + q(QW) * q(QW));
     const Real rho_eint = uin(i,j,k,UEDEN) - kineng - B_ener;
 
-    if (rho_eint > castro::dual_energy_eta1 * uin(i,j,k,UEDEN)) {
+    if (rho_eint > castro::dual_energy_eta1() * uin(i,j,k,UEDEN)) {
         q(QREINT) = rho_eint * rhoinv;
     } else {
         q(QREINT) = uin(i,j,k,UEINT) * rhoinv;

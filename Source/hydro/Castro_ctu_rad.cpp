@@ -41,7 +41,7 @@ Castro::ctu_rad_consup(const Box& bx,
     for (int g = 0; g < NGROUPS; ++g) {
       dlognu[g] = radiation->dlognugroup[g];
     }
-    if (radiation::fspace_advection_type == 1) {
+    if (radiation::fspace_advection_type() == 1) {
       for (int g = 0; g < NGROUPS; g++) {
         Erscale[g] = dlognu[g];
       }
@@ -145,7 +145,7 @@ Castro::ctu_rad_consup(const Box& bx,
 
     U_new(i,j,k,UEDEN) = U_new(i,j,k,UEDEN) + dek;
 
-    if (!radiation::comoving) {
+    if (!radiation::comoving()) {
       // ! mixed-frame (single group only)
       Erout(i,j,k,0) = Erout(i,j,k,0) - dek;
     }
@@ -155,7 +155,7 @@ Castro::ctu_rad_consup(const Box& bx,
 
   // Add radiation source terms to rho*u, rhoE, and Er
 
-  if (radiation::comoving) {
+  if (radiation::comoving()) {
 
     ReduceOps<ReduceOpMax> reduce_op;
     ReduceData<Real> reduce_data(reduce_op);
@@ -238,7 +238,7 @@ Castro::ctu_rad_consup(const Box& bx,
         Real f2 = (3.0_rt * Eddf - 1.0_rt) * 0.5_rt;
         af[g] = -(f1*divu + f2*nnColonDotGu);
 
-        if (radiation::fspace_advection_type == 1) {
+        if (radiation::fspace_advection_type() == 1) {
           Real Eddfxp = Edd_factor(qx(i+1,j,k,GDLAMS+g));
           Real Eddfxm = Edd_factor(qx(i,j,k,GDLAMS+g));
 #if AMREX_SPACEDIM >= 2

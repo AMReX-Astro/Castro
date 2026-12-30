@@ -446,7 +446,7 @@ void Castro::ca_store_reaction_state(const Box& bx,
     // for R_store we use the indices defined in Castro_setup.cpp for
     // Reactions_Type
 
-    if (store_omegadot) {
+    if (castro::store_omegadot()) {
         amrex::ParallelFor(bx, NumSpec,
         [=] AMREX_GPU_DEVICE (int i, int j, int k, int n) noexcept
         {
