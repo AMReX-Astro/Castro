@@ -48,10 +48,10 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
         amrex::Real density;
         amrex::Real pressure;
 
-        amrex::Real profile = 1.0 - (eos_rp::eos_gamma - 1.0) / eos_rp::eos_gamma * model::profile(0).r(i) / model_params.scale_height;
+        amrex::Real profile = 1.0 - (eos_rp::eos_gamma() - 1.0) / eos_rp::eos_gamma() * model::profile(0).r(i) / model_params.scale_height;
 
         if (profile > 0.0) {
-            density = std::max(model_params.dens_base * std::pow(profile, 1.0/(eos_rp::eos_gamma - 1.0)),
+            density = std::max(model_params.dens_base * std::pow(profile, 1.0/(eos_rp::eos_gamma() - 1.0)),
                                problem::low_density_cutoff);
         } else {
             density = problem::low_density_cutoff;
@@ -63,7 +63,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
             pressure = model::profile(0).state(i-1, model::ipres);
         } else {
             pressure = pres_base *
-                std::pow(density / model_params.dens_base, eos_rp::eos_gamma);
+                std::pow(density / model_params.dens_base, eos_rp::eos_gamma());
         }
 
         // initial guess

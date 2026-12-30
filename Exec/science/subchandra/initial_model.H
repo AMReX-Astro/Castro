@@ -417,18 +417,18 @@ build_star(const model_t& model_params, const Real dx,
             layer_X += model::profile(0).state(i, model::ispec+model_params.in14);
         }
 
-        if (model_params.X_C12 > 0.0 && layer_X > 10.0 * network_rp::small_x) {
+        if (model_params.X_C12 > 0.0 && layer_X > 10.0 * network_rp::small_x()) {
             layer_X += model::profile(0).state(i, model::ispec+model_params.ic12);
         }
 
-        if (model_params.X_O16 > 0.0 && layer_X > 10.0 * network_rp::small_x) {
+        if (model_params.X_O16 > 0.0 && layer_X > 10.0 * network_rp::small_x()) {
             layer_X += model::profile(0).state(i, model::ispec+model_params.io16);
         }
 
         Real core_X{0.0};
         if ((model_params.X_C12 == 0.0 && model_params.X_O16 == 0.0) ||
             (model::profile(0).state(i, model::ispec+model_params.ihe4) <=
-             network_rp::small_x)) {
+             network_rp::small_x())) {
             core_X += model::profile(0).state(i, model::ispec+model_params.ic12) +
                       model::profile(0).state(i, model::ispec+model_params.io16) +
                       model::profile(0).state(i, model::ispec+model_params.ine20);

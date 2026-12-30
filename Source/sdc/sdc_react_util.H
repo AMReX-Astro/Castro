@@ -62,7 +62,7 @@ single_zone_react_source(burn_t& burn_state,
     burn_state.e = burn_state.y[SEINT] * rhoInv;
 
     for (int n = 0; n < NumSpec; ++n) {
-       burn_state.xn[n] = amrex::Clamp(burn_state.y[SFS+n] * rhoInv, small_x, 1.0_rt);
+       burn_state.xn[n] = amrex::Clamp(burn_state.y[SFS+n] * rhoInv, network_rp::small_x(), 1.0_rt);
     }
 
 #if NAUX_NET > 0
@@ -77,7 +77,7 @@ single_zone_react_source(burn_t& burn_state,
     eos(eos_input_re, burn_state);
 
     // eos_get_small_temp(&small_temp);
-    burn_state.T = amrex::Clamp(burn_state.T, castro::small_temp(), integrator_rp::MAX_TEMP);
+    burn_state.T = amrex::Clamp(burn_state.T, castro::small_temp(), integrator_rp::MAX_TEMP());
 
     Array1D<Real, 1, neqs> ydot;
 
@@ -130,7 +130,7 @@ single_zone_jac(burn_t& burn_state, const Real dt, T& Jac) {
     // Jac has the derivatives with respect to the native
     // network variables, X, e.  Note: the e derivative
 
-    if (integrator_rp::jacobian == 2) {
+    if (integrator_rp::jacobian() == 2) {
         // note the numerical Jacobian will be returned in terms of X
         // and will already have the corrections to convert into d/de
         // instead of d/dT

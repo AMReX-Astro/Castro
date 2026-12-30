@@ -44,8 +44,8 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // compute the ash state
 
-    Real rho_ash = problem::rho_fuel / (1.0_rt + 0.6_rt * specific_q_burn / e_fuel);
-    Real e_ash = e_fuel - p_fuel*(1.0_rt/rho_ash - 1.0_rt / problem::rho_fuel) + specific_q_burn;
+    Real rho_ash = problem::rho_fuel / (1.0_rt + 0.6_rt * network_rp::specific_q_burn() / e_fuel);
+    Real e_ash = e_fuel - p_fuel*(1.0_rt/rho_ash - 1.0_rt / problem::rho_fuel) + network_rp::specific_q_burn();
     Real xn_ash[NumSpec];
     for (int n = 0; n < NumSpec; n++) {
         xn_ash[n] = 0.0_rt;
