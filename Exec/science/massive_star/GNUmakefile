@@ -26,9 +26,9 @@ USE_MODEL_PARSER = TRUE
 EOS_DIR     := helmholtz
 
 # This sets the network directory in $(MICROPHYSICS_HOME)/networks
-NETWORK_DIR := aprox19
+NETWORK_DIR := network16
 
-INTEGRATOR_DIR := VODE
+INTEGRATOR_DIR := Rosenbrock
 
 MAX_NPTS_MODEL = 65536
 

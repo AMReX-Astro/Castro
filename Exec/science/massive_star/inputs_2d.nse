@@ -10,7 +10,7 @@ geometry.is_periodic = 0 0
 geometry.coord_sys = 1         # r-z coordinates
 
 geometry.prob_lo   =  0.    0.
-geometry.prob_hi   =  8.192e9  1.6384e10
+geometry.prob_hi   =  5.8e9 1.16e10
 
 amr.n_cell         = 1024 2048
 
@@ -93,7 +93,7 @@ castro.max_subcycles = 16
 
 # problem initialization
 
-problem.model_name =  "15m_500_sec.aprox19.hse.5.00km"
+problem.model_name =  "profile_collapse_in_5_minutes.network35.castro.hse.dx10.00km"
 
 problem.perturb_model = 1
 problem.velpert_amplitude = 5.e6
@@ -118,11 +118,12 @@ amr.refine.denerr.field_name = density
 # Microphysics
 
 integrator.rtol_spec = 1.e-5
-integrator.atol_spec = 1.e-5
+integrator.atol_spec = 1.e-9
 integrator.rtol_enuc = 1.e-5
 integrator.atol_enuc = 1.e-5
 
 integrator.jacobian = 1
+integrator.retry_swap_jacobian = 1
 
 network.rho_nse = 1.e7
 network.T_nse = 3.e9
@@ -132,7 +133,7 @@ network.O_nse = 1.0
 
 integrator.ode_max_steps = 500000
 
-network.small_x = 1.e-10
+network.small_x = 1.e-15
 
 network.nse_relax_factor = 0.9
 
@@ -141,6 +142,8 @@ network.nse_table_interp_linear = 0
 
 # disable jacobian caching in VODE
 integrator.use_jacobian_caching = 0
+
+integrator.species_failure_tolerance = 1.e-8
 
 # do we include weak rate neutrino losses in the energy?
 integrator.nse_include_enu_weak = 0
