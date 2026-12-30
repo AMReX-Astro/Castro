@@ -56,7 +56,7 @@ void problem_bc_fill(int i, int j, int k,
     // don't want to do this for interior/periodic boundaries
     // or for reflecting boundaries.
 
-    if (castro::fill_ambient_bc == 1) {
+    if (castro::fill_ambient_bc() == 1) {
 
         const int* domlo = geomdata.Domain().loVect();
         const int* domhi = geomdata.Domain().hiVect();

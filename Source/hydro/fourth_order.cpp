@@ -188,7 +188,7 @@ Castro::states(const Box& bx,
 
   if (idir == 0) {
 
-    if (limit_fourth_order == 0) {
+    if (castro::limit_fourth_order() == 0) {
 
       amrex::ParallelFor(bx,
       [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -356,7 +356,7 @@ Castro::states(const Box& bx,
 #if AMREX_SPACEDIM >= 2
   } else if (idir == 1) {
 
-    if (limit_fourth_order == 0) {
+    if (castro::limit_fourth_order() == 0) {
 
       amrex::ParallelFor(bx,
       [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -523,7 +523,7 @@ Castro::states(const Box& bx,
 #if AMREX_SPACEDIM == 3
   } else if (idir == 2) {
 
-    if (limit_fourth_order == 0) {
+    if (castro::limit_fourth_order() == 0) {
 
       amrex::ParallelFor(bx,
       [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept

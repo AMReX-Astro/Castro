@@ -22,7 +22,7 @@ Castro::construct_old_geom_source(MultiFab& source, const MultiFab& state_in, Re
       return;
   }
 
-  if (use_geom_source == 0) {
+  if (castro::use_geom_source() == 0) {
       return;
   }
 
@@ -43,7 +43,7 @@ Castro::construct_old_geom_source(MultiFab& source, const MultiFab& state_in, Re
 
   MultiFab::Saxpy(source, mult_factor, geom_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
 
-  if (verbose > 1)
+  if (castro::verbose() > 1)
   {
       const int IOProc = ParallelDescriptor::IOProcessorNumber();
       amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -79,7 +79,7 @@ Castro::construct_new_geom_source(MultiFab& source, const MultiFab& state_old,
       return;
   }
 
-  if (use_geom_source == 0) {
+  if (castro::use_geom_source() == 0) {
       return;
   }
 
@@ -117,7 +117,7 @@ Castro::construct_new_geom_source(MultiFab& source, const MultiFab& state_old,
 
   MultiFab::Saxpy(source, mult_factor, geom_src, 0, 0, source.nComp(), 0);   // NOLINT(readability-suspicious-call-argument)
 
-  if (verbose > 1)
+  if (castro::verbose() > 1)
   {
       const int IOProc   = ParallelDescriptor::IOProcessorNumber();
       Real      run_time = ParallelDescriptor::second() - strt_time;

@@ -32,7 +32,7 @@ void problem_initialize ()
         Real dpdr = (model::profile(0).state(i, model::ipres) -
                      model::profile(0).state(i-1, model::ipres)) / dr_model;
         Real rhog = 0.5_rt * (model::profile(0).state(i, model::idens) +
-                              model::profile(0).state(i-1, model::idens)) * gravity::const_grav;
+                              model::profile(0).state(i-1, model::idens)) * gravity::const_grav();
         Real hse_err = std::abs(dpdr - rhog);
 
         // only count the error if we have a non-zero gradient in the next cell
