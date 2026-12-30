@@ -26,7 +26,7 @@ USE_MODEL_PARSER = TRUE
 EOS_DIR     := helmholtz
 
 # This sets the network directory in $(MICROPHYSICS_HOME)/networks
-NETWORK_DIR := network16
+NETWORK_DIR := network35
 
 INTEGRATOR_DIR := Rosenbrock
 
