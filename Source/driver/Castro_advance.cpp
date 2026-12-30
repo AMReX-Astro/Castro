@@ -63,8 +63,10 @@ Castro::advance (Real time,
     // swaps it. This matters when several levels advance without subcycling.
     for (int lev = level; lev <= max_level_to_advance; ++lev) {
         auto& cs = getLevel(lev);
-        cs.source_predictor.define(cs.grids, cs.dmap, NSRC, NUM_GROW_SRC);
-        cs.create_source_predictor(dt);
+        if (castro::source_term_predictor) {
+            cs.source_predictor.define(cs.grids, cs.dmap, NSRC, NUM_GROW_SRC);
+            cs.create_source_predictor(dt);
+        }
     }
     for (int lev = level; lev <= max_level_to_advance; ++lev) {
         getLevel(lev).initialize_advance(time, dt, amr_iteration);
