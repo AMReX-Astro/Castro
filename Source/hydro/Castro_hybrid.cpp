@@ -20,7 +20,7 @@ Castro::construct_old_hybrid_source(MultiFab& source, MultiFab& state_old, Real 
 
     fill_hybrid_hydro_source(source, state_old, mult_factor);
 
-    if (verbose > 1)
+    if (castro::verbose() > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -63,7 +63,7 @@ Castro::construct_new_hybrid_source(MultiFab& source, MultiFab& state_old, Multi
 
     fill_hybrid_hydro_source(source, state_new, mult_factor);
 
-    if (verbose > 1)
+    if (castro::verbose() > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;

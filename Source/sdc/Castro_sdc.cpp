@@ -36,9 +36,9 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
 #ifdef REACTIONS
     // SDC_Source_Type is only defined for 4th order
     MultiFab tmp;
-    MultiFab& C_source = (sdc_order == 4) ? get_new_data(SDC_Source_Type) : tmp;
+    MultiFab& C_source = (castro::sdc_order() == 4) ? get_new_data(SDC_Source_Type) : tmp;
 
-    if (sdc_order == 4) {
+    if (castro::sdc_order() == 4) {
 
         // for 4th order reacting flow, we need to create the "source" C
         // as averages and then convert it to cell centers.  The cell-center
@@ -56,7 +56,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             Array4<const Real> const& R_old_1_arr = (R_old[1])->array(mfi);
             Array4<const Real> const& R_old_2_arr = (R_old[2])->array(mfi);
 
-            if (sdc_quadrature == 0) {
+            if (castro::sdc_quadrature() == 0) {
                 ca_sdc_compute_C4_lobatto(bx, dt_m, dt, A_new_arr, A_old_0_arr, A_old_1_arr,
                                           A_old_2_arr, R_old_0_arr, R_old_1_arr, R_old_2_arr,
                                           C_source_arr, m_start);
@@ -126,7 +126,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
         const Box& bx1 = mfi.growntilebox(1);
 
         // advection + reactions
-        if (sdc_order == 2) {
+        if (castro::sdc_order() == 2) {
 
             // second order SDC reaction update -- we don't care about
             // the difference between cell-centers and averages
@@ -142,7 +142,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
             Array4<const Real> const& R_old_0_arr = (R_old[0])->array(mfi);
             Array4<const Real> const& R_old_1_arr = (R_old[1])->array(mfi);
 
-            if (sdc_quadrature == 0) {
+            if (castro::sdc_quadrature() == 0) {
                 ca_sdc_compute_C2_lobatto(bx, dt_m, dt, A_new_arr, A_old_0_arr, A_old_1_arr,
                                           R_old_0_arr, R_old_1_arr, C2_arr, m_start);
             } else {
@@ -209,8 +209,8 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
                 // Reactions do not change density, so we can check both endpoints
                 // before the solve. Use averages consistently if centering fails.
                 const Real rho = U_center_arr(i,j,k,URHO);
-                if (rho < small_dens || rho + dt_m * C_center_arr(i,j,k,URHO) < small_dens ||
-                    U_new_center_arr(i,j,k,URHO) < small_dens) {
+                if (rho < castro::small_dens() || rho + dt_m * C_center_arr(i,j,k,URHO) < castro::small_dens() ||
+                    U_new_center_arr(i,j,k,URHO) < castro::small_dens()) {
                     for (int n = 0; n < NUM_STATE; ++n) {
                         U_center_arr(i,j,k,n) = U_avg(i,j,k,n);
                         C_center_arr(i,j,k,n) = C_source_arr(i,j,k,n);
@@ -259,9 +259,9 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
         Array4<const Real> const& A_old_1_arr = (A_old[1])->array(mfi);
 
         // pure advection
-        if (sdc_order == 2) {
+        if (castro::sdc_order() == 2) {
 
-            if (sdc_quadrature == 0) {
+            if (castro::sdc_quadrature() == 0) {
                 ca_sdc_update_advection_o2_lobatto(bx, dt_m, dt, k_new_m_start_arr,
                                                    k_new_m_end_arr,
                                                    A_new_arr, A_old_0_arr, A_old_1_arr,
@@ -278,7 +278,7 @@ Castro::do_sdc_update(int m_start, int m_end, Real dt)
 
         } else {
             Array4<const Real> const& A_old_2_arr = (A_old[2])->array(mfi);
-            if (sdc_quadrature == 0) {
+            if (castro::sdc_quadrature() == 0) {
                 ca_sdc_update_advection_o4_lobatto(bx, dt_m, dt, k_new_m_start_arr,
                                                    k_new_m_end_arr,
                                                    A_new_arr, A_old_0_arr, A_old_1_arr, A_old_2_arr,
@@ -316,7 +316,7 @@ Castro::construct_old_react_source(MultiFab& U_state,
     auto domain_lo = geom.Domain().loVect3d();
     auto domain_hi = geom.Domain().hiVect3d();
 
-    if (sdc_order == 4 && input_is_average)
+    if (castro::sdc_order() == 4 && input_is_average)
     {
         // we have cell-averages
         // Note: we cannot tile these operations
@@ -342,7 +342,7 @@ Castro::construct_old_react_source(MultiFab& U_state,
             amrex::ParallelFor(obx,
             [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
             {
-                if (U_center_arr(i,j,k,URHO) < small_dens) {
+                if (U_center_arr(i,j,k,URHO) < castro::small_dens()) {
                     for (int n = 0; n < NUM_STATE; ++n) {
                         U_center_arr(i,j,k,n) = U_avg(i,j,k,n);
                     }

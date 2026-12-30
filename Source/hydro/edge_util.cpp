@@ -17,12 +17,12 @@ Castro::reset_edge_state_thermo(const Box& bx,
 
         eos_rep_t eos_state;
 
-        if (transverse_reset_rhoe == 1) {
+        if (castro::transverse_reset_rhoe() == 1) {
             // if we are still negative, then we need to reset
             if (qedge(i,j,k,QREINT) < 0.0_rt) {
 
                 eos_state.rho = qedge(i,j,k,QRHO);
-                eos_state.T = small_temp;
+                eos_state.T = castro::small_temp();
                 for (int n = 0; n < NumSpec; ++n) {
                     eos_state.xn[n] = qedge(i,j,k,QFS+n);
                 }
@@ -39,10 +39,10 @@ Castro::reset_edge_state_thermo(const Box& bx,
             }
         }
 
-        if (transverse_use_eos == 1) {
+        if (castro::transverse_use_eos() == 1) {
             eos_state.rho = qedge(i,j,k,QRHO);
             eos_state.e   = qedge(i,j,k,QREINT) / qedge(i,j,k,QRHO);
-            eos_state.T   = small_temp;
+            eos_state.T   = castro::small_temp();
             for (int n = 0; n < NumSpec; ++n) {
                 eos_state.xn[n] = qedge(i,j,k,QFS+n);
             }
@@ -55,7 +55,7 @@ Castro::reset_edge_state_thermo(const Box& bx,
             eos(eos_input_re, eos_state);
 
             qedge(i,j,k,QREINT) = eos_state.e * eos_state.rho;
-            qedge(i,j,k,QPRES) = amrex::max(eos_state.p, small_pres);
+            qedge(i,j,k,QPRES) = amrex::max(eos_state.p, castro::small_pres());
         }
 
 #ifdef RADIATION

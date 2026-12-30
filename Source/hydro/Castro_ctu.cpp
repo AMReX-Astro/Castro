@@ -343,7 +343,7 @@ Castro::add_sdc_source_to_states(const Box& bx, const int idir, const Real dt,
             qleft(i,j,k,QREINT) += 0.5 * dt * sdc_src(i,j,k-1,QREINT);
         }
 
-        if (qleft(i,j,k,QPRES) < small_pres || qleft(i,j,k,QREINT) < small_dens * small_ener) {
+        if (qleft(i,j,k,QPRES) < castro::small_pres() || qleft(i,j,k,QREINT) < castro::small_dens() * castro::small_ener()) {
             qleft(i,j,k,QPRES) = p_old;
             qleft(i,j,k,QREINT) = rhoe_old;
         }
@@ -354,7 +354,7 @@ Castro::add_sdc_source_to_states(const Box& bx, const int idir, const Real dt,
         qright(i,j,k,QPRES) += 0.5 * dt * sdc_src(i,j,k,QPRES);
         qright(i,j,k,QREINT) += 0.5 * dt * sdc_src(i,j,k,QREINT);
 
-        if (qright(i,j,k,QPRES) < small_pres || qright(i,j,k,QREINT) < small_dens * small_ener) {
+        if (qright(i,j,k,QPRES) < castro::small_pres() || qright(i,j,k,QREINT) < castro::small_dens() * castro::small_ener()) {
             qright(i,j,k,QPRES) = p_old;
             qright(i,j,k,QREINT) = rhoe_old;
         }

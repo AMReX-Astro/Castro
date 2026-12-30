@@ -87,10 +87,10 @@ Castro::hlld(const Box& bx,
     }
 
     // check to not go lower than small_dens and small_press
-    qL(QRHO) = amrex::max(small_dens, qL(QRHO));
-    qR(QRHO) = amrex::max(small_dens, qR(QRHO));
-    qL(QPRES) = amrex::max(small_pres, qL(QPRES));
-    qR(QPRES) = amrex::max(small_pres, qR(QPRES));
+    qL(QRHO) = amrex::max(castro::small_dens(), qL(QRHO));
+    qR(QRHO) = amrex::max(castro::small_dens(), qR(QRHO));
+    qL(QPRES) = amrex::max(castro::small_pres(), qL(QPRES));
+    qR(QPRES) = amrex::max(castro::small_pres(), qR(QPRES));
 
     Array1D<Real, 0, NUM_STATE+2> uL;
     Real gam1_L;
@@ -192,8 +192,8 @@ Castro::hlld(const Box& bx,
 
     // Density eq.(43)
 
-    UsL(URHO) = amrex::max(small_dens, qL(QRHO) * ((sL - qL(QVELN)) / (sL - sM)));
-    UsR(URHO) = amrex::max(small_dens, qR(QRHO) * ((sR - qR(QVELN)) / (sR - sM)));
+    UsL(URHO) = amrex::max(castro::small_dens(), qL(QRHO) * ((sL - qL(QVELN)) / (sL - sM)));
+    UsR(URHO) = amrex::max(castro::small_dens(), qR(QRHO) * ((sR - qR(QVELN)) / (sR - sM)));
 
     // passive scalars in the star states
 
@@ -411,7 +411,7 @@ Castro::hlld(const Box& bx,
       Real dpmag = 0.5_rt *
         ((q(QMAGP1) - U(UMAGP1)) * (q(QMAGP1) + U(UMAGP1)) +
          (q(QMAGP2) - U(UMAGP2)) * (q(QMAGP2) + U(UMAGP2)));
-      return amrex::max(small_pres, q(QPRES) + dp + dpmag);
+      return amrex::max(castro::small_pres(), q(QPRES) + dp + dpmag);
     };
 
     // Solve the RP
