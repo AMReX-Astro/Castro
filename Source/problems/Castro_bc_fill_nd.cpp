@@ -4,6 +4,9 @@
 #include <Castro_bc_fill_nd.H>
 #include <Castro_generic_fill.H>
 #include <problem_bc_fill.H>
+#ifdef HYBRID_MOMENTUM
+#include <hybrid.H>
+#endif
 
 using namespace amrex;
 
@@ -49,7 +52,8 @@ void ca_statefill(Box const& bx, FArrayBox& data,
 
     // Fill ambient BCs.
 
-    ambient_fill(bx, data.array(dcomp), geom, bcr);
+    const auto state = data.array(dcomp);
+    ambient_fill(bx, state, geom, bcr);
 
     // Now we consider external BCs (HSE).  Note, if we are at a
     // corner where two (or three) faces want to do HSE, we may run
@@ -100,12 +104,10 @@ void ca_statefill(Box const& bx, FArrayBox& data,
 #endif
 
 #ifdef GRAVITY
-    hse_fill(bx, data.array(), geom, bcr, time);
+    hse_fill(bx, state, geom, bcr, time);
 #endif
 
     // Finally, override with problem-specific boundary conditions.
-
-    const auto state = data.array();
 
     // Copy BCs to an Array1D so they can be passed by value to the ParallelFor.
 
@@ -116,10 +118,31 @@ void ca_statefill(Box const& bx, FArrayBox& data,
 
     const auto geomdata = geom.data();
 
+#ifdef HYBRID_MOMENTUM
+    // Ignore periodic directions when testing whether a cell is outside
+    // the domain. For example, if x is periodic and y is reflecting,
+    // recompute hybrid momenta in the y ghost cells, including the
+    // x-y corners, but leave the x-only ghost cells unchanged.
+    Box domain = geom.Domain();
+    for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
+        if (geom.isPeriodic(dir)) {
+            domain.setRange(dir, bx.smallEnd(dir), bx.length(dir));
+        }
+    }
+#endif
+
     amrex::ParallelFor(bx,
     [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
         problem_bc_fill(i, j, k, state, time, bcs, geomdata);
+
+#ifdef HYBRID_MOMENTUM
+        // The radial direction and moment arm depend on the ghost cell's
+        // position. Project the Cartesian momenta after all BC overrides.
+        if (!domain.contains(IntVect(i, j, k))) {
+            set_hybrid_momentum(i, j, k, state, geomdata);
+        }
+#endif
     });
 }
 

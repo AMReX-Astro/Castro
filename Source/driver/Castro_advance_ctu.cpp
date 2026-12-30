@@ -236,7 +236,9 @@ Castro::retry_advance_ctu(Real dt, const advance_status& status)
             // So we zero out both source term correctors.
 
             if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
-                getLevel(lev).source_predictor.setVal(0.0, getLevel(lev).source_predictor.nGrow());
+                if (castro::source_term_predictor) {
+                    getLevel(lev).source_predictor.setVal(0.0, getLevel(lev).source_predictor.nGrow());
+                }
 
 #ifdef REACTIONS
                 MultiFab& SDC_react_new = getLevel(lev).get_new_data(Simplified_SDC_React_Type);

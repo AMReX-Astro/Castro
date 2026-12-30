@@ -37,6 +37,28 @@ void linear_to_hybrid(const GpuArray<Real, 3>& loc,
 }
 
 
+/// Project the Cartesian momenta at a cell center into the hybrid state.
+AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+void set_hybrid_momentum(int i, int j, int k, Array4<Real> const& state,
+                         GeometryData const& geomdata)
+{
+    GpuArray<Real, 3> loc;
+    position(i, j, k, geomdata, loc);
+
+    GpuArray<Real, 3> linear_mom;
+    for (int dir = 0; dir < 3; ++dir) {
+        loc[dir] -= problem::center[dir];
+        linear_mom[dir] = state(i,j,k,UMX+dir);
+    }
+
+    GpuArray<Real, 3> hybrid_mom;
+    linear_to_hybrid(loc, linear_mom, hybrid_mom);
+    for (int dir = 0; dir < 3; ++dir) {
+        state(i,j,k,UMR+dir) = hybrid_mom[dir];
+    }
+}
+
+
 ///
 /// Convert the hybrid / angular momentum back to linear momentum
 ///

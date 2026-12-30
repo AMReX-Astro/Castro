@@ -3751,6 +3751,9 @@ Gravity::actual_solve_with_mlmg (int crse_level, int fine_level,
         }
 
         mlmg.setNSolve(gravity::mlmg_nsolve);
+#ifdef AMREX_USE_GPU
+        mlmg.setNoGpuSync(gravity::mlmg_no_gpu_sync);
+#endif
         final_resnorm = mlmg.solve(phi, g_rhs, rel_eps, abs_eps);
 
         mlmg.getGradSolution(grad_phi);

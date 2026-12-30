@@ -50,11 +50,16 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
   const Real *dx = geom.CellSize();
 #endif
 
+  // Read the current iteration count before launching kernels. Retries
+  // can change sdc_iters from the value read at startup.
+  const bool simplified_sdc = time_integration_method == SimplifiedSpectralDeferredCorrections;
+  const bool add_fluxes = !simplified_sdc || sdc_iteration == sdc_iters - 1;
+
   MultiFab& S_new = get_new_data(State_Type);
 
 #ifdef REACTIONS
   MultiFab tmp_SDC_mf;
-  MultiFab& SDC_react_source = castro::time_integration_method == SimplifiedSpectralDeferredCorrections ?
+  MultiFab& SDC_react_source = simplified_sdc ?
                                get_new_data(Simplified_SDC_React_Type) : tmp_SDC_mf;
 #endif
 
@@ -97,7 +102,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
 
 #ifdef AMREX_USE_GPU
-   if (castro::hydro_memory_footprint_ratio > 0.0) {
+   if (params.castro.hydro_memory_footprint_ratio > 0.0) {
        // If we haven't done any tuning yet, set the tile size to an arbitrary
        // small value to start with.
 
@@ -277,7 +282,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       Array4<Real> const src_q_arr = src_q.array();
 
       Array4<Real> const old_src_arr = old_source.array(mfi);
-      Array4<Real> const src_corr_arr = source_predictor.array(mfi);
+      Array4<Real> const src_corr_arr = castro::source_term_predictor ? source_predictor.array(mfi) : Array4<Real>{};
 
       amrex::ParallelFor(qbx3,
       [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -285,7 +290,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
           hydro::src_to_prim(i, j, k, dt, U_old_arr, q_arr, old_src_arr, src_corr_arr, src_q_arr);
       });
 
-      if (hybrid_riemann == 1) {
+      if (params.castro.hybrid_riemann == 1) {
         shock(obx, q_arr, old_src_arr, shk_arr);
       }
       else {
@@ -331,7 +336,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
 #endif
 
-      if (ppm_type == 0) {
+      if (params.castro.ppm_type == 0) {
 
         ctu_plm_states(obx, bx,
                        U_old_arr, rho_inv_arr,
@@ -457,14 +462,14 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
 
 #ifdef REACTIONS
-      auto sdc_src_arr = castro::time_integration_method == SimplifiedSpectralDeferredCorrections ?
+      auto sdc_src_arr = simplified_sdc ?
                          SDC_react_source.array(mfi) : Array4<Real const>{};
 #endif
 
 #if AMREX_SPACEDIM == 1
 
 #ifdef REACTIONS
-      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+      if (simplified_sdc) {
           add_sdc_source_to_states(xbx, 0, dt,
                                    qxm_arr, qxp_arr, sdc_src_arr);
       }
@@ -586,7 +591,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       // solve the final Riemann problem axross the x-interfaces
 
 #ifdef REACTIONS
-      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+      if (simplified_sdc) {
           add_sdc_source_to_states(xbx, 0, dt,
                                    ql_arr, qr_arr, sdc_src_arr);
       }
@@ -625,7 +630,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       // solve the final Riemann problem axross the y-interfaces
 
 #ifdef REACTIONS
-      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+      if (simplified_sdc) {
           add_sdc_source_to_states(ybx, 1, dt,
                                    ql_arr, qr_arr, sdc_src_arr);
       }
@@ -907,7 +912,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                   hdtdy, hdtdz);
 
 #ifdef REACTIONS
-      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+      if (simplified_sdc) {
           add_sdc_source_to_states(xbx, 0, dt,
                                    ql_arr, qr_arr, sdc_src_arr);
       }
@@ -982,7 +987,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                   hdtdx, hdtdz);
 
 #ifdef REACTIONS
-      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+      if (simplified_sdc) {
           add_sdc_source_to_states(ybx, 1, dt,
                                    ql_arr, qr_arr, sdc_src_arr);
       }
@@ -1059,7 +1064,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                   hdtdx, hdtdy);
 
 #ifdef REACTIONS
-      if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
+      if (simplified_sdc) {
           add_sdc_source_to_states(zbx, 2, dt,
                                    ql_arr, qr_arr, sdc_src_arr);
       }
@@ -1113,7 +1118,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
           apply_av_rad(nbx, idir, div_arr, Erin_arr, rad_flux_arr);
 #endif
 
-          if (limit_fluxes_on_small_dens == 1) {
+          if (params.castro.limit_fluxes_on_small_dens == 1) {
               limit_hydro_fluxes_on_small_dens
                   (nbx, idir,
                    Sborder.array(mfi),
@@ -1235,15 +1240,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
             });
         }
 #endif
-        // Store the fluxes from this advance. For simplified SDC integration we
-        // only need to do this on the last iteration.
-
-        bool add_fluxes = true;
-
-        if (time_integration_method == SimplifiedSpectralDeferredCorrections &&
-            sdc_iteration != sdc_iters - 1) {
-            add_fluxes = false;
-        }
 
         if (add_fluxes) {
 
@@ -1299,7 +1295,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       } // idir loop
 
 #ifdef AMREX_USE_GPU
-      if (castro::hydro_memory_footprint_ratio > 0.0) {
+      if (params.castro.hydro_memory_footprint_ratio > 0.0) {
 
           if (hydro_tile_size_has_been_tuned == 0) {
 
@@ -1325,7 +1321,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
               maximum_tile_size[2] = amrex::max(maximum_tile_size[2], bx.bigEnd(2) - mfi.validbox().smallEnd(2) + 1);
 #endif
 
-              if (fab_size >= castro::hydro_memory_footprint_ratio * mf_size) {
+              if (fab_size >= params.castro.hydro_memory_footprint_ratio * mf_size) {
                   // If we reached the memory limit, set the tile size to the current
                   // maximum tile size.
                   Gpu::synchronize();
@@ -1350,7 +1346,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
               // If we have already tuned the parameter, then synchronize each time the
               // outstanding number of active bytes is larger than our ratio.
 
-              if (fab_size >= castro::hydro_memory_footprint_ratio * mf_size) {
+              if (fab_size >= params.castro.hydro_memory_footprint_ratio * mf_size) {
                   Gpu::synchronize();
 
                   // Reset the counter for the next sequence of tiles.
