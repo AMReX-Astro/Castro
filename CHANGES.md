@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Revert CTU transverse corrections that move a species mass fraction
+    outside the physical range [0, 1] (#3531).
+
   * Skip allocating the source predictor MultiFab when source term prediction
     is disabled (PR number pending).
 
