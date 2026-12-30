@@ -57,7 +57,7 @@ sdc_solve(const Real dt_m,
     int ierr;
     Real err_out;
 
-    if (sdc_solver == sdc_solvers::newton) {
+    if (castro::sdc_solver() == sdc_solvers::newton) {
         // We are going to assume we already have a good guess
         // for the solve in U_new and just pass the solve onto
         // the main Newton solve
@@ -67,11 +67,11 @@ sdc_solve(const Real dt_m,
         if (ierr != newton_status::success) {
             amrex::Abort("Newton subcycling failed in sdc_solve");
         }
-    } else if (sdc_solver == sdc_solvers::vode) {
+    } else if (castro::sdc_solver() == sdc_solvers::vode) {
         // Use VODE to do the solution
         sdc_vode_solve(dt_m, U_old, U_new, C, sdc_iteration);
 
-    } else if (sdc_solver == sdc_solvers::vode_and_newton) {
+    } else if (castro::sdc_solver() == sdc_solvers::vode_and_newton) {
         // If it is the first iteration, we will use VODE to
         // predict the solution. Otherwise, we will use Newton.
         if (sdc_iteration == 0) {
@@ -87,7 +87,7 @@ sdc_solve(const Real dt_m,
             amrex::Abort("Newton failure in sdc_solve");
         }
 
-    } else if (sdc_solver == sdc_solvers::hybrid_powell) {
+    } else if (castro::sdc_solver() == sdc_solvers::hybrid_powell) {
         powell::sdc_powell_solve(dt_m, U_old, U_new, C, sdc_iteration);
 
     } else {

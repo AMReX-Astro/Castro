@@ -87,7 +87,7 @@ generate_initial_model(const int nx, const Real xmin, const Real xmax,
 
     Real p = eos_state.p;
 
-    if (time_integration_method == 2 && sdc_order == 4) {
+    if (castro::time_integration_method() == 2 && castro::sdc_order() == 4) {
 
         // a fourth order accurate method
 
@@ -126,10 +126,10 @@ generate_initial_model(const int nx, const Real xmin, const Real xmax,
 
             Real s = entropy_fixed;
 
-            Real k1 = f(p, s, gravity::const_grav, rho, T, xn);
-            Real k2 = f(p + 0.5_rt * h * k1, s, gravity::const_grav, rho, T, xn);
-            Real k3 = f(p + 0.5_rt * h * k2, s, gravity::const_grav, rho, T, xn);
-            Real k4 = f(p + h * k3, s, gravity::const_grav, rho, T, xn);
+            Real k1 = f(p, s, gravity::const_grav(), rho, T, xn);
+            Real k2 = f(p + 0.5_rt * h * k1, s, gravity::const_grav(), rho, T, xn);
+            Real k3 = f(p + 0.5_rt * h * k2, s, gravity::const_grav(), rho, T, xn);
+            Real k4 = f(p + h * k3, s, gravity::const_grav(), rho, T, xn);
 
             Real pnew = p + (1.0_rt/6.0_rt) * h * (k1 + 2.0_rt * k2 + 2.0_rt * k3 + k4);
 
@@ -176,10 +176,10 @@ generate_initial_model(const int nx, const Real xmin, const Real xmax,
 
             Real s = entropy_fixed;
 
-            Real k1 = f(p, s, gravity::const_grav, rho, T, model_params.xn);
-            Real k2 = f(p + 0.5_rt * h * k1, s, gravity::const_grav, rho, T, model_params.xn);
-            Real k3 = f(p + 0.5_rt * h * k2, s, gravity::const_grav, rho, T, model_params.xn);
-            Real k4 = f(p + h * k3, s, gravity::const_grav, rho, T, model_params.xn);
+            Real k1 = f(p, s, gravity::const_grav(), rho, T, model_params.xn);
+            Real k2 = f(p + 0.5_rt * h * k1, s, gravity::const_grav(), rho, T, model_params.xn);
+            Real k3 = f(p + 0.5_rt * h * k2, s, gravity::const_grav(), rho, T, model_params.xn);
+            Real k4 = f(p + h * k3, s, gravity::const_grav(), rho, T, model_params.xn);
 
             Real pnew = p + (1.0_rt/6.0_rt) * h * (k1 + 2.0_rt*k2 + 2.0_rt*k3 + k4);
 
@@ -219,7 +219,7 @@ generate_initial_model(const int nx, const Real xmin, const Real xmax,
             if (i == ibase) {
                 model::profile(0).state(i, model::idens) = model_params.dens_base; // initial guess
                 model::profile(0).state(i, model::ipres) =
-                    p + 0.5_rt * dx * model_params.dens_base * gravity::const_grav;
+                    p + 0.5_rt * dx * model_params.dens_base * gravity::const_grav();
 
                 eos_t eos_state;
                 eos_state.rho = model::profile(0).state(i, model::idens);
@@ -250,7 +250,7 @@ generate_initial_model(const int nx, const Real xmin, const Real xmax,
                 for (int iter = 0; iter < MAX_ITER; iter++) {
 
                     p_want = model::profile(0).state(i-1, model::ipres) +
-                        dx * 0.5_rt * (dens_zone + model::profile(0).state(i-1, model::idens)) * gravity::const_grav;
+                        dx * 0.5_rt * (dens_zone + model::profile(0).state(i-1, model::idens)) * gravity::const_grav();
 
                     // use the EOS with constant entropy to find corrected state
 
@@ -306,7 +306,7 @@ generate_initial_model(const int nx, const Real xmin, const Real xmax,
             for (int iter = 0; iter < MAX_ITER; iter++) {
 
                 p_want = model::profile(0).state(i+1, model::ipres) -
-                    dx * 0.5_rt * (dens_zone + model::profile(0).state(i+1, model::idens)) * gravity::const_grav;
+                    dx * 0.5_rt * (dens_zone + model::profile(0).state(i+1, model::idens)) * gravity::const_grav();
 
                 // use the EOS with constant entropy to find corrected state
 

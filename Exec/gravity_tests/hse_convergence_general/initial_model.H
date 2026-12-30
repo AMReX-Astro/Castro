@@ -297,7 +297,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
                // HSE differencing
 
                p_want = model::profile(0).state(i-1, model::ipres) +
-                   dx * 0.5_rt * (dens_zone + model::profile(0).state(i-1, model::idens)) * gravity::const_grav;
+                   dx * 0.5_rt * (dens_zone + model::profile(0).state(i-1, model::idens)) * gravity::const_grav();
 
                if (isentropic) {
 
@@ -332,10 +332,10 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
                    Real A = p_want - pres_zone;
                    Real B = entropy_base - entropy;
 
-                   dtemp = ((dsd / (dpd - 0.5_rt * dx * gravity::const_grav)) * A - B) /
-                       (dsd * dpt / (dpd - 0.5_rt * dx * gravity::const_grav) - dst);
+                   dtemp = ((dsd / (dpd - 0.5_rt * dx * gravity::const_grav())) * A - B) /
+                       (dsd * dpt / (dpd - 0.5_rt * dx * gravity::const_grav()) - dst);
 
-                   drho = (A - dpt * dtemp) / (dpd - 0.5_rt * dx * gravity::const_grav);
+                   drho = (A - dpt * dtemp) / (dpd - 0.5_rt * dx * gravity::const_grav());
 
                    dens_zone = amrex::max(0.9_rt * dens_zone,
                                           amrex::min(dens_zone + drho, 1.1_rt * dens_zone));
@@ -384,7 +384,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
                    Real dpd = eos_state.dpdr;
 
-                   drho = (p_want - pres_zone) / (dpd - 0.5_rt * dx * gravity::const_grav);
+                   drho = (p_want - pres_zone) / (dpd - 0.5_rt * dx * gravity::const_grav());
 
                    dens_zone = amrex::max(0.9_rt * dens_zone,
                                           amrex::min(dens_zone + drho, 1.1_rt * dens_zone));
@@ -495,7 +495,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
             // HSE differencing
 
             p_want = model::profile(0).state(i+1, model::ipres) -
-                dx * 0.5_rt * (dens_zone + model::profile(0).state(i+1, model::idens)) * gravity::const_grav;
+                dx * 0.5_rt * (dens_zone + model::profile(0).state(i+1, model::idens)) * gravity::const_grav();
 
             // we will take the temperature already defined in gen_model_state
             // so we only need to zero:
@@ -516,7 +516,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
             Real A = p_want - pres_zone;
 
-            drho = A / (dpd + 0.5_rt * dx * gravity::const_grav);
+            drho = A / (dpd + 0.5_rt * dx * gravity::const_grav());
 
             dens_zone = amrex::max(0.9_rt * dens_zone,
                                    amrex::min(dens_zone + drho, 1.1_rt * dens_zone));

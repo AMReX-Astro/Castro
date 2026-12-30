@@ -173,7 +173,7 @@ Castro::restart (Amr&     papa,
     }
 
 #ifdef GRAVITY
-    if (use_point_mass && level == 0)
+    if (castro::use_point_mass() && level == 0)
     {
 
         // get the current value of the point mass
@@ -183,7 +183,9 @@ Castro::restart (Amr&     papa,
         PMFile.open(FullPathPMFile.c_str(), std::ios::in);
 
         if (PMFile.good()) {
-            PMFile >> point_mass;
+            amrex::Real value = castro::point_mass();
+            PMFile >> value;
+            castro::set_point_mass(value);
             PMFile.close();
         }
 
@@ -191,7 +193,7 @@ Castro::restart (Amr&     papa,
 #endif
 
 #ifdef ROTATION
-    if (do_rotation && level == 0)
+    if (castro::do_rotation() && level == 0)
     {
         // get current value of the rotation period
         std::ifstream RotationFile;
@@ -200,9 +202,11 @@ Castro::restart (Amr&     papa,
         RotationFile.open(FullPathRotationFile.c_str(), std::ios::in);
 
         if (RotationFile.is_open()) {
-            RotationFile >> castro::rotational_period;
+            amrex::Real value = castro::rotational_period();
+            RotationFile >> value;
+            castro::set_rotational_period(value);
             amrex::Print() << "  Based on the checkpoint, setting the rotational period to "
-                           << std::setprecision(7) << std::fixed << castro::rotational_period << " s.\n";
+                           << std::setprecision(7) << std::fixed << castro::rotational_period() << " s.\n";
             RotationFile.close();
         }
     }
@@ -217,29 +221,29 @@ Castro::restart (Amr&     papa,
         problem_restart(dir);
     }
 
-    if ( (grown_factor > 1) && (parent->maxLevel() < 1) )
+    if ( (castro::grown_factor() > 1) && (parent->maxLevel() < 1) )
     {
-       std::cout << "grown_factor is " << grown_factor << std::endl;
+       std::cout << "grown_factor is " << castro::grown_factor() << std::endl;
        std::cout << "max_level is " << parent->maxLevel() << std::endl;
        amrex::Error("Must have max_level > 0 if doing special restart with grown_factor");
     }
 
-    if (grown_factor > 1 && level == 0)
+    if (castro::grown_factor() > 1 && level == 0)
     {
-       if (verbose && ParallelDescriptor::IOProcessor()) {
-         std::cout << "Doing special restart with grown_factor " << grown_factor << std::endl;
+       if (castro::verbose() && ParallelDescriptor::IOProcessor()) {
+         std::cout << "Doing special restart with grown_factor " << castro::grown_factor() << std::endl;
        }
        MultiFab& S_new = get_new_data(State_Type);
 
        Box orig_domain;
-       if (star_at_center == 0) {
-          orig_domain = amrex::coarsen(geom.Domain(),grown_factor);
-       } else if (star_at_center == 1) {
+       if (castro::star_at_center() == 0) {
+          orig_domain = amrex::coarsen(geom.Domain(),castro::grown_factor());
+       } else if (castro::star_at_center() == 1) {
 
           Box domain(geom.Domain());
           int lo=0, hi=0;
           if (geom.IsRZ()) {
-             if (grown_factor != 2) {
+             if (castro::grown_factor() != 2) {
                 amrex::Abort("Must have grown_factor = 2");
              }
 
@@ -263,10 +267,10 @@ Castro::restart (Amr&     papa,
              for (int d = 0; d < AMREX_SPACEDIM; d++)
              {
                 int dlen =  domain.size()[d];
-                if (grown_factor == 2) {
+                if (castro::grown_factor() == 2) {
                    lo =   dlen/4    ;
                    hi = 3*dlen/4 - 1;
-                } else if (grown_factor == 3) {
+                } else if (castro::grown_factor() == 3) {
                    lo =   (dlen)/3    ;
                    hi = 2*(dlen)/3 - 1;
                 } else {
@@ -278,7 +282,7 @@ Castro::restart (Amr&     papa,
           }
        } else {
           if (ParallelDescriptor::IOProcessor()) {
-             std::cout << "... invalid value of star_at_center: " << star_at_center << std::endl;
+             std::cout << "... invalid value of star_at_center: " << castro::star_at_center() << std::endl;
           }
           amrex::Abort();
        }
@@ -309,16 +313,16 @@ Castro::restart (Amr&     papa,
        }
     }
 
-    if (grown_factor > 1 && level == 1) {
+    if (castro::grown_factor() > 1 && level == 1) {
       getLevel(0).avgDown();
     }
 
     // Special Restart with theta extension for Spherical 2D specifically
 #if AMREX_SPACEDIM == 2
-    if (old_theta_ncell > 0 && level == 0 && geom.Coord() == 2) {
-        if (verbose && ParallelDescriptor::IOProcessor()) {
+    if (castro::old_theta_ncell() > 0 && level == 0 && geom.Coord() == 2) {
+        if (castro::verbose() && ParallelDescriptor::IOProcessor()) {
             std::cout << "Doing special restart with extended theta domain "
-                      << "where the old level 0 domain has " << old_theta_ncell
+                      << "where the old level 0 domain has " << castro::old_theta_ncell()
                       << " cells along theta-dir" << std::endl;
         }
 
@@ -328,7 +332,7 @@ Castro::restart (Amr&     papa,
         // User should provide the old number of cells along theta-dir: theta_cell_old
         // Then the new upper index along theta dir is then theta_cell_old - 1
         Box orig_domain = geom.Domain();
-        orig_domain.setBig(1, old_theta_ncell-1);
+        orig_domain.setBig(1, castro::old_theta_ncell()-1);
 
         // Initialize data based on initial condition on grid
         for (MFIter mfi(S_new, TilingIfNotGPU()); mfi.isValid(); ++mfi) {
@@ -341,7 +345,7 @@ Castro::restart (Amr&     papa,
                 {
                     // The box might be partially outside of the original domain
                     // Only fill data for those that are out.
-                    if (j >= old_theta_ncell) {
+                    if (j >= castro::old_theta_ncell()) {
                         problem_initialize_state_data(i, j, k, s, geomdata);
                     }
                 });
@@ -351,7 +355,7 @@ Castro::restart (Amr&     papa,
 #endif
 
 #ifdef GRAVITY
-    if (do_grav && level == 0) {
+    if (castro::do_grav() && level == 0) {
        BL_ASSERT(gravity == nullptr);
        gravity = std::make_unique<Gravity>(parent, parent->finestLevel(), &phys_bc, URHO);
     }
@@ -365,7 +369,7 @@ Castro::restart (Amr&     papa,
 #endif
 
 #ifdef RADIATION
-    if (do_radiation) {
+    if (castro::do_radiation()) {
       if (radiation == nullptr) {
         // radiation is a static object, only alloc if not already there
         int rad_restart = 1; // disables quasi-steady initialization
@@ -380,7 +384,7 @@ Castro::restart (Amr&     papa,
 
     // If we want, we can restart the checkpoint at a new time.
 
-    if (reset_checkpoint_time > -1.e199) {
+    if (castro::reset_checkpoint_time() > -1.e199) {
 
         if (!parent->RegridOnRestart()) {
           amrex::Error("reset_checkpoint_time only makes sense when amr.regrid_on_restart=1");
@@ -390,25 +394,25 @@ Castro::restart (Amr&     papa,
         const Real prev_time = get_state_data(State_Type).prevTime();
         const Real dt = cur_time - prev_time;
 
-        parent->setStartTime(reset_checkpoint_time);
-        parent->setCumTime(reset_checkpoint_time);
+        parent->setStartTime(castro::reset_checkpoint_time());
+        parent->setCumTime(castro::reset_checkpoint_time());
 
         for (int n = 0; n < num_state_type; ++n) {
             StateData& cur_state = get_state_data(n);
-            cur_state.setOldTimeLevel(reset_checkpoint_time-dt);
-            cur_state.setNewTimeLevel(reset_checkpoint_time   );
+            cur_state.setOldTimeLevel(castro::reset_checkpoint_time()-dt);
+            cur_state.setNewTimeLevel(castro::reset_checkpoint_time()   );
         }
 
     }
 
-    if (reset_checkpoint_step > -1) {
+    if (castro::reset_checkpoint_step() > -1) {
 
         if (!parent->RegridOnRestart()) {
           amrex::Error("reset_checkpoint_step only makes sense when amr.regrid_on_restart=1");
         }
 
-        parent->setLevelSteps(level, reset_checkpoint_step);
-        parent->setLevelCount(level, reset_checkpoint_step);
+        parent->setLevelSteps(level, castro::reset_checkpoint_step());
+        parent->setLevelCount(level, castro::reset_checkpoint_step());
 
     }
 }
@@ -430,12 +434,12 @@ Castro::checkPoint(const std::string& dir,
 
   const Real io_start_time = ParallelDescriptor::second();
 
-  AmrLevel::checkPoint(dir, os, how, dump_old);
+  AmrLevel::checkPoint(dir, os, how, castro::dump_old());
 
   const Real io_time = ParallelDescriptor::second() - io_start_time;
 
 #ifdef RADIATION
-  if (do_radiation) {
+  if (castro::do_radiation()) {
     radiation->checkPoint(level, dir, os, how);
   }
 #endif
@@ -498,7 +502,7 @@ Castro::checkPoint(const std::string& dir,
         }
 
 #ifdef GRAVITY
-        if (use_point_mass) {
+        if (castro::use_point_mass()) {
 
             // store current value of the point mass
             std::ofstream PMFile;
@@ -506,7 +510,7 @@ Castro::checkPoint(const std::string& dir,
             FullPathPMFile += "/point_mass";
             PMFile.open(FullPathPMFile.c_str(), std::ios::out);
 
-            PMFile << std::setprecision(17) << point_mass << std::endl;
+            PMFile << std::setprecision(17) << castro::point_mass() << std::endl;
 
             PMFile.close();
 
@@ -514,7 +518,7 @@ Castro::checkPoint(const std::string& dir,
 #endif
 
 #ifdef ROTATION
-        if (do_rotation) {
+        if (castro::do_rotation()) {
             // store current value of the rotation period
             std::ofstream RotationFile;
             std::string FullPathRotationFile = dir;
@@ -524,7 +528,7 @@ Castro::checkPoint(const std::string& dir,
             RotationFile << std::scientific;
             RotationFile.precision(19);
 
-            RotationFile << std::setw(30) << castro::rotational_period << std::endl;
+            RotationFile << std::setw(30) << castro::rotational_period() << std::endl;
 
             RotationFile.close();
         }
@@ -562,7 +566,7 @@ Castro::setPlotVariables ()
   }
 
 #ifdef REACTIONS
-  if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+  if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
       for (int i = 0; i < desc_lst[Simplified_SDC_React_Type].nComp(); i++) {
           parent->deleteStatePlotVar(desc_lst[Simplified_SDC_React_Type].name(i));
       }
@@ -592,7 +596,7 @@ Castro::writeJobInfo (const std::string& dir, const Real io_time)
   jobInfoFile << " Castro Job Information\n";
   jobInfoFile << PrettyLine;
 
-  jobInfoFile << "job name: " << job_name << "\n\n";
+  jobInfoFile << "job name: " << castro::job_name() << "\n\n";
   jobInfoFile << "inputs file: " << inputs_name << "\n\n";
 
   jobInfoFile << "number of MPI processes: " << ParallelDescriptor::NProcs() << "\n";
@@ -1054,7 +1058,7 @@ Castro::plotFileOutput(const std::string& dir,
 
 #ifdef REACTIONS
 #ifndef TRUE_SDC
-    if (store_burn_weights) {
+    if (castro::store_burn_weights()) {
         n_data_items += static_cast<int>(Castro::burn_weight_names.size());
     }
 #endif
@@ -1102,7 +1106,7 @@ Castro::plotFileOutput(const std::string& dir,
 
 #ifdef REACTIONS
 #ifndef TRUE_SDC
-        if (store_burn_weights) {
+        if (castro::store_burn_weights()) {
             for (const auto& name: Castro::burn_weight_names) {
                 os << name << '\n';
             }
@@ -1145,7 +1149,7 @@ Castro::plotFileOutput(const std::string& dir,
         os << "0\n"; // Write bndry data.
 
 #ifdef RADIATION
-        if (do_radiation && Radiation::do_multigroup) {
+        if (castro::do_radiation() && Radiation::do_multigroup) {
           std::ofstream groupfile;
           std::string FullPathGroupFile = dir;
           FullPathGroupFile += "/RadiationGroups";
@@ -1242,7 +1246,7 @@ Castro::plotFileOutput(const std::string& dir,
 
 #ifdef REACTIONS
 #ifndef TRUE_SDC
-    if (store_burn_weights) {
+    if (castro::store_burn_weights()) {
         MultiFab::Copy(plotMF, getLevel(level).burn_weights, 0, cnt, static_cast<int>(Castro::burn_weight_names.size()), 0);
         cnt += static_cast<int>(Castro::burn_weight_names.size());  // NOLINT(clang-analyzer-deadcode.DeadStores)
     }
@@ -1270,7 +1274,7 @@ Castro::plotFileOutput(const std::string& dir,
     }
 
 #ifdef GRAVITY
-    if (use_point_mass && level == 0) {
+    if (castro::use_point_mass() && level == 0) {
 
         // store current value of the point mass
         std::ofstream PMFile;
@@ -1278,7 +1282,7 @@ Castro::plotFileOutput(const std::string& dir,
         FullPathPMFile += "/point_mass";
         PMFile.open(FullPathPMFile.c_str(), std::ios::out);
 
-        PMFile << std::setprecision(17) << point_mass << std::endl;
+        PMFile << std::setprecision(17) << castro::point_mass() << std::endl;
 
         PMFile.close();
 

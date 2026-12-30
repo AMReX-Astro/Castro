@@ -22,7 +22,7 @@ Castro::construct_old_thermo_source(MultiFab& source, MultiFab& state_in,
 
   MultiFab::Saxpy(source, mult_factor, thermo_src, 0, 0, source.nComp(), 0);  // NOLINT(readability-suspicious-call-argument)
 
-  if (verbose > 1)
+  if (castro::verbose() > 1)
   {
       const int IOProc   = ParallelDescriptor::IOProcessorNumber();
       Real      run_time = ParallelDescriptor::second() - strt_time;

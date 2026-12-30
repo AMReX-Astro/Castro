@@ -59,7 +59,7 @@ ppm_reconstruct(const amrex::Real* s,
                 const amrex::Real flatn, amrex::Real& sm, amrex::Real& sp) {
 
 
-    if (ppm_do_limiting) {
+    if (castro::ppm_do_limiting()) {
 
         // Compute van Leer slopes
 
@@ -201,7 +201,7 @@ ppm_reconstruct_pslope(const amrex::Real* rho, const amrex::Real* p, const amrex
                  p_m_hse < 0.0;
 
 
-    bool do_hse = !ptest && rho[i0] >= pslope_cutoff_density;
+    bool do_hse = !ptest && rho[i0] >= castro::pslope_cutoff_density();
 
     if (do_hse) {
 
@@ -234,7 +234,7 @@ ppm_reconstruct_pslope(const amrex::Real* rho, const amrex::Real* p, const amrex
     // if we are doing the full well-balanced method, then we
     // don't do this until after the characteristic tracing
 
-    if (do_hse && !castro::ppm_well_balanced) {
+    if (do_hse && !castro::ppm_well_balanced()) {
         sp += p_p_hse;
         sm += p_m_hse;
     }

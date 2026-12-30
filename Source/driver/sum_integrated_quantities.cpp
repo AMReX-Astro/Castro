@@ -59,7 +59,7 @@ SumTuple<N> level_sums (const MultiFab& state, const MultiFab& volume,
 void
 Castro::sum_integrated_quantities ()
 {
-    if (verbose <= 0) {
+    if (castro::verbose() <= 0) {
         return;
     }
 
@@ -269,7 +269,7 @@ Castro::sum_integrated_quantities ()
 
     }
 
-    if (verbose > 0)
+    if (castro::verbose() > 0)
     {
 
 #ifdef HYBRID_MOMENTUM
