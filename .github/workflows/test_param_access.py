@@ -58,11 +58,11 @@ auto n = gravity::lnum();
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
-class GeneratedGetterTest(unittest.TestCase):
+class GeneratedAccessorTest(unittest.TestCase):
     """Check C++ name lookup independently of the qualified-name scanner."""
 
-    def test_getter_conversions(self):
-        """Compile real generated getters with minimal CPU declarations for AMReX."""
+    def test_accessor_conversions(self):
+        """Compile generated accessors with minimal CPU declarations for AMReX."""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             subprocess.run([sys.executable, str(DRIVER / "parse_castro_params.py"),
@@ -83,6 +83,7 @@ class GeneratedGetterTest(unittest.TestCase):
                 source = """
 #include <castro_params.H>
 using castro::do_hydro;
+using castro::set_do_hydro;
 namespace params = castro;
 #define PARAM(name) castro::name
 void consume(bool);
@@ -97,13 +98,19 @@ if (do_hydro()) {}
 consume(params::do_hydro());
 auto floor = PARAM(small_dens)();
 auto name = params::job_name();
+set_do_hydro(do_hydro());
+params::set_small_dens(floor);
+PARAM(set_job_name)(name);
 """)
             self.assertEqual(result.returncode, 0, result.stderr)
             for body in ("if (do_hydro) {}",
                          "consume(params::do_hydro);",
                          "auto floor = PARAM(small_dens);",
                          "using namespace castro; if (job_name) {}",
-                         "auto ptr = &do_hydro;"):
+                         "auto ptr = &do_hydro;",
+                         "if (set_do_hydro) {}",
+                         "params::set_do_reflux(params::set_do_hydro);",
+                         "auto setter = PARAM(set_job_name);"):
                 with self.subTest(body=body):
                     self.assertNotEqual(compile_body(body).returncode, 0)
 

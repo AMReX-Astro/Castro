@@ -264,11 +264,18 @@ This is the current build system process.
     mutable reference, pass a local value and use the setter to store
     the result. String getters and setters are host-only.
 
+  * Numeric getters return values. Even ``const auto& floor = castro::small_dens();``
+    keeps the value from that call. Call the getter again after a setter
+    to read the updated value. Store the result of ``std::min`` or ``std::max``
+    by value, for example ``auto floor = std::max(castro::small_dens(), rho);``.
+    A reference to the result can dangle if the function returns a reference
+    to the temporary getter value.
+
   * Always include the parentheses when reading a parameter. For example,
-    use ``if (castro::do_hydro())``. Each getter has a deleted overload
-    so the compiler rejects accidental conversions to a function pointer,
+    use ``if (castro::do_hydro())``. Getters and setters have deleted
+    overloads so the compiler rejects accidental conversions to a function pointer,
     including ``if (do_hydro)`` after ``using castro::do_hydro;``.
-    The build also checks qualified names in application sources and
+    The build also checks qualified getter names in application sources and
     headers before compilation. Run ``make check_param_access`` to perform
     just this source check.
 

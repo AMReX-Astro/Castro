@@ -204,7 +204,8 @@ void publish ()
         # always true. An overload set needs a target signature instead,
         # even after a using declaration or macro expansion.
         qualifier = "" if p.dtype == "string" else "AMREX_GPU_HOST_DEVICE "
-        guard = f"{qualifier}void {var} (int) = delete;\n"
+        guard = (f"{qualifier}void {var} (int) = delete;\n"
+                 f"void set_{var} () = delete;\n")
         if p.dtype == "string":
             return (guard + f"std::string const& {var} ();\n"
                     f"void set_{var} (std::string const& value);\n")
