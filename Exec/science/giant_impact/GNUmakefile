@@ -9,14 +9,17 @@ USE_GRAV  = TRUE
 CASTRO_HOME ?= ../../..
 PROBLEM_DIR ?= ./
 
-EOS_DIR            := tillotson
+EOS_DIR            := rocky
 NETWORK_DIR        := general_null
-GENERAL_NET_INPUTS := $(abspath $(PROBLEM_DIR)/materials.net)
+NETWORK_INPUTS     := rocky.net
 
 Bpack := $(PROBLEM_DIR)/Make.package
 Blocs := $(PROBLEM_DIR)
 
 # Honor the floating-point traps enabled in the inputs file.
+ifeq ($(COMP),gnu)
+  XTRA_CXXFLAGS += -ftrapping-math
+endif
 ifeq ($(COMP),llvm)
   XTRA_CXXFLAGS += -ffp-exception-behavior=strict
 endif

@@ -11,8 +11,7 @@ constexpr int max_points = 4096;
 constexpr Real dr = 2.5e5_rt;
 constexpr Real temperature = 300.0_rt;
 
-// The smoothed pressure law approaches zero asymptotically. Stop at
-// a small positive pressure on the condensed branch (1 MPa).
+// Use a small positive pressure (1 MPa) to select the condensed surface.
 constexpr Real surface_pressure = 1.e7_rt;
 
 struct point_t {
@@ -42,7 +41,7 @@ AMREX_INLINE
 void solve_density (eos_t& state, Real pressure)
 {
     Real lo = 1.0_rt;
-    Real hi = 25.0_rt;
+    Real hi = EOSData::maxdens;
     for (int iter = 0; iter < 64; ++iter) {
         state.T = temperature;
         eos(eos_input_rt, state);
@@ -75,7 +74,7 @@ void build_layer (layer_t& layer, int species, Real core_mass,
     eos_t state{};
     state.xn[species] = 1.0_rt;
     state.rho = 10.0_rt;
-    const bool core = species == Species::Iron - 1;
+    const bool core = species == Species::Fesi - 1;
     layer.n = 0;
 
     while (layer.n < max_points) {
@@ -121,9 +120,9 @@ void build_model (model_t& body, Real desired_mass)
         Real pressure = central_pressure;
         Real mass = 0.0_rt;
         Real r = 0.0_rt;
-        build_layer(body.core, Species::Iron - 1, core_mass, r, mass, pressure);
+        build_layer(body.core, Species::Fesi - 1, core_mass, r, mass, pressure);
         if (pressure > surface_pressure) {
-            build_layer(body.mantle, Species::Granite - 1, core_mass, r, mass, pressure);
+            build_layer(body.mantle, Species::Fo - 1, core_mass, r, mass, pressure);
         }
         if (std::abs(mass - desired_mass) < 1.e-9_rt * desired_mass) {
             amrex::Print() << "Planet mass = " << mass << " g, radius = " << r

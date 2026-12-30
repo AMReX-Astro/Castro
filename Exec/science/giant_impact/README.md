@@ -2,13 +2,13 @@
 
 The default problem follows an oblique collision of two differentiated
 bodies in three dimensions. The target and impactor have 0.9 and 0.1 Earth
-masses, respectively. Each has a 30% iron core by mass and a granite
+masses, respectively. Each has a 30% Fe85Si15 core by mass and a forsterite
 mantle. The orbit is parabolic with a nominal impact angle of 45 degrees.
 The two-dimensional option models a head-on collision in cylindrical R-Z.
 
 ## Build and run
 
-Use a Microphysics checkout with the multi-material Tillotson EOS
+Use a Microphysics checkout with the rocky EOS and its bundled `rocky.net`
 ([Microphysics #2172](https://github.com/AMReX-Astro/Microphysics/pull/2172)).
 Set `MICROPHYSICS_HOME` to that checkout. From this directory, using
 GNU Make 4 and the default CPU build, run
@@ -19,8 +19,8 @@ make -j4
 ```
 
 For LLVM, use `make -j4 COMP=llvm` and `./Castro3d.llvm.ex inputs`.
-The executable builds the models at startup. The default run stops at
-2,800 s and writes plotfiles about every 700 s. Use separate output
+The executable builds the models at startup. The requested stop time is
+2,800 s with plot output every 700 s. Use separate output
 directories for different runs.
 
 | Input | Default | Meaning |
@@ -29,6 +29,24 @@ directories for different runs.
 | `problem.separation` | 2 | Initial center separation in units of the sum of the two radii. Use at least 1 and keep both bodies inside the domain. |
 | `problem.impact_angle` | 45 in 3D, 0 in 2D | Angle in degrees at nominal contact, from 0 (head-on) to 90 (grazing). |
 | `problem.nsub` | 4 | Number of quadrature samples along each cell direction. |
+
+## Current validation limits
+
+This setup is experimental. Both geometries initialize, but the cold
+surface is an unresolved problem for time evolution. At 300 K, a cell
+containing both condensed forsterite and vapor can have a very small
+saturation pressure and adiabatic sound speed. Characteristic tracing
+uses inverse powers of the sound speed. With the supplied inputs the
+axisymmetric calculation rejects the first step after the estimated CFL
+timestep collapses. Uniform meshes from 800 to 50 km exhibited the same
+failure. A 1600 km 3D test rejected invalid species fractions and an
+800 km 3D test trapped during the transverse update.
+
+To inspect a 2D initial model without advancing, build with `make -j4 DIM=2`
+and run `./Castro2d.gnu.ex inputs max_step=0`. For a single-level test
+at 100 km use `amr.max_level=0 "amr.n_cell=256 512"`. When running in a
+separate directory, link `rocky_tables.dat` from the build directory or
+set `eos.rocky_table_file` to its absolute path.
 
 ## Geometry and orbit
 
@@ -73,18 +91,21 @@ amr.max_level=2 amr.refine.rock.max_level=2 \
 
 ## Initial state
 
-`initial_model.H` integrates spherical hydrostatic balance at an auxiliary
+`initial_model.H` integrates spherical hydrostatic balance at a fixed
 temperature of 300 K. It adjusts the central pressure to match the desired
 mass and inverts the active EOS along the isotherm using the pressure
 derivative at fixed temperature. The nominal radial step is 2.5 km.
-The core ends at its prescribed mass. The mantle ends at 1 MPa because
-the smoothed Tillotson law has no sharp zero-pressure surface. This
+The core ends at its prescribed mass. A surface pressure of 1 MPa selects
+the condensed branch of the cold mantle isotherm. This
 numerical cutoff leaves a small pressure mismatch with the ambient medium.
 
 `problem_initialize_state_data.H` interpolates each layer separately and
 averages mass, momentum, total energy and species masses. Subcell
-weights are uniform in 3D and proportional to cylindrical radius in 2D. The material labels are advected through
-Castro's species mechanism. The dilute ambient granite starts at rest.
+weights are uniform in 3D and proportional to cylindrical radius in 2D.
+The material labels are advected through
+Castro's species mechanism. Mixed cells equilibrate at common temperature and
+pressure. The dilute ambient forsterite starts at rest at 300 K and
+2e-6 g/cm³, above the rocky density floor of 1e-6 g/cm³.
 It can mix with the mantle and ejecta. Clamping the ambient temperature
 can change the energy of dilute material.
 

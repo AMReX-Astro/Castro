@@ -46,8 +46,8 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
 
     Real volume = 0.0_rt;
     Real cell_mass = 0.0_rt;
-    Real iron_mass = 0.0_rt;
-    Real granite_mass = 0.0_rt;
+    Real core_mass = 0.0_rt;
+    Real mantle_mass = 0.0_rt;
     Real xmom = 0.0_rt;
     Real ymom = 0.0_rt;
     Real energy = 0.0_rt;
@@ -84,7 +84,7 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
                 if (body == nullptr) {
                     const Real dm = weight * ambient_state[URHO];
                     cell_mass += dm;
-                    granite_mass += dm;
+                    mantle_mass += dm;
                     energy += weight * ambient_state[UEINT];
                     continue;
                 }
@@ -93,9 +93,9 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
                 const auto point = sample(core ? body->core : body->mantle, radius);
                 const Real dm = weight * point.rho;
                 if (core) {
-                    iron_mass += dm;
+                    core_mass += dm;
                 } else {
-                    granite_mass += dm;
+                    mantle_mass += dm;
                 }
                 cell_mass += dm;
                 xmom += dm * body->vx;
@@ -112,8 +112,8 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     state(i,j,k,UEDEN) = energy / volume;
     state(i,j,k,UEINT) = (energy - 0.5_rt * (xmom * xmom + ymom * ymom) / cell_mass) / volume;
     state(i,j,k,UTEMP) = temperature;
-    state(i,j,k,UFS + Species::Iron - 1) = iron_mass / volume;
-    state(i,j,k,UFS + Species::Granite - 1) = granite_mass / volume;
+    state(i,j,k,UFS + Species::Fesi - 1) = core_mass / volume;
+    state(i,j,k,UFS + Species::Fo - 1) = mantle_mass / volume;
 }
 
 #endif

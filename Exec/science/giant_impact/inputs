@@ -49,12 +49,12 @@ castro.change_max = 1.1
 castro.limit_fluxes_on_small_dens = 1
 castro.lin_limit_state_interp = 1
 
-# Dilute granite at rest outside the bodies.
-castro.ambient_density = 1.e-8
+# Dilute forsterite at rest outside the bodies.
+castro.ambient_density = 2.e-6
 castro.ambient_temp = 300
 castro.clamp_ambient_temp = 1
-castro.small_temp = 1
-castro.small_dens = 1.e-12
+castro.small_temp = 250
+castro.small_dens = 1.e-6
 castro.small_pres = 10
 
 castro.do_grav = 1

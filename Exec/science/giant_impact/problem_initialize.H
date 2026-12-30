@@ -63,7 +63,7 @@ void problem_initialize ()
     eos_t s{};
     s.rho = a[URHO];
     s.T = a[UTEMP];
-    s.xn[Species::Granite - 1] = 1.0_rt;
+    s.xn[Species::Fo - 1] = 1.0_rt;
     eos(eos_input_rt, s);
     for (int n = 0; n < NumSpec; ++n) {
         a[UFS + n] = s.rho * s.xn[n];

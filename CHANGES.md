@@ -29,6 +29,9 @@
   * Avoid host reads of managed runtime parameters between GPU kernel
     launches in hydrodynamics and initialization (#2685, #3518).
 
+  * Use the rocky EOS for the giant impact problem and advect forsterite
+    and Fe85Si15 mass fractions (#3517, Microphysics #2172).
+
   * Check the CFL condition using each updated true SDC node, including
     the final state of the step (#3400, PR number pending).
 
