@@ -7,6 +7,9 @@
     parentheses on qualified parameter names. Input names are unchanged
     (#2685, #3525).
 
+  * Skip allocating the source predictor MultiFab when source term prediction
+    is disabled (PR number pending).
+
   * Preserve Cartesian momentum and avoid a singular centrifugal source
     in hybrid momentum cells centered on the rotation axis (PR number pending).
 
