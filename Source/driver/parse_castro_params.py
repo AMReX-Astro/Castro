@@ -114,7 +114,7 @@ def read_param_file(infile):
     return params
 
 
-def write_group(stream, fields, render):
+def write_group(stream, fields, render, *, blank_after_endif=False):
     """Keep the same preprocessor guards in each generated file."""
     for flag in sorted({p.ifdef for p in fields}, key=repr):
         if flag:
@@ -124,6 +124,8 @@ def write_group(stream, fields, render):
                 stream.write(render(p))
         if flag:
             stream.write("#endif\n")
+            if blank_after_endif:
+                stream.write("\n")
 
 
 def write_accessors(header, source, fields):
@@ -139,14 +141,19 @@ struct Values {
                     lambda p: f"    {p.get_cxx_decl()} {p.cpp_var_name};\n")
     header.write("""};
 
+/// Read-only reference to the host parameters. Setters update the underlying object.
 extern Values const& host;
+
+/// GPU kernels have read-only access to a separate copy. The host updates
+/// this copy after parsing and whenever a setter changes a value.
 #ifdef AMREX_USE_SYCL
 extern AMREX_DEVICE_GLOBAL_VARIABLE(Values, device);
 #elif defined(AMREX_USE_GPU)
 extern AMREX_GPU_CONSTANT Values device;
 #endif
 
-/// Select the host or device storage at compile time.
+/// The compiler selects the read-only reference returned to each getter.
+/// CPU code reads the host object and GPU code reads the device copy.
 AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
 Values const& values () noexcept
 {
@@ -211,7 +218,7 @@ void publish ()
                 f"        detail::current.{var} = value;\n"
                 "        detail::publish();\n    }\n}\n")
 
-    write_group(header, fields, accessors)
+    write_group(header, fields, accessors, blank_after_endif=True)
     write_group(source, fields, definitions)
 
 
@@ -225,9 +232,9 @@ def write_headers_and_source(params, out_directory):
             fields = [p for p in params if p.namespace == name]
             source.write(f"#include <{name}_params.H>\nnamespace {name} {{\n")
             with open(f"{out_directory}/{name}_params.H", "w", encoding="UTF-8") as header:
-                header.write(CWARNING)
                 guard = f"CASTRO_{name.upper()}_PARAMS_H"
                 header.write(f"#ifndef {guard}\n#define {guard}\n")
+                header.write(CWARNING)
                 header.write("#include <AMReX_REAL.H>\n#include <AMReX_Gpu.H>\n")
                 header.write("#include <string>\n")
                 header.write("#include <AMReX_ParmParse.H>\n")
