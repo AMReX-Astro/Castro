@@ -1,0 +1,17 @@
+p_0                real            0.1_rt        y
+rho_0              real            1.0_rt        y
+rhoe_0             real            1.0_rt        n
+T_0                real            1.0_rt        n
+
+B_0                real            1.0_rt        y
+amplitude          real            0.1_rt        y
+
+# wave vector in cycles per unit length
+k_x                real            1.0_rt        y
+k_y                real            1.0_rt        y
+k_z                real            0.0_rt        y
+
+# orthonormal basis along and transverse to the wave vector
+normal             real            0.0_rt        n       3
+t1                 real            0.0_rt        n       3
+t2                 real            0.0_rt        n       3

@@ -188,11 +188,6 @@ extern "C"
      const amrex::FArrayBox& datfab, const amrex::Geometry& geom,
      amrex::Real /*time*/, const int* /*bcrec*/, int /*level*/);
 
-  void ca_derdivb
-    (const amrex::Box& bx, amrex::FArrayBox& derfab, int dcomp, int /*ncomp*/,
-     const amrex::FArrayBox& datfab, const amrex::Geometry& geom,
-     amrex::Real /*time*/, const int* /*bcrec*/, int /*level*/);
-
 #endif
 
 #ifdef __cplusplus

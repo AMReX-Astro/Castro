@@ -10,7 +10,8 @@ bool
 okay_to_burn(const int i, const int j, const int k,
              Array4<const Real> const& state) {
 
-    if (state(i,j,k,UTEMP) < react_T_min || state(i,j,k,UTEMP) > react_T_max ||
+    if (!castro::do_react ||
+        state(i,j,k,UTEMP) < react_T_min || state(i,j,k,UTEMP) > react_T_max ||
         state(i,j,k,URHO) < react_rho_min || state(i,j,k,URHO) > react_rho_max) {
         return false;
     }
@@ -28,7 +29,8 @@ AMREX_GPU_HOST_DEVICE AMREX_INLINE
 bool
 okay_to_burn(GpuArray<Real, NUM_STATE> const& state) {
 
-    if (state[UTEMP] < react_T_min || state[UTEMP] > react_T_max ||
+    if (!castro::do_react ||
+        state[UTEMP] < react_T_min || state[UTEMP] > react_T_max ||
         state[URHO] < react_rho_min || state[URHO] > react_rho_max) {
         return false;
     }

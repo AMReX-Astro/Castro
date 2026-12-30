@@ -5,6 +5,11 @@ constexpr int UMAGX = NUM_STATE;
 constexpr int UMAGY = NUM_STATE+1;
 constexpr int UMAGZ = NUM_STATE+2;
 
+// Godunov state returned by the final HLLD solves for pressure work
+constexpr int MHD_GDUN = 0;
+constexpr int MHD_GDPRES = 1;
+constexpr int MHD_NGDNV = 2;
+
 constexpr int NEIGN = 7;
 
 constexpr int IEIGN_RHO = 0;

@@ -25,10 +25,9 @@ amrex::Real Edd_factor(Real lambda)
             f = 1.0_rt / 3.0_rt;
         }
         else if (radiation::limiter < 10) { // approximate LP, [123]
-            f = 0.5e0_rt * amrex::max(0.0_rt, (1.e0_rt - 3.e0_rt*  lambda)) +
-                std::sqrt(amrex::max(0.0_rt, (1.e0_rt - 3.e0_rt * lambda)) *
-                          (1.e0_rt + 5.e0_rt * lambda));
-            f = lambda + f * f;
+            const Real a = amrex::max(0.0_rt, 1.0_rt - 3.0_rt * lambda);
+            const Real lambda_R = 0.5_rt * (a + std::sqrt(a * (1.0_rt + 5.0_rt * lambda)));
+            f = lambda + lambda_R * lambda_R;
         }
         else if (radiation::limiter < 20) { // Bruenn, 1[123]
             f = 1.0e0_rt - 5.e0_rt * lambda + 9.e0_rt * lambda * lambda;

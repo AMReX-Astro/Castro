@@ -4,6 +4,9 @@ CEXE_headers += Castro_sources.H
 
 CEXE_sources += Castro_sources.cpp
 CEXE_sources += Castro_sponge.cpp
-CEXE_sources += Castro_thermo.cpp
 CEXE_sources += Castro_geom.cpp
 
+
+ifeq ($(USE_TRUE_SDC), TRUE)
+  CEXE_sources += Castro_thermo.cpp
+endif

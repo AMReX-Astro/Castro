@@ -20,6 +20,8 @@ void do_sdc_update(int m_start, int m_end, amrex::Real dt);
 ///    average back to cell-centers (consuming another ghosst cell).
 ///    This requires >= 2 ghost cells for U_state, which we assume
 ///    are valid.
+///    As a side effect, we overwrite Sburn with the cell-centered
+///    reaction rates, including one ghost cell, for plotfile output.
 ///
 ///  * If we come in with U_state representing cell centers
 ///    (input_is_average = false), then we just return R_source

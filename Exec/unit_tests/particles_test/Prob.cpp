@@ -10,6 +10,10 @@ using ParticleType = Particle<1, 1>;
 #ifdef DO_PROBLEM_POST_SIMULATION
 void Castro::problem_post_simulation(Vector<std::unique_ptr<AmrLevel> >& amr_level) {
 
+    if (!TracerPC) {
+        return;
+    }
+
     int nlevels = amr_level.size();
 
     Real err = -1.e30;

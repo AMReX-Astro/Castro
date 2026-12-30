@@ -362,8 +362,6 @@ Castro::apply_av(const Box& bx,
   const auto coord = geom.Coord();
   const auto problo = geom.ProbLoArray();
 
-  Real diff_coeff = difmag;
-
   amrex::ParallelFor(bx,
   [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
   {
@@ -385,7 +383,7 @@ Castro::apply_av(const Box& bx,
                             div(i,j+dg1,k) + div(i+1,j+dg1,k));
       }
 
-      div1 = diff_coeff * std::min(0.0_rt, div1);
+      div1 = difmag * std::min(0.0_rt, div1);
 
       for (int n = 0; n < NUM_STATE; ++n) {
 
@@ -429,8 +427,6 @@ Castro::apply_av_rad(const Box& bx,
 
   const auto dx = geom.CellSizeArray();
 
-  amrex::Real diff_coeff = difmag;
-
   int ngroups = Radiation::nGroups;
 
   amrex::ParallelFor(bx,
@@ -449,7 +445,7 @@ Castro::apply_av_rad(const Box& bx,
                             div(i,j+dg1,k) + div(i+1,j+dg1,k));
       }
 
-      div1 = diff_coeff * std::min(0.0_rt, div1);
+      div1 = difmag * std::min(0.0_rt, div1);
 
       for (int n = 0; n < ngroups; ++n) {
 
@@ -569,11 +565,11 @@ Castro::limit_hydro_fluxes_on_small_dens(const Box& bx,
     // so we set the target to be slightly larger than the real density floor
     // to avoid density resets.
 
-    Real density_floor = small_dens * density_floor_tolerance;
-
     amrex::ParallelFor(bx,
     [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
+        const Real density_floor = small_dens * density_floor_tolerance;
+
         // Grab the states on either side of the interface we are working with,
         // depending on which dimension we're currently calling this with.
 
@@ -648,14 +644,11 @@ Castro::limit_hydro_fluxes_on_small_dens(const Box& bx,
 
 void  // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 Castro::do_enforce_minimum_density(const Box& bx,
-                                   Array4<Real> const& state_arr,
-                                   const int verbose_warnings) {
+                                   Array4<Real> const& state_arr) {
 
 #ifdef HYBRID_MOMENTUM
   GeometryData geomdata = geom.data();
 #endif
-
-  amrex::ignore_unused(verbose_warnings);
 
   amrex::ParallelFor(bx,
   [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -664,8 +657,8 @@ Castro::do_enforce_minimum_density(const Box& bx,
     if (state_arr(i,j,k,URHO) < small_dens) {
 
 #ifndef AMREX_USE_GPU
-      if (verbose_warnings > 1 ||
-          (verbose_warnings > 0 && state_arr(i,j,k,URHO) > castro::retry_small_density_cutoff)) {
+      if (castro::verbose > 1 ||
+          (castro::verbose > 0 && state_arr(i,j,k,URHO) > castro::retry_small_density_cutoff)) {
         std::cout << " " << std::endl;
         if (state_arr(i,j,k,URHO) < 0.0_rt) {
           std::cout << ">>> RESETTING NEG.  DENSITY AT " << i << ", " << j << ", " << k << std::endl;
@@ -716,27 +709,7 @@ Castro::do_enforce_minimum_density(const Box& bx,
       state_arr(i,j,k,UEDEN) = state_arr(i,j,k,UEINT);
 
 #ifdef HYBRID_MOMENTUM
-      GpuArray<Real, 3> loc;
-
-      position(i, j, k, geomdata, loc);
-
-      for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-        loc[dir] -= problem::center[dir];
-      }
-
-      GpuArray<Real, 3> linear_mom;
-
-      for (int dir = 0; dir < 3; ++dir) {
-        linear_mom[dir] = state_arr(i,j,k,UMX+dir);
-      }
-
-      GpuArray<Real, 3> hybrid_mom;
-
-      linear_to_hybrid(loc, linear_mom, hybrid_mom);
-
-      for (int dir = 0; dir < 3; ++dir) {
-        state_arr(i,j,k,UMR+dir) = hybrid_mom[dir];
-      }
+      set_hybrid_momentum(i, j, k, state_arr, geomdata);
 #endif
     }
   });

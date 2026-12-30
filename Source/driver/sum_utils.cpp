@@ -481,13 +481,14 @@ Castro::gwstrain (Real time,
             // The operator is defined in Equation 6.7 of Blanchet et al. (1990):
             // STF(A^{ij}) = 1/2 A^{ij} + 1/2 A^{ji} - 1/3 delta^{ij} sum_{k} A^{kk}.
 
+            const Real trace_third = (dQtt(0,0) + dQtt(1,1) + dQtt(2,2)) / 3.0_rt;
             Array2D<Real, 0, 2, 0, 2> dQ;
 
             for (int l = 0; l < 3; ++l) {
                 for (int m = 0; m < 3; ++m) {
                     dQ(l,m) = 0.5_rt * dQtt(l,m) + 0.5_rt * dQtt(m,l);
                     if (l == m) {
-                        dQ(l,m) -= (1.0_rt / 3.0_rt) * dQtt(m,m);
+                        dQ(l,m) -= trace_third;
                     }
                 }
             }
