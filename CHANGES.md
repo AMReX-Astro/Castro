@@ -30,8 +30,9 @@
     launches in hydrodynamics and initialization (#2685, #3518).
 
   * Use the rocky EOS for the giant impact problem and advect forsterite
-    and Fe85Si15 mass fractions. Honor the specified pressure floor for cold
-    vapor on initialization and restart (#3517, Microphysics #2172).
+    and Fe85Si15 mass fractions. Enable a small thermal pressure term for
+    finite sound speed at three-phase equilibrium and honor the pressure
+    floor on initialization and restart (#3517, Microphysics #2172).
 
   * Check the CFL condition using each updated true SDC node, including
     the final state of the step (#3400, PR number pending).

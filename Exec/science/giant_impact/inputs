@@ -58,6 +58,9 @@ castro.small_dens = 1.e-6
 # Below the saturation pressure of either material at 250 K.
 castro.small_pres = 1.e-120
 
+# Give material in three-phase equilibrium a finite sound speed.
+eos.rocky_regularization = 5.e-4
+
 castro.do_grav = 1
 gravity.gravity_type = PoissonGrav
 gravity.max_multipole_order = 4

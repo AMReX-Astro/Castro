@@ -8,7 +8,7 @@ The two-dimensional option models a head-on collision in cylindrical R-Z.
 
 ## Build and run
 
-Use a Microphysics checkout with the rocky EOS and its bundled `rocky.net`
+Use a Microphysics checkout with `eos.rocky_regularization` and the bundled `rocky.net`
 ([Microphysics #2172](https://github.com/AMReX-Astro/Microphysics/pull/2172)).
 Set `MICROPHYSICS_HOME` to that checkout. From this directory, using
 GNU Make 4 and the default CPU build, run
@@ -30,15 +30,30 @@ directories for different runs.
 | `problem.impact_angle` | 45 in 3D, 0 in 2D | Angle in degrees at nominal contact, from 0 (head-on) to 90 (grazing). |
 | `problem.nsub` | 4 | Number of quadrature samples along each cell direction. |
 
+## Thermal pressure regularization
+
+The supplied inputs set `eos.rocky_regularization = 5.e-4` erg/(g K).
+Rocky adds a pressure of ρRT for every composition, where R is this
+coefficient. At fixed density and temperature the internal energy is
+unchanged. At three-phase equilibrium the sound speed becomes √(RT),
+about 1 cm/s at the forsterite triple point. This keeps the sound speed
+finite in Castro's characteristic tracing.
+
+The coefficient is a numerical choice. At the initial ambient density
+and temperature it adds only 3e-7 dyn/cm², which still dominates the
+cold saturation pressure. Check sensitivity to R when studying dilute
+ejecta. Keep R fixed across restarts. Set it to zero for a new run to
+recover rocky's unregularized default.
+
 ## Current validation limits
 
-This setup is experimental. Both geometries initialize, but the cold
-surface is an unresolved problem for time evolution. At 300 K, a cell
+This setup is experimental. Earlier tests without regularization exposed
+a problem at the cold surface. At 300 K, a cell
 containing both condensed forsterite and vapor can have a very small
 saturation pressure and adiabatic sound speed. Characteristic tracing
-uses inverse powers of the sound speed. With the supplied inputs the
-axisymmetric calculation rejects the first step after the estimated CFL
-timestep collapses. Uniform meshes from 800 to 50 km exhibited the same
+uses inverse powers of the sound speed. The unregularized
+axisymmetric calculation rejected the first step after the estimated CFL
+timestep collapsed. Uniform meshes from 800 to 50 km exhibited the same
 failure. A 1600 km 3D test rejected invalid species fractions and an
 800 km 3D test trapped during the transverse update.
 
@@ -110,7 +125,7 @@ It can mix with the mantle and ejecta. Clamping the ambient temperature
 can change the energy of dilute material.
 
 The default pressure floor is `1.e-120` dyn/cm². At the 250 K temperature
-floor, pure forsterite has a saturation pressure of about `2.9e-102`
+floor, unregularized pure forsterite has a saturation pressure of about `2.9e-102`
 dyn/cm². Castro's equal-mass mixture estimate of `4.6e-98` dyn/cm²
 would clip that pressure. On startup and restart this problem honors
 an explicit positive `castro.small_pres` from the inputs. This floor
