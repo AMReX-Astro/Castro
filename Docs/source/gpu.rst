@@ -50,9 +50,11 @@ back.  For an example, see the reduction done in  ``Gravity.cpp``.
 Runtime parameters
 ------------------
 
-The main exception for all data being on the GPUs all the time are the
-runtime parameters.  At the moment, these are allocated as managed
-memory and stored in global memory.  This is simply to make it easier
-to read them in and initialize them on the CPU at runtime.
+Castro and Microphysics runtime parameter getters read the host copy
+on the CPU and the device copy in kernels.  Use the host setters to
+change these parameters between launches.  Numeric parameters generated
+from ``_prob_params`` still use managed storage.
 
-
+The host setter ``ambient::set_ambient_state()`` copies the ambient state
+to the GPU.  ``model::set_profile()`` updates the device copy of the
+initial models and their point counts.

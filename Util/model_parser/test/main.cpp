@@ -1,6 +1,8 @@
 #include <iostream>
 
 #include <model_parser.H>
+#include <AMReX_GpuMemory.H>
+#include <AMReX_GpuLaunch.H>
 
 
 int main(int argc, char *argv[]) {
@@ -52,7 +54,7 @@ int main(int argc, char *argv[]) {
     std::cout << "value a r < 0 = " << interpolate(-1.0, model::idens) << std::endl;
 
     auto idx_hi_bnd = locate(4.1e9, 0);
-    AMREX_ALWAYS_ASSERT(idx_hi_bnd == model::npts-2);
+    AMREX_ALWAYS_ASSERT(idx_hi_bnd == model::npts()-2);
     std::cout << "value a r > r_max = " << interpolate(4.1e9, model::idens) << std::endl;
 
     // test if we interpolate to exactly a point in the model that we
@@ -66,4 +68,32 @@ int main(int argc, char *argv[]) {
 
     AMREX_ALWAYS_ASSERT(std::abs(dens_test - model::profile(0).state(idx_test, model::idens)) < 1.e-15_rt);
 
+    // Publish a shorter profile, then reuse the work buffer. Neither
+    // published profile should depend on its contents after set_profile.
+    static_assert(NUM_MODELS >= 2);
+    static model::initial_model_t work{};
+    work.reset(2);
+    work.r(0) = 0.0_rt;
+    work.r(1) = 1.0_rt;
+    work.state(0, model::idens) = 2.0_rt;
+    work.state(1, model::idens) = 4.0_rt;
+    model::set_profile(1, work);
+    work.reset(0);
+    AMREX_ALWAYS_ASSERT(model::npts(1) == 2 && model::npts() > idx_test);
+    AMREX_ALWAYS_ASSERT(interpolate(0.5_rt, model::idens, 1) == 3.0_rt);
+
+    // A kernel must see the same profiles and point counts as the host.
+    {
+        Gpu::DeviceScalar<GpuArray<Real, 2>> result;
+        auto* values = result.dataPtr();
+        amrex::ParallelFor(1, [=] AMREX_GPU_DEVICE (int) noexcept {
+            (*values)[0] = interpolate(r_test, model::idens);
+            (*values)[1] = interpolate(0.5_rt, model::idens, 1);
+        });
+        auto const densities = result.dataValue();
+        AMREX_ALWAYS_ASSERT(densities[0] == dens_test);
+        AMREX_ALWAYS_ASSERT(densities[1] == 3.0_rt);
+    }
+
+    amrex::Finalize();
 }

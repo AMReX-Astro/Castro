@@ -82,30 +82,32 @@ namespace model_string
 /// return the index into the model coordinate, loc, such that
 /// model::profile(model_index).r(loc) < r < model::profile(model_index).r(loc+1)
 /// if r < model::profile(model_index).r(0) then we return 0, likewise
-/// if r > model::profile(model_index).r(model::npts-2) then we return model::npt-2,
+/// if r > model::profile(model_index).r(model::npts(model_index)-2) then we return npts-2,
 /// since this will give us the interval [npts-2, npts-1] to interpolate in
 ///
 AMREX_INLINE AMREX_GPU_HOST_DEVICE
 int
 locate(const Real r, const int model_index) {
 
+    auto const& profile = model::profile(model_index);
+    int const npts = profile.npts;
     int loc;
 
-    if (r <= model::profile(model_index).r(0)) {
+    if (r <= profile.r(0)) {
        loc = 0;
 
-    } else if (r > model::profile(model_index).r(model::npts-2)) {
-       loc = model::npts-2;
+    } else if (r > profile.r(npts-2)) {
+       loc = npts-2;
 
     } else {
 
         int ilo = 0;
-        int ihi = model::npts-2;
+        int ihi = npts-2;
 
         while (ilo+1 != ihi) {
             int imid = (ilo + ihi) / 2;
 
-            if (r <= model::profile(model_index).r(imid)) {
+            if (r <= profile.r(imid)) {
                 ihi = imid;
             } else {
                 ilo = imid;
@@ -125,24 +127,25 @@ interpolate(const Real r, const int var_index, const int model_index=0) {
 
     // this gives us an index such that profile.r(id) < r < profile.r(id+1)
 
+    auto const& profile = model::profile(model_index);
     int id = locate(r, model_index);
 
     Real slope;
     Real interp;
 
-    slope = (model::profile(model_index).state(id+1, var_index) -
-             model::profile(model_index).state(id, var_index)) /
-        (model::profile(model_index).r(id+1) - model::profile(model_index).r(id));
-    interp = slope * (r - model::profile(model_index).r(id)) +
-        model::profile(model_index).state(id, var_index);
+    slope = (profile.state(id+1, var_index) -
+             profile.state(id, var_index)) /
+        (profile.r(id+1) - profile.r(id));
+    interp = slope * (r - profile.r(id)) +
+        profile.state(id, var_index);
 
     // safety check to make sure interp lies within the bounding points.  We don't
     // do this at the lower boundary, which usually corresponds to the center of the star.
-    if (r >= model::profile(model_index).r(0)) {
-        Real minvar = std::min(model::profile(model_index).state(id+1, var_index),
-                               model::profile(model_index).state(id, var_index));
-        Real maxvar = std::max(model::profile(model_index).state(id+1, var_index),
-                               model::profile(model_index).state(id, var_index));
+    if (r >= profile.r(0)) {
+        Real minvar = std::min(profile.state(id+1, var_index),
+                               profile.state(id, var_index));
+        Real maxvar = std::max(profile.state(id+1, var_index),
+                               profile.state(id, var_index));
         interp = amrex::Clamp(interp, minvar, maxvar);
     }
 
@@ -258,7 +261,8 @@ void establish_hse (Real& mass_want, Real& central_density_want, Real& radius,
 
     bool mass_converged = false;
 
-    model::initial_model_t& model = model::profile(model_index);
+    static model::initial_model_t model{};
+    model.reset(NPTS_MODEL);
 
     for (int mass_iter = 1; mass_iter <= max_mass_iter; ++mass_iter) {
 
@@ -353,8 +357,8 @@ void establish_hse (Real& mass_want, Real& central_density_want, Real& radius,
             for (int hse_iter = 1; hse_iter <= max_hse_iter; ++hse_iter) {
 
                 if (fluff) {
-                    model.state(i, model::idens) = ambient::ambient_state[URHO];
-                    eos_state.rho = ambient::ambient_state[URHO];
+                    model.state(i, model::idens) = ambient::ambient_state()[URHO];
+                    eos_state.rho = ambient::ambient_state()[URHO];
                     break;
                 }
 
@@ -376,7 +380,7 @@ void establish_hse (Real& mass_want, Real& central_density_want, Real& radius,
                                                                 1.1_rt * model.state(i, model::idens)));
                 eos_state.rho = model.state(i, model::idens);
 
-                if (model.state(i, model::idens) < ambient::ambient_state[URHO]) {
+                if (model.state(i, model::idens) < ambient::ambient_state()[URHO]) {
                     icutoff = i;
                     fluff = true;
                 }
@@ -461,8 +465,7 @@ void establish_hse (Real& mass_want, Real& central_density_want, Real& radius,
     central_density_want = model.state(0, model::idens);
     mass_want = mass;
 
-    model::initialized = true;
-    model::npts = NPTS_MODEL;
+    model::set_profile(model_index, model);
 }
 
 AMREX_INLINE
@@ -553,23 +556,25 @@ read_model_file(std::string& model_file, const int model_index=0) {
     amrex::Vector<Real> vars_stored;
     vars_stored.resize(nvars_model_file);
 
+    static model::initial_model_t profile{};
+    profile.reset(0);
     int i{0};
     while (getline(initial_model_file, line)) {
 
-        if (i > NPTS_MODEL) {
+        if (i >= NPTS_MODEL) {
             amrex::Error("Error: model has more than NPTS_MODEL points,  Increase MAX_NPTS_MODEL");
         }
 
         std::istringstream iss(line);
 
-        iss >> model::profile(model_index).r(i);
+        iss >> profile.r(i);
 
         for (int j = 0; j < nvars_model_file; j++) {
             iss >> vars_stored[j];
         }
 
         for (int j = 0; j < model::nvars; j++) {
-            model::profile(model_index).state(i,j) = 0.0_rt;
+            profile.state(i,j) = 0.0_rt;
         }
 
         // make sure that each of the variables we care about is found
@@ -593,29 +598,29 @@ read_model_file(std::string& model_file, const int model_index=0) {
             found_model = false;
 
             if (varnames_stored[j] == "density") {
-                model::profile(model_index).state(i,model::idens) = vars_stored[j];
+                profile.state(i,model::idens) = vars_stored[j];
                 found_model = true;
                 found_dens = true;
 
             } else if (varnames_stored[j] == "temperature") {
-                model::profile(model_index).state(i,model::itemp) = vars_stored[j];
+                profile.state(i,model::itemp) = vars_stored[j];
                 found_model = true;
                 found_temp = true;
 
             } else if (varnames_stored[j] == "pressure") {
-                model::profile(model_index).state(i,model::ipres) = vars_stored[j];
+                profile.state(i,model::ipres) = vars_stored[j];
                 found_model = true;
                 found_pres = true;
 
             } else if (varnames_stored[j] == "velocity") {
-                model::profile(model_index).state(i,model::ivelr) = vars_stored[j];
+                profile.state(i,model::ivelr) = vars_stored[j];
                 found_model = true;
                 found_velr = true;
 
             } else {
                 for (int comp = 0; comp < NumSpec; comp++) {
                     if (varnames_stored[j] == spec_names_cxx[comp]) {
-                        model::profile(model_index).state(i,model::ispec+comp) = vars_stored[j];
+                        profile.state(i,model::ispec+comp) = vars_stored[j];
                         found_model = true;
                         found_spec[comp] = true;
                         break;
@@ -625,7 +630,7 @@ read_model_file(std::string& model_file, const int model_index=0) {
                 if (!found_model) {
                     for (int comp = 0; comp < NumAux; comp++) {
                         if (varnames_stored[j] == aux_names_cxx[comp]) {
-                            model::profile(model_index).state(i,model::iaux+comp) = vars_stored[j];
+                            profile.state(i,model::iaux+comp) = vars_stored[j];
                             found_model = true;
                             found_aux[comp] = true;
                             break;
@@ -696,15 +701,14 @@ read_model_file(std::string& model_file, const int model_index=0) {
 
     }  // end of loop over lines in the model file
 
-    model::npts = i;
+    profile.npts = i;
+    model::set_profile(model_index, profile);
 
     amrex::Print() << Font::Bold << FGColor::Green
-                   << model::npts << " points found in the initial model"
+                   << profile.npts << " points found in the initial model"
                    << ResetDisplay << std::endl;
 
     initial_model_file.close();
-
-    model::initialized = true;
 }
 
 

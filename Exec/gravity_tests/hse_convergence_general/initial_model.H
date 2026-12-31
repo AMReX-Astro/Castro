@@ -97,27 +97,19 @@ void
 generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
                        const model_t model_params)
 {
-
+    static model::initial_model_t initial_model{};
 
     // Create a 1-d uniform grid that is identical to the mesh that we are
     // mapping onto, and then we want to force it into HSE on that mesh.
 
-    // we actually require that the number of points is the same for each
-    // model, so we'll just set it each time
-
-    model::npts = npts_model;
-    model::initialized = true;
-
-    if (npts_model > NPTS_MODEL) {
-        amrex::Error("Error: model has more than NPTS_MODEL points,  Increase MAX_NPTS_MODEL");
-    }
+    initial_model.reset(npts_model);
 
     // create the grid -- cell centers
 
     Real dx = (xmax - xmin) / npts_model;
 
     for (int i = 0; i < npts_model; i++) {
-        model::profile(0).r(i) =
+        initial_model.r(i) =
             xmin + (static_cast<Real>(i) + 0.5_rt) * dx;
     }
 
@@ -126,7 +118,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
     int index_base = -1;
     for (int i = 0; i < npts_model; i++) {
-        if (model::profile(0).r(i) >= xmin + model_params.H_star) {
+        if (initial_model.r(i) >= xmin + model_params.H_star) {
             index_base = i+1;
             break;
         }
@@ -161,13 +153,13 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
     for (int i = 0; i < npts_model; i++) {
 
-        Real xc = model::profile(0).r(i) -
+        Real xc = initial_model.r(i) -
             (xmin + model_params.H_star) - 1.5_rt * model_params.atm_delta;
 
         // hyperbolic tangent transition:
 
         for (int n = 0; n < NumSpec; n++) {
-            model::profile(0).state(i, model::ispec+n) =
+            initial_model.state(i, model::ispec+n) =
                 model_params.xn_star[n] +
                 0.5_rt * (model_params.xn_base[n] - model_params.xn_star[n]) *
                 (1.0_rt + evaluate_tanh(xc / (0.5_rt * model_params.atm_delta)));
@@ -177,18 +169,18 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         Real sumX = 0.0_rt;
         for (int n = 0; n < NumSpec; n++) {
-            sumX += model::profile(0).state(i, model::ispec+n);
+            sumX += initial_model.state(i, model::ispec+n);
         }
         for (int n = 0; n < NumSpec; n++) {
-            model::profile(0).state(i, model::ispec+n) /= sumX;
+            initial_model.state(i, model::ispec+n) /= sumX;
         }
 
         // temperature profile -- it is constant below the base
 
         if (i <= index_base) {
-            model::profile(0).state(i, model::itemp) = model_params.T_star;
+            initial_model.state(i, model::itemp) = model_params.T_star;
         } else {
-            model::profile(0).state(i, model::itemp) =
+            initial_model.state(i, model::itemp) =
                 model_params.T_star +
                 0.5_rt * (model_params.T_hi - model_params.T_star) *
                 (1.0_rt + evaluate_tanh(xc / (0.5_rt * model_params.atm_delta)));
@@ -197,23 +189,23 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
         // the density and pressure will be determined via HSE,
         // for now, set them to the base conditions
 
-        model::profile(0).state(i, model::idens) = model_params.dens_base;
-        model::profile(0).state(i, model::ipres) = pres_base;
+        initial_model.state(i, model::idens) = model_params.dens_base;
+        initial_model.state(i, model::ipres) = pres_base;
 
     }
 
     // make the base thermodynamics consistent for this base point -- that is
     // what we will integrate from!
 
-    eos_state.rho = model::profile(0).state(index_base, model::idens);
-    eos_state.T = model::profile(0).state(index_base, model::itemp);
+    eos_state.rho = initial_model.state(index_base, model::idens);
+    eos_state.T = initial_model.state(index_base, model::itemp);
     for (int n = 0; n < NumSpec; n++) {
-        eos_state.xn[n] = model::profile(0).state(index_base, model::ispec+n);
+        eos_state.xn[n] = initial_model.state(index_base, model::ispec+n);
     }
 
     eos(eos_input_rt, eos_state);
 
-    model::profile(0).state(index_base, model::ipres) = eos_state.p;
+    initial_model.state(index_base, model::ipres) = eos_state.p;
 
 
     //
@@ -235,16 +227,16 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
     for (int i = index_base+1; i < npts_model; i++) {
 
-       if ((model::profile(0).r(i) > xmin + model_params.H_star + 3.0_rt * model_params.atm_delta) && !flipped) {
+       if ((initial_model.r(i) > xmin + model_params.H_star + 3.0_rt * model_params.atm_delta) && !flipped) {
            isentropic = true;
            flipped = true;
 
            // now we need to know the entropy we are confining ourselves to
 
-           eos_state.rho = model::profile(0).state(i-1, model::idens);
-           eos_state.T = model::profile(0).state(i-1, model::itemp);
+           eos_state.rho = initial_model.state(i-1, model::idens);
+           eos_state.T = initial_model.state(i-1, model::itemp);
            for (int n = 0; n < NumSpec; n++) {
-               eos_state.xn[n] = model::profile(0).state(i-1, model::ispec+n);
+               eos_state.xn[n] = initial_model.state(i-1, model::ispec+n);
            }
 
            eos(eos_input_rt, eos_state);
@@ -257,11 +249,11 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
        // we've already set initial guesses for density, temperature, and
        // composition
 
-       Real dens_zone = model::profile(0).state(i, model::idens);
-       Real temp_zone = model::profile(0).state(i, model::itemp);
+       Real dens_zone = initial_model.state(i, model::idens);
+       Real temp_zone = initial_model.state(i, model::itemp);
        Real xn[NumSpec];
        for (int n = 0; n < NumSpec; n++) {
-           xn[n] = model::profile(0).state(i, model::ispec+n);
+           xn[n] = initial_model.state(i, model::ispec+n);
        }
 
 
@@ -296,8 +288,8 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
                // HSE differencing
 
-               p_want = model::profile(0).state(i-1, model::ipres) +
-                   dx * 0.5_rt * (dens_zone + model::profile(0).state(i-1, model::idens)) * gravity::const_grav();
+               p_want = initial_model.state(i-1, model::ipres) +
+                   dx * 0.5_rt * (dens_zone + initial_model.state(i-1, model::idens)) * gravity::const_grav();
 
                if (isentropic) {
 
@@ -365,7 +357,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
                    // do isothermal
 
-                   if (model::profile(0).r(i) > xmin + model_params.H_star + 3.0_rt * model_params.atm_delta) {
+                   if (initial_model.r(i) > xmin + model_params.H_star + 3.0_rt * model_params.atm_delta) {
                        temp_zone = model_params.T_lo;
                    }
 
@@ -443,13 +435,13 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
        // update the thermodynamics in this zone
 
-       model::profile(0).state(i, model::idens) = dens_zone;
-       model::profile(0).state(i, model::itemp) = temp_zone;
-       model::profile(0).state(i, model::ipres) = pres_zone;
+       initial_model.state(i, model::idens) = dens_zone;
+       initial_model.state(i, model::itemp) = temp_zone;
+       initial_model.state(i, model::ipres) = pres_zone;
 
        // to make this process converge faster, set the density in the
        // next zone to the density in this zone
-       // model::profile(0).state(i+1, model::idens) = dens_zone;
+       // initial_model.state(i+1, model::idens) = dens_zone;
 
     }
 
@@ -462,15 +454,15 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         // we already set the temperature and composition profiles
 
-        Real temp_zone = model::profile(0).state(i, model::itemp);
+        Real temp_zone = initial_model.state(i, model::itemp);
         Real xn[NumSpec];
         for (int n = 0; n < NumSpec; n++) {
-            xn[n] = model::profile(0).state(i, model::ispec+n);
+            xn[n] = initial_model.state(i, model::ispec+n);
         }
 
         // use our previous initial guess for density
 
-        Real dens_zone = model::profile(0).state(i+1, model::idens);
+        Real dens_zone = initial_model.state(i+1, model::idens);
 
         //
         // iteration loop
@@ -494,8 +486,8 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
             // HSE differencing
 
-            p_want = model::profile(0).state(i+1, model::ipres) -
-                dx * 0.5_rt * (dens_zone + model::profile(0).state(i+1, model::idens)) * gravity::const_grav();
+            p_want = initial_model.state(i+1, model::ipres) -
+                dx * 0.5_rt * (dens_zone + initial_model.state(i+1, model::idens)) * gravity::const_grav();
 
             // we will take the temperature already defined in gen_model_state
             // so we only need to zero:
@@ -553,10 +545,12 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         // update the thermodynamics in this zone
 
-        model::profile(0).state(i, model::idens) = dens_zone;
-        model::profile(0).state(i, model::itemp) = temp_zone;
-        model::profile(0).state(i, model::ipres) = pres_zone;
+        initial_model.state(i, model::idens) = dens_zone;
+        initial_model.state(i, model::itemp) = temp_zone;
+        initial_model.state(i, model::ipres) = pres_zone;
 
     }
+
+    model::set_profile(0, initial_model);
 }
 #endif

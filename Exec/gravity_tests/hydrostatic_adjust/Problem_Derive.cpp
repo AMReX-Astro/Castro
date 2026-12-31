@@ -6,7 +6,6 @@
 
 using namespace amrex;
 
-using RealVector = amrex::Gpu::ManagedVector<amrex::Real>;
 
 void ca_derpi(const Box& bx, FArrayBox& derfab, int dcomp, int /*ncomp*/,
               const FArrayBox& datfab, const Geometry& geomdata,

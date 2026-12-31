@@ -22,7 +22,7 @@ void problem_initialize ()
     read_model_file(problem::model_name);
 
     if (ParallelDescriptor::IOProcessor()) {
-        for (int i = 0; i < model::npts; i++) {
+        for (int i = 0; i < model::npts(); i++) {
             std::cout << i << " " << model::profile(0).r(i) << " " << model::profile(0).state(i,model::idens) << std::endl;
         }
     }

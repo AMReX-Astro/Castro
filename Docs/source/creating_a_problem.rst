@@ -167,10 +167,12 @@ model data.  You set this as::
 
 where ``ambient_fill_dir`` is the 0-based direction to fill using an
 ambient state defined by the problem setup.  In this example, we will
-override the outflow (2) boundary condition in the y-direction.  That
-problem setup needs to fill the ``ambient_state[:]`` array defined in
-``ambient.H``.  An example of using this boundary is in the
-``flame_wave`` problem.
+override the outflow (2) boundary condition in the y-direction.  In
+``problem_initialize()``, copy the current state with
+``auto state = ambient::ambient_state();``, fill the required components,
+then call ``ambient::set_ambient_state(state)`` once.  Kernels can read
+the result with ``ambient::ambient_state()[URHO]``, for example.
+See the ``flame_wave`` problem for a complete example.
 
 The implementations of these boundary conditions is found in
 ``Castro/Source/problems/Castro_bc_fill_nd.cpp``.
@@ -246,13 +248,33 @@ to the problem ``GNUmakefile``.  There are 2 other parameters that can
 be set in the makefile to control the initial model storage:
 
   * ``MAX_NPTS_MODEL``: is the maximum number of data points in the
-    1-d initial model.  This needs to be known at compile time so we
-    can make the data managed for GPUs.
+    1-d initial model.  This sets the size of the host and device
+    arrays at compile time.
 
   * ``NUM_MODELS``: this is the number of different initial models we
-    want to managed.  Typically we only want 1, but some problems,
+    want to store.  Typically we only want 1, but some problems,
     like ``flame_wave`` use 2, applied to different portions of the
     domain.
+
+Build a profile on the host during ``problem_initialize()``.  Use a
+static work buffer because large networks and grids can produce profiles
+larger than the thread stack.
+
+.. code-block:: c++
+
+    static model::initial_model_t initial_model{};
+    initial_model.reset(npts_model);
+
+    // Fill initial_model.r and initial_model.state here.
+
+    model::set_profile(index, initial_model);
+
+``reset()`` clears the buffer and sets its point count.  The setter
+copies the completed profile and its point count into Castro's storage
+and updates the GPU copy.  You can then reuse the buffer for another
+profile.  Read the data with ``model::profile(index)``,
+``model::npts(index)``, or ``interpolate()`` on the host or device.
+``model::npts()`` defaults to profile zero.
 
 Two different model formats are allowed:
 

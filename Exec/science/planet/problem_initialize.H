@@ -28,7 +28,7 @@ void problem_initialize ()
     Real max_hse_err = -1.e30_rt;
     Real dr_model = model::profile(0).r(1) - model::profile(0).r(0);
 
-    for (int i = 1; i < model::npts-2; i++) {
+    for (int i = 1; i < model::npts()-2; i++) {
         Real dpdr = (model::profile(0).state(i, model::ipres) -
                      model::profile(0).state(i-1, model::ipres)) / dr_model;
         Real rhog = 0.5_rt * (model::profile(0).state(i, model::idens) +
@@ -37,7 +37,7 @@ void problem_initialize ()
 
         // only count the error if we have a non-zero gradient in the next cell
 
-        if (model::profile(0).state(i+1, model::ipres) /=
+        if (model::profile(0).state(i+1, model::ipres) !=
             model::profile(0).state(i, model::ipres)) {
             max_hse_err = amrex::max(max_hse_err, hse_err);
         }

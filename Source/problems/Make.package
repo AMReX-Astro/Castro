@@ -31,6 +31,5 @@ CEXE_sources += Castro_bc_fill_nd.cpp
 CEXE_sources += ambient_fill.cpp
 
 CEXE_headers += ambient.H
-CEXE_sources += ambient.cpp
 
 CEXE_sources += Castro_problem_source.cpp

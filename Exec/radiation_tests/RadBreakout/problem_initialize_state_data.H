@@ -22,12 +22,14 @@ void problem_initialize_state_data (int i, int j, int k,
 
     Real rhowind0 = problem::rhowind1 *
         std::pow(problem::rwind1/problem::rwind0, 2);
-    Real rlast = model::profile(0).r(model::npts-1);
-    Real rholast = model::profile(0).state(model::npts-1, model::idens);
+    auto const& profile = model::profile(0);
+    int const last = model::npts() - 1;
+    Real rlast = profile.r(last);
+    Real rholast = profile.state(last, model::idens);
     Real rbase = rlast * problem::rbasefac;
 
     Real Twind0 = problem::Twind1 * std::pow(problem::rwind1 / problem::rwind0, Tindex);
-    Real Tlast = model::profile(0).state(model::npts-1, model::itemp);
+    Real Tlast = profile.state(last, model::itemp);
 
     Real xcl = problo[0] + dx[0] * static_cast<Real>(i);
 
@@ -43,7 +45,7 @@ void problem_initialize_state_data (int i, int j, int k,
         Real vsub = xx * xx;
         vtot += vsub;
 
-        if (xx >= model::profile(0).r(model::npts-1)) {
+        if (xx >= profile.r(last)) {
             Real rho_tmp;
             if (xx >= problem::rwind0 ) {
                 rho_tmp = problem::rhowind1 * (problem::rwind1 / xx) * (problem::rwind1 / xx);
@@ -64,17 +66,17 @@ void problem_initialize_state_data (int i, int j, int k,
             }
             T += vsub * T_tmp;
 
-            Ye += model::profile(0).state(model::npts-1, model::iaux+problem::iye) * vsub;
-            Abar += model::profile(0).state(model::npts-1, model::iaux+problem::iinvmu) * vsub;
+            Ye += profile.state(last, model::iaux+problem::iye) * vsub;
+            Abar += profile.state(last, model::iaux+problem::iinvmu) * vsub;
 
             // u += 0.e0_rt;
 
-        } else if (xx <= model::profile(0).r(0)) {
-            rho += model::profile(0).state(0, model::idens) * vsub;
-            T += model::profile(0).state(0, model::itemp) * vsub;
+        } else if (xx <= profile.r(0)) {
+            rho += profile.state(0, model::idens) * vsub;
+            T += profile.state(0, model::itemp) * vsub;
             // u += 0.e0_rt;
-            Ye += model::profile(0).state(0, model::iaux+problem::iye) * vsub;
-            Abar += model::profile(0).state(0, model::iaux+problem::iinvmu) * vsub;
+            Ye += profile.state(0, model::iaux+problem::iye) * vsub;
+            Abar += profile.state(0, model::iaux+problem::iinvmu) * vsub;
 
         } else {
             rho += interpolate(xx, model::idens) * vsub;

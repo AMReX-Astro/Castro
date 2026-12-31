@@ -168,7 +168,7 @@ void problem_initialize ()
     problem::R_He_base = 0.0;
     problem::ihe4 = ihe4;
 
-    for (int n = 0; n < model::npts; n++) {
+    for (int n = 0; n < model::npts(); n++) {
         if (model::profile(0).state(n, model::ispec+problem::ihe4) > 0.5_rt) {
             problem::R_He_base = model::profile(0).r(n);
             break;

@@ -51,30 +51,32 @@ void problem_initialize ()
 
 
     // set the ambient state for the upper BC
-    ambient::ambient_state[URHO] = model::profile(0).state(model::npts-1, model::idens);
-    ambient::ambient_state[UTEMP] = model::profile(0).state(model::npts-1, model::itemp);
+    auto ambient_state = ambient::ambient_state();
+    ambient_state[URHO] = model::profile(0).state(model::npts()-1, model::idens);
+    ambient_state[UTEMP] = model::profile(0).state(model::npts()-1, model::itemp);
     for (int n = 0; n < NumSpec; n++) {
-        ambient::ambient_state[UFS+n] =
-            ambient::ambient_state[URHO] * model::profile(0).state(model::npts-1, model::ispec+n);
+        ambient_state[UFS+n] =
+            ambient_state[URHO] * model::profile(0).state(model::npts()-1, model::ispec+n);
     }
 
-    ambient::ambient_state[UMX] = 0.0_rt;
-    ambient::ambient_state[UMY] = 0.0_rt;
-    ambient::ambient_state[UMZ] = 0.0_rt;
+    ambient_state[UMX] = 0.0_rt;
+    ambient_state[UMY] = 0.0_rt;
+    ambient_state[UMZ] = 0.0_rt;
 
     // make the ambient state thermodynamically consistent
 
     eos_t eos_state;
-    eos_state.rho = ambient::ambient_state[URHO];
-    eos_state.T = ambient::ambient_state[UTEMP];
+    eos_state.rho = ambient_state[URHO];
+    eos_state.T = ambient_state[UTEMP];
     for (int n = 0; n < NumSpec; n++) {
-        eos_state.xn[n] = ambient::ambient_state[UFS+n] / eos_state.rho;
+        eos_state.xn[n] = ambient_state[UFS+n] / eos_state.rho;
     }
 
     eos(eos_input_rt, eos_state);
 
-    ambient::ambient_state[UEINT] = eos_state.rho * eos_state.e;
-    ambient::ambient_state[UEDEN] = eos_state.rho * eos_state.e;
+    ambient_state[UEINT] = eos_state.rho * eos_state.e;
+    ambient_state[UEDEN] = eos_state.rho * eos_state.e;
+    ambient::set_ambient_state(ambient_state);
 
 }
 

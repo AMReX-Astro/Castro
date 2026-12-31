@@ -306,18 +306,16 @@ Castro::variableSetUp ()
   // not (which is reflected by whether ambient_density is positive)
   // then we use the "small" quantities.
 
-  for (Real & s : ambient::ambient_state) {
-      s = 0.0;
-  }
-
-  ambient::ambient_state[URHO]  = amrex::max(castro::ambient_density(), castro::small_dens());
-  ambient::ambient_state[UTEMP] = amrex::max(castro::ambient_temp(), castro::small_temp());
-  ambient::ambient_state[UEINT] = ambient::ambient_state[URHO] * amrex::max(castro::ambient_energy(),
-                                                                            castro::small_ener());
-  ambient::ambient_state[UEDEN] = ambient::ambient_state[UEINT];
+  ambient::State ambient_state{};
+  ambient_state[URHO]  = amrex::max(castro::ambient_density(), castro::small_dens());
+  ambient_state[UTEMP] = amrex::max(castro::ambient_temp(), castro::small_temp());
+  ambient_state[UEINT] = ambient_state[URHO] * amrex::max(castro::ambient_energy(),
+                                                          castro::small_ener());
+  ambient_state[UEDEN] = ambient_state[UEINT];
   for (int n = 0; n < NumSpec; ++n) {
-      ambient::ambient_state[UFS+n] = ambient::ambient_state[URHO] * (1.0_rt / NumSpec);
+      ambient_state[UFS+n] = ambient_state[URHO] * (1.0_rt / NumSpec);
   }
+  ambient::set_ambient_state(ambient_state);
 
   MFInterpolater* interp = nullptr;
 

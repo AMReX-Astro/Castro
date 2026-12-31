@@ -24,7 +24,7 @@ void problem_initialize ()
 
     Real max_hse_error = std::numeric_limits<Real>::lowest();
 
-    for (int i = 0; i < model::npts-2; ++i) {
+    for (int i = 0; i < model::npts()-2; ++i) {
         Real dpdr = (model::profile(0).state(i+1, model::ipres) -
                      model::profile(0).state(i, model::ipres)) /
             (model::profile(0).r(i+1) - model::profile(0).r(i));
@@ -68,7 +68,7 @@ void problem_initialize ()
     problem::ih1 = network_spec_index("hydrogen-1");
     problem::y_h1 = 0.0_rt;
 
-    for (int n = 0; n < model::npts; n++) {
+    for (int n = 0; n < model::npts(); n++) {
         if (model::profile(0).state(n, model::ispec+problem::ih1) > 0.5_rt) {
             problem::y_h1 = model::profile(0).r(n);
             break;
@@ -77,30 +77,32 @@ void problem_initialize ()
 
     // set the ambient state for the upper boundary condition
 
-    ambient::ambient_state[URHO] = model::profile(0).state(model::npts-1, model::idens);
-    ambient::ambient_state[UTEMP] = model::profile(0).state(model::npts-1, model::itemp);
+    auto ambient_state = ambient::ambient_state();
+    ambient_state[URHO] = model::profile(0).state(model::npts()-1, model::idens);
+    ambient_state[UTEMP] = model::profile(0).state(model::npts()-1, model::itemp);
     for (int n = 0; n < NumSpec; n++) {
-        ambient::ambient_state[UFS+n] =
-            ambient::ambient_state[URHO] * model::profile(0).state(model::npts-1, model::ispec+n);
+        ambient_state[UFS+n] =
+            ambient_state[URHO] * model::profile(0).state(model::npts()-1, model::ispec+n);
     }
 
-    ambient::ambient_state[UMX] = 0.0_rt;
-    ambient::ambient_state[UMY] = 0.0_rt;
-    ambient::ambient_state[UMZ] = 0.0_rt;
+    ambient_state[UMX] = 0.0_rt;
+    ambient_state[UMY] = 0.0_rt;
+    ambient_state[UMZ] = 0.0_rt;
 
     // make the ambient state thermodynamically consistent
 
     eos_t eos_state;
-    eos_state.rho = ambient::ambient_state[URHO];
-    eos_state.T = ambient::ambient_state[UTEMP];
+    eos_state.rho = ambient_state[URHO];
+    eos_state.T = ambient_state[UTEMP];
     for (int n = 0; n < NumSpec; n++) {
-        eos_state.xn[n] = ambient::ambient_state[UFS+n] / eos_state.rho;
+        eos_state.xn[n] = ambient_state[UFS+n] / eos_state.rho;
     }
 
     eos(eos_input_rt, eos_state);
 
-    ambient::ambient_state[UEINT] = eos_state.rho * eos_state.e;
-    ambient::ambient_state[UEDEN] = eos_state.rho * eos_state.e;
+    ambient_state[UEINT] = eos_state.rho * eos_state.e;
+    ambient_state[UEDEN] = eos_state.rho * eos_state.e;
+    ambient::set_ambient_state(ambient_state);
 
 }
 

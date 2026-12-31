@@ -34,11 +34,11 @@ void problem_initialize_state_data (int i, int j, int k,
         eos(eos_input_rt, zone_state);
     }
     else {
-        zone_state.rho = ambient::ambient_state[URHO];
-        zone_state.T   = ambient::ambient_state[UTEMP];
-        zone_state.e   = ambient::ambient_state[UEINT] / ambient::ambient_state[URHO];
+        zone_state.rho = ambient::ambient_state()[URHO];
+        zone_state.T   = ambient::ambient_state()[UTEMP];
+        zone_state.e   = ambient::ambient_state()[UEINT] / ambient::ambient_state()[URHO];
         for (int n = 0; n < NumSpec; ++n) {
-            zone_state.xn[n] = ambient::ambient_state[UFS+n] / ambient::ambient_state[URHO];
+            zone_state.xn[n] = ambient::ambient_state()[UFS+n] / ambient::ambient_state()[URHO];
         }
     }
 

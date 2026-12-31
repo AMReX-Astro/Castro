@@ -22,7 +22,7 @@ void problem_initialize ()
 
     // do the burning
 
-    for (int k = 0; k < model::npts; k++) {
+    for (int k = 0; k < model::npts(); k++) {
 
         burn_t burn_state;
 

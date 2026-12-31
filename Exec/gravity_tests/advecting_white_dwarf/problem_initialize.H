@@ -62,9 +62,11 @@ void problem_initialize ()
 
     // Set ambient state composition.
 
+    auto ambient_state = ambient::ambient_state();
     for (int n = 0; n < NumSpec; ++n) {
-        ambient::ambient_state[UFS+n] = ambient::ambient_state[URHO] * envelope_comp[n];
+        ambient_state[UFS+n] = ambient_state[URHO] * envelope_comp[n];
     }
+    ambient::set_ambient_state(ambient_state);
 }
 
 #endif

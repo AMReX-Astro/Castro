@@ -4210,9 +4210,9 @@ Castro::computeTemp(
 #endif
 
           if (castro::clamp_ambient_temp() &&
-              eos_state.rho <= castro::ambient_safety_factor() * ambient::ambient_state[URHO]) {
+              eos_state.rho <= castro::ambient_safety_factor() * ambient::ambient_state()[URHO]) {
               // Evaluate the ambient temperature at the local density and composition.
-              eos_state.T = ambient::ambient_state[UTEMP];
+              eos_state.T = ambient::ambient_state()[UTEMP];
               eos(eos_input_rt, eos_state);
 
               u(i,j,k,UEINT) = u(i,j,k,URHO) * eos_state.e;

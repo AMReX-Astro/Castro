@@ -55,7 +55,7 @@ ambient_denfill(const Box& bx, Array4<Real> const& state,
             (ambient_z_hi && k > domhi[2])
 #endif
           ) {
-          state(i,j,k) = ambient::ambient_state[URHO];
+          state(i,j,k) = ambient::ambient_state()[URHO];
         }
     });
 }
@@ -116,7 +116,7 @@ ambient_fill(const Box& bx, Array4<Real> const& state,
 #endif
           ) {
             for (int n = 0; n < NUM_STATE; ++n) {
-                state(i,j,k,n) = ambient::ambient_state[n];
+                state(i,j,k,n) = ambient::ambient_state()[n];
             }
 
             if (castro::ambient_outflow_vel() == 1) {

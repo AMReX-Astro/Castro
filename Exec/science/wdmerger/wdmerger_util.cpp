@@ -386,7 +386,7 @@ void set_small ()
     eos_state.rho = castro::small_dens();
     eos_state.T   = castro::small_temp();
     for (int n = 0; n < NumSpec; ++n) {
-        eos_state.xn[n] = ambient::ambient_state[UFS+n] / ambient::ambient_state[URHO];
+        eos_state.xn[n] = ambient::ambient_state()[UFS+n] / ambient::ambient_state()[URHO];
     }
 #ifdef AUX_THERMO
     set_aux_comp_from_X(eos_state);
@@ -466,6 +466,7 @@ void update_roche_radii ()
 
 void binary_setup ()
 {
+    auto ambient_state = ambient::ambient_state();
     // Safety check: ensure that if we have a symmetric lower boundary, that the
     // domain center (and thus the stars) are on that boundary.
 
@@ -529,14 +530,14 @@ void binary_setup ()
         set_wd_composition(problem::mass_S, problem::envelope_mass_S, problem::core_comp_S, problem::envelope_comp_S, "secondary");
 
         for (int n = 0; n < NumSpec; ++n) {
-            ambient::ambient_state[UFS+n] = ambient::ambient_state[URHO] * (problem::envelope_comp_P[n] + problem::envelope_comp_S[n]) / 2;
+            ambient_state[UFS+n] = ambient_state[URHO] * (problem::envelope_comp_P[n] + problem::envelope_comp_S[n]) / 2;
         }
 
     }
     else {
 
         for (int n = 0; n < NumSpec; ++n) {
-            ambient::ambient_state[UFS+n] = ambient::ambient_state[URHO] * problem::envelope_comp_P[n];
+            ambient_state[UFS+n] = ambient_state[URHO] * problem::envelope_comp_P[n];
         }
 
     }
@@ -544,10 +545,10 @@ void binary_setup ()
     // We have completed (rho, T, xn) for the ambient state, so we can call the EOS.
 
     eos_t eos_state;
-    eos_state.rho = ambient::ambient_state[URHO];
-    eos_state.T   = ambient::ambient_state[UTEMP];
+    eos_state.rho = ambient_state[URHO];
+    eos_state.T   = ambient_state[UTEMP];
     for (int n = 0; n < NumSpec; ++n) {
-        eos_state.xn[n] = ambient::ambient_state[UFS+n] / ambient::ambient_state[URHO];
+        eos_state.xn[n] = ambient_state[UFS+n] / ambient_state[URHO];
     }
 #ifdef AUX_THERMO
     set_aux_comp_from_X(eos_state);
@@ -555,8 +556,9 @@ void binary_setup ()
 
     eos(eos_input_rt, eos_state);
 
-    ambient::ambient_state[UEINT] = ambient::ambient_state[URHO] * eos_state.e;
-    ambient::ambient_state[UEDEN] = ambient::ambient_state[UEINT];
+    ambient_state[UEINT] = ambient_state[URHO] * eos_state.e;
+    ambient_state[UEDEN] = ambient_state[UEINT];
+    ambient::set_ambient_state(ambient_state);
 
 
 

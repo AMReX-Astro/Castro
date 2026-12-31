@@ -110,11 +110,11 @@ void problem_initialize_state_data (int i, int j, int k,
 
     } else {
 
-        zone_state.rho = ambient::ambient_state[URHO];
-        zone_state.T   = ambient::ambient_state[UTEMP];
-        zone_state.e   = ambient::ambient_state[UEINT] / ambient::ambient_state[URHO];
+        zone_state.rho = ambient::ambient_state()[URHO];
+        zone_state.T   = ambient::ambient_state()[UTEMP];
+        zone_state.e   = ambient::ambient_state()[UEINT] / ambient::ambient_state()[URHO];
         for (int n = 0; n < NumSpec; ++n) {
-            zone_state.xn[n] = ambient::ambient_state[UFS+n] / ambient::ambient_state[URHO];
+            zone_state.xn[n] = ambient::ambient_state()[UFS+n] / ambient::ambient_state()[URHO];
         }
 #ifdef AUX_THERMO
         set_aux_comp_from_X(zone_state);
@@ -179,7 +179,7 @@ void problem_initialize_state_data (int i, int j, int k,
         // reasonable velocity. We'll arbitrarily apply the cap at some multiple of the larger
         // of the two stellar radii.
 
-        if (state(i,j,k,URHO) <= castro::ambient_safety_factor() * ambient::ambient_state[URHO]) {
+        if (state(i,j,k,URHO) <= castro::ambient_safety_factor() * ambient::ambient_state()[URHO]) {
 
             Real cap_radius = 1.25e0_rt * amrex::max(problem::radius_P + std::abs(problem::center_P_initial[problem::axis_1-1]),
                                                      problem::radius_S + std::abs(problem::center_S_initial[problem::axis_1-1]));
