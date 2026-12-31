@@ -261,6 +261,8 @@
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading"></a></h2>
 <ul class="simple">
+<li><p>Use Microphysics getters and host setters for runtime parameters
+and EOS limits. Requires Microphysics b1c42b08 or a compatible version.</p></li>
 <li><p>Use getters and host setters for all groups in <code class="docutils literal notranslate"><span class="pre">_cpp_parameters</span></code>. Numeric
 getters read device storage in GPU kernels. The compiler rejects bare getters
 and setters in conditions, including after a <code class="docutils literal notranslate"><span class="pre">using</span></code> declaration. Input
