@@ -14,20 +14,20 @@
     names are unchanged (#2685, #3525).
 
   * Skip allocating the source predictor MultiFab when source term prediction
-    is disabled (#3535).
+    is disabled (PR number pending).
 
   * Preserve Cartesian momentum and avoid a singular centrifugal source
-    in hybrid momentum cells centered on the rotation axis (#3535).
+    in hybrid momentum cells centered on the rotation axis (PR number pending).
 
   * Compute hybrid momenta in physical ghost cells from the Cartesian
-    boundary conditions (#3535).
+    boundary conditions (PR number pending).
 
   * Use a single GPU stream and skip implicit synchronizations in the
     Poisson gravity solve by default. Set `gravity.mlmg_no_gpu_sync = 0`
     to restore the previous behavior (#3519).
 
   * Skip the hybrid radial momentum source when hydrodynamics is disabled
-    (#3535).
+    (PR number pending).
 
   * Avoid host reads of managed runtime parameters between GPU kernel
     launches in hydrodynamics and initialization (#2685, #3518).
@@ -36,7 +36,7 @@
     the final state of the step (#3400, PR number pending).
 
   * Combine mass, momentum, center-of-mass and energy sums in one pass
-    per level and batch species mass diagnostics (#3535).
+    per level and batch species mass diagnostics (PR number pending).
 
   * Skip redundant new-time source ghost fills during CTU and simplified
     SDC advances (follow-up to #3487, PR number pending).
