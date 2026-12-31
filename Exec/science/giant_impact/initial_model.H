@@ -2,6 +2,7 @@
 #define INITIAL_MODEL_H
 
 #include <eos.H>
+#include <microphysics_data.H>
 #include <fundamental_constants.H>
 #include <prob_parameters.H>
 
@@ -32,8 +33,11 @@ struct model_t {
     Real y, vx, vy;
 };
 
-inline AMREX_GPU_MANAGED model_t target;
-inline AMREX_GPU_MANAGED model_t impactor;
+struct models_t {
+    model_t target, impactor;
+};
+
+using model_storage = microphysics::Data<models_t>;
 
 // Invert the isotherm locally. Start from the previous shell's density
 // and keep Newton iterates bracketed near the free surface.

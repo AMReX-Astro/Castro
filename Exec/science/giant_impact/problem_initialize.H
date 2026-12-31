@@ -8,6 +8,44 @@
 #include <eos.H>
 #include <prob_parameters.H>
 
+namespace giant_impact {
+
+AMREX_INLINE
+void build_models (models_t& models)
+{
+    auto& target = models.target;
+    auto& impactor = models.impactor;
+    constexpr Real mass = 5.9722e27_rt;
+    constexpr Real fraction = 0.1_rt;
+    build_model(target, (1.0_rt - fraction) * mass);
+    target.y = 0.0_rt;
+    target.vx = 0.0_rt;
+    target.vy = 0.0_rt;
+    if (problem::binary) {
+        build_model(impactor, fraction * mass);
+
+        // On a parabolic orbit v(r) = sqrt(2 G M / r). Conserve the
+        // specific angular momentum R v(R) sin(theta) from contact at R
+        // back to the initial separation. Choose angular momentum along +z.
+        const Real contact = target.mantle.radius() + impactor.mantle.radius();
+        const Real separation = problem::separation * contact;
+        const Real speed = std::sqrt(2.0_rt * C::Gconst * mass / separation);
+        const Real theta = problem::impact_angle * M_PI / 180.0_rt;
+        const Real sin_initial = std::sin(theta) * std::sqrt(contact / separation);
+        const Real transverse = speed * sin_initial;
+        const Real inward = speed * std::sqrt(1.0_rt - sin_initial * sin_initial);
+
+        target.y = -fraction * separation;
+        impactor.y = (1.0_rt - fraction) * separation;
+        target.vx = fraction * transverse;
+        target.vy = fraction * inward;
+        impactor.vx = -(1.0_rt - fraction) * transverse;
+        impactor.vy = -(1.0_rt - fraction) * inward;
+    }
+}
+
+} // namespace giant_impact
+
 AMREX_INLINE
 void problem_initialize ()
 {
@@ -40,33 +78,7 @@ void problem_initialize ()
         problem::center[d] = 0.0_rt;
     }
 
-    constexpr Real mass = 5.9722e27_rt;
-    constexpr Real fraction = 0.1_rt;
-    build_model(target, (1.0_rt - fraction) * mass);
-    target.y = 0.0_rt;
-    target.vx = 0.0_rt;
-    target.vy = 0.0_rt;
-    if (problem::binary) {
-        build_model(impactor, fraction * mass);
-
-        // On a parabolic orbit v(r) = sqrt(2 G M / r). Conserve the
-        // specific angular momentum R v(R) sin(theta) from contact at R
-        // back to the initial separation. Choose angular momentum along +z.
-        const Real contact = target.mantle.radius() + impactor.mantle.radius();
-        const Real separation = problem::separation * contact;
-        const Real speed = std::sqrt(2.0_rt * C::Gconst * mass / separation);
-        const Real theta = problem::impact_angle * M_PI / 180.0_rt;
-        const Real sin_initial = std::sin(theta) * std::sqrt(contact / separation);
-        const Real transverse = speed * sin_initial;
-        const Real inward = speed * std::sqrt(1.0_rt - sin_initial * sin_initial);
-
-        target.y = -fraction * separation;
-        impactor.y = (1.0_rt - fraction) * separation;
-        target.vx = fraction * transverse;
-        target.vy = fraction * inward;
-        impactor.vx = -(1.0_rt - fraction) * transverse;
-        impactor.vy = -(1.0_rt - fraction) * inward;
-    }
+    model_storage::initialize(build_models);
 
     // Use the mantle composition outside both bodies.
     auto& a = ambient::ambient_state;

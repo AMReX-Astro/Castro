@@ -43,6 +43,8 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     const auto lo = geomdata.ProbLo();
     const auto& ambient_state = ambient::ambient_state;
     const int n = problem::nsub;
+    const auto& target = model_storage::get().target;
+    const auto& impactor = model_storage::get().impactor;
 
     Real volume = 0.0_rt;
     Real cell_mass = 0.0_rt;
