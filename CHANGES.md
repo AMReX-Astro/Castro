@@ -4,11 +4,12 @@
 
 * CTU hydro
 
-  * Avoid host reads of managed runtime parameters between (#3518)
+  * eliminate unneeded GPU kernel launches for EOS resets (#3420)
   * don't do flattening and well-balancing together (#3426)
   * optionlly print Riemann convergence failure on GPUs (#3427)
   * fix Lagrangian wave speeds in `cg_blend` of 2-shock Riemann (#3461)
   * fix pressure bisection in Colella-Glaz Riemann solver (#3462)
+  * Avoid host reads of managed runtime parameters between (#3518)
 
 * MHD
 
@@ -36,6 +37,8 @@
   * fix source term temporal interpolation at coarse-fine boundaries
     by ensuring `Source_Type` only holds the old and new sources and
     not the correctoin (#3487, #3499)
+  * skip source predictor MultiFab allocation when prediction is
+    disabled (#3528)
 
 * true-SDC
 
@@ -49,10 +52,14 @@
   * fix MOL hybrid-momentum compilation (#3512)
   * enforce positive cell-center density before species norm (#3513)
 
-* gravity
+* gravity / rotation
 
   * small optimizations (#3425)
   * correct the gravitational wave strain trace term (#3494)
+  * skip implicit GPU sync by default in MLMG gravity solve (#3519)
+  * disable hybrid momentum source when hydro is disabled (#3520)
+  * keep Cartesian momentum on axis in hybrid hydro (#3521)
+  * fix physical boundary conditions for hybrid momentum (#3522)
 
 * self-consistent field initializatoin
 
@@ -73,6 +80,7 @@
     (#3455)
   * merge reductions in `sum_integrated_quantities` (#3500)
   * fix stopping criterion initial value (#3506)
+  * update runtime parameter strategy for GPUs (#3525)
 
 * boundary conditions
 
@@ -105,6 +113,7 @@
 * documentation
 
   * add note about `TEST=TRUE` and FPEs (#3430)
+  * update docs on hybrid momentum (#3523)
 
 * infrastructure
 
