@@ -42,7 +42,7 @@ void problem_bc_fill(int i, int j, int k,
 #endif
     if (coord <= 1) {
         for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-            r[n] -= problem::center[n];
+            r[n] -= problem::center()[n];
         }
     }
 
@@ -82,7 +82,7 @@ void problem_bc_fill(int i, int j, int k,
 #endif
         ) {
 
-        state(i,j,k,URHO) = problem::rho0;
+        state(i,j,k,URHO) = problem::rho0();
         state(i,j,k,UMX) = 0.0_rt;
         state(i,j,k,UMY) = 0.0_rt;
         state(i,j,k,UMZ) = 0.0_rt;
@@ -99,10 +99,10 @@ void problem_bc_fill(int i, int j, int k,
         }
         eos(eos_input_rt, eos_state);
 
-        state(i,j,k,UEDEN) = problem::rho0 * eos_state.e;
-        state(i,j,k,UEINT) = problem::rho0 * eos_state.e;
+        state(i,j,k,UEDEN) = problem::rho0() * eos_state.e;
+        state(i,j,k,UEINT) = problem::rho0() * eos_state.e;
         for (int n = 0; n < NumSpec; n++) {
-            state(i,j,k,UFS+n) = problem::rho0 * X[n];
+            state(i,j,k,UFS+n) = problem::rho0() * X[n];
         }
     }
 }

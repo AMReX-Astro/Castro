@@ -50,8 +50,8 @@ $(CASTRO_AUTO_SOURCE_DIR)/prob_parameters.cpp: $(CASTRO_AUTO_SOURCE_DIR)/prob_pa
 # for dependency resolution
 AUTO_BUILD_SOURCES += $(CASTRO_AUTO_SOURCE_DIR)/prob_parameters.H
 
-# Only existing problem parameter files are prerequisites.
-$(CASTRO_AUTO_SOURCE_DIR)/prob_parameters.H: $(wildcard $(PROB_PARAMETERS))
+# Rebuild the generated interface when either the inputs or generator change.
+$(CASTRO_AUTO_SOURCE_DIR)/prob_parameters.H: $(wildcard $(PROB_PARAMETERS)) $(TOP)/Util/scripts/write_probdata.py
 	@if [ ! -d $(CASTRO_AUTO_SOURCE_DIR) ]; then mkdir -p $(CASTRO_AUTO_SOURCE_DIR); fi
 	PYTHONPATH=$(MICROPHYSICS_HOME)/util/build_scripts $(TOP)/Util/scripts/write_probdata.py \
            -p "$(PROB_PARAMETERS)" \

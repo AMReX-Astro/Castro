@@ -52,8 +52,10 @@ Runtime parameters
 
 Castro and Microphysics runtime parameter getters read the host copy
 on the CPU and the device copy in kernels.  Use the host setters to
-change these parameters between launches.  Numeric parameters generated
-from ``_prob_params`` still use managed storage.
+change these parameters between launches.  For example, a problem can
+set one array element with ``problem::set_center(0, x)`` and read it
+with ``problem::center()[0]``.  Each numeric problem setter copies the
+complete numeric group to the GPU.  String parameters remain on the host.
 
 The host setter ``ambient::set_ambient_state()`` copies the ambient state
 to the GPU.  ``model::set_profile()`` updates the device copy of the

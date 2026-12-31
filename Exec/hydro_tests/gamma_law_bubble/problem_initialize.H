@@ -18,12 +18,12 @@ void problem_initialize ()
 
     // set center variable
 
-    problem::center[0] = 0.5_rt * (problo[0] + probhi[0]);
+    problem::set_center(0, 0.5_rt * (problo[0] + probhi[0]));
 #if AMREX_SPACEDIM >= 2
-    problem::center[1] = 0.5_rt * (problo[1] + probhi[1]);
+    problem::set_center(1, 0.5_rt * (problo[1] + probhi[1]));
 #endif
 #if AMREX_SPACEDIM == 3
-    problem::center[2] = 0.5_rt * (problo[2] + probhi[2]);
+    problem::set_center(2, 0.5_rt * (problo[2] + probhi[2]));
 #endif
 
     // first make a 1D initial model for the entire domain
@@ -35,12 +35,12 @@ void problem_initialize ()
     auto dx = fine_geom.CellSizeArray();
     auto dx_model = dx[AMREX_SPACEDIM-1];
 
-    int nx = (2.0_rt * problem::center[AMREX_SPACEDIM-1] + 1.e-8_rt) /
+    int nx = (2.0_rt * problem::center()[AMREX_SPACEDIM-1] + 1.e-8_rt) /
         dx_model;
 
     model_t model_params;
-    model_params.p_base = problem::pres_base;
-    model_params.dens_base = problem::dens_base;
+    model_params.p_base = problem::pres_base();
+    model_params.dens_base = problem::dens_base();
     for (int n = 0; n < NumSpec; ++n) {
         model_params.xn[n] = 0.0_rt;
     }

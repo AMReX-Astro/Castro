@@ -1,6 +1,8 @@
 #ifndef problem_initialize_H
 #define problem_initialize_H
 
+#include <prob_parameters.H>
+
 #include <fundamental_constants.H>
 #include <model_parser.H>
 #include <ambient.H>
@@ -16,9 +18,9 @@ void problem_initialize ()
     const Real* problo = dgeom.ProbLo();
     const Real* probhi = dgeom.ProbHi();
 
-    problem::center[0] = problo[0] + 0.25_rt * (probhi[0] - problo[0]);
-    problem::center[1] = 0.0_rt;
-    problem::center[2] = 0.0_rt;
+    problem::set_center(0, problo[0] + 0.25_rt * (probhi[0] - problo[0]));
+    problem::set_center(1, 0.0_rt);
+    problem::set_center(2, 0.0_rt);
 
     // Arbitrarily set the composition of the star to 50/50 C/O.
 
@@ -36,26 +38,30 @@ void problem_initialize ()
 
     // Generate the WD model.
 
-    problem::wd_mass *= C::M_solar;
+    Real mass = problem::wd_mass() * C::M_solar;
+    Real central_density = problem::wd_central_density();
+    Real radius = problem::wd_radius();
 
-    establish_hse(problem::wd_mass, problem::wd_central_density, problem::wd_radius,
-                  core_comp, problem::wd_temperature, initial_model_dx,
+    establish_hse(mass, central_density, radius,
+                  core_comp, problem::wd_temperature(), initial_model_dx,
                   envelope_mass, envelope_comp, 0);
 
-    problem::wd_mass /= C::M_solar;
+    problem::set_wd_mass(mass / C::M_solar);
+    problem::set_wd_central_density(central_density);
+    problem::set_wd_radius(radius);
 
     amrex::Print() << std::endl;
 
-    amrex::Print() << "Generated initial model for WD of mass " << std::setprecision(3) << problem::wd_mass
-                   << " solar masses, central density " << std::setprecision(3) << std::scientific << problem::wd_central_density
-                   << " g cm**-3, and radius " << std::setprecision(3) << std::scientific << problem::wd_radius << " cm."
+    amrex::Print() << "Generated initial model for WD of mass " << std::setprecision(3) << problem::wd_mass()
+                   << " solar masses, central density " << std::setprecision(3) << std::scientific << problem::wd_central_density()
+                   << " g cm**-3, and radius " << std::setprecision(3) << std::scientific << problem::wd_radius() << " cm."
                    << std::endl << std::endl;
 
     // Safety check: make sure the star is actually inside the computational domain.
 
-    if ((0.5_rt * (probhi[0] - problo[0]) < problem::wd_radius) ||
-        (0.5_rt * (probhi[1] - problo[1]) < problem::wd_radius) ||
-        (0.5_rt * (probhi[2] - problo[2]) < problem::wd_radius))
+    if ((0.5_rt * (probhi[0] - problo[0]) < problem::wd_radius()) ||
+        (0.5_rt * (probhi[1] - problo[1]) < problem::wd_radius()) ||
+        (0.5_rt * (probhi[2] - problo[2]) < problem::wd_radius()))
     {
         amrex::Error("WD does not fit inside the domain.");
     }

@@ -21,13 +21,13 @@ void problem_initialize_state_data (int i, int j, int k,
     GpuArray<Real, 3> loc;
     position(i, j, k, geomdata, loc);
 
-    Real dist_P = std::sqrt(std::pow(loc[0] - problem::center_P_initial[0], 2) +
-                            std::pow(loc[1] - problem::center_P_initial[1], 2) +
-                            std::pow(loc[2] - problem::center_P_initial[2], 2));
+    Real dist_P = std::sqrt(std::pow(loc[0] - problem::center_P_initial()[0], 2) +
+                            std::pow(loc[1] - problem::center_P_initial()[1], 2) +
+                            std::pow(loc[2] - problem::center_P_initial()[2], 2));
 
-    Real dist_S = std::sqrt(std::pow(loc[0] - problem::center_S_initial[0], 2) +
-                            std::pow(loc[1] - problem::center_S_initial[1], 2) +
-                            std::pow(loc[2] - problem::center_S_initial[2], 2));
+    Real dist_S = std::sqrt(std::pow(loc[0] - problem::center_S_initial()[0], 2) +
+                            std::pow(loc[1] - problem::center_S_initial()[1], 2) +
+                            std::pow(loc[2] - problem::center_S_initial()[2], 2));
 
     // If the zone size is smaller than the stellar radius,
     // then use interpolation from the 1D model. If the zone
@@ -56,49 +56,49 @@ void problem_initialize_state_data (int i, int j, int k,
 
     eos_t zone_state;
 
-    bool P_star_test = problem::mass_P > 0.0_rt &&
-        (dist_P < problem::radius_P ||
-         (problem::radius_P <= max_dx && dist_P < max_dx));
+    bool P_star_test = problem::mass_P() > 0.0_rt &&
+        (dist_P < problem::radius_P() ||
+         (problem::radius_P() <= max_dx && dist_P < max_dx));
 
-    bool S_star_test = problem::mass_S > 0.0_rt &&
-        (dist_S < problem::radius_S ||
-         (problem::radius_S <= max_dx && dist_S < max_dx));
+    bool S_star_test = problem::mass_S() > 0.0_rt &&
+        (dist_S < problem::radius_S() ||
+         (problem::radius_S() <= max_dx && dist_S < max_dx));
 
     double rho_P{0.0};
     double rho_S{0.0};
 
     if (P_star_test || S_star_test) {
 
-        Real pos_P[3] = {loc[0] - problem::center_P_initial[0],
-                         loc[1] - problem::center_P_initial[1],
-                         loc[2] - problem::center_P_initial[2]};
+        Real pos_P[3] = {loc[0] - problem::center_P_initial()[0],
+                         loc[1] - problem::center_P_initial()[1],
+                         loc[2] - problem::center_P_initial()[2]};
 
-        if (problem::mass_P > 0.0_rt) {
-            rho_P = interpolate_3d(pos_P, dx, model::idens, problem::nsub, 0);
+        if (problem::mass_P() > 0.0_rt) {
+            rho_P = interpolate_3d(pos_P, dx, model::idens, problem::nsub(), 0);
         }
 
-        Real pos_S[3] = {loc[0] - problem::center_S_initial[0],
-                         loc[1] - problem::center_S_initial[1],
-                         loc[2] - problem::center_S_initial[2]};
+        Real pos_S[3] = {loc[0] - problem::center_S_initial()[0],
+                         loc[1] - problem::center_S_initial()[1],
+                         loc[2] - problem::center_S_initial()[2]};
 
-        if (problem::mass_S > 0.0_rt) {
-            rho_S = interpolate_3d(pos_S, dx, model::idens, problem::nsub, 1);
+        if (problem::mass_S() > 0.0_rt) {
+            rho_S = interpolate_3d(pos_S, dx, model::idens, problem::nsub(), 1);
         }
 
         if (rho_P > rho_S) {
             // use the primary star initialization
             zone_state.rho = rho_P;
-            zone_state.T   = interpolate_3d(pos_P, dx, model::itemp, problem::nsub, 0);
+            zone_state.T   = interpolate_3d(pos_P, dx, model::itemp, problem::nsub(), 0);
             for (int n = 0; n < NumSpec; ++n) {
-                zone_state.xn[n] = interpolate_3d(pos_P, dx, model::ispec + n, problem::nsub, 0);
+                zone_state.xn[n] = interpolate_3d(pos_P, dx, model::ispec + n, problem::nsub(), 0);
             }
 
         } else {
             // use the secondary star initialization
             zone_state.rho = rho_S;
-            zone_state.T   = interpolate_3d(pos_S, dx, model::itemp, problem::nsub, 1);
+            zone_state.T   = interpolate_3d(pos_S, dx, model::itemp, problem::nsub(), 1);
             for (int n = 0; n < NumSpec; ++n) {
-                zone_state.xn[n] = interpolate_3d(pos_S, dx, model::ispec + n, problem::nsub, 1);
+                zone_state.xn[n] = interpolate_3d(pos_S, dx, model::ispec + n, problem::nsub(), 1);
             }
         }
 
@@ -142,30 +142,30 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,UMZ) = 0.0_rt;
 
     for (int n = 0; n < 3; ++n) {
-        loc[n] -= problem::center[n];
+        loc[n] -= problem::center()[n];
     }
 
     // Add any additional velocity imparted to the stars, usually
     // from an eccentric orbit or from a collision calculation.
 
-    if (problem::problem != 1) {
+    if (problem::problem() != 1) {
 
         if (P_star_test || S_star_test) {
-            if (rho_P > rho_S && problem::mass_P > 0.0_rt && dist_P < problem::radius_P) {
-                state(i,j,k,UMX) += problem::vel_P[0] * state(i,j,k,URHO);
-                state(i,j,k,UMY) += problem::vel_P[1] * state(i,j,k,URHO);
-                state(i,j,k,UMZ) += problem::vel_P[2] * state(i,j,k,URHO);
-            } else if (problem::mass_S > 0.0_rt && dist_S < problem::radius_S) {
-                state(i,j,k,UMX) += problem::vel_S[0] * state(i,j,k,URHO);
-                state(i,j,k,UMY) += problem::vel_S[1] * state(i,j,k,URHO);
-                state(i,j,k,UMZ) += problem::vel_S[2] * state(i,j,k,URHO);
+            if (rho_P > rho_S && problem::mass_P() > 0.0_rt && dist_P < problem::radius_P()) {
+                state(i,j,k,UMX) += problem::vel_P()[0] * state(i,j,k,URHO);
+                state(i,j,k,UMY) += problem::vel_P()[1] * state(i,j,k,URHO);
+                state(i,j,k,UMZ) += problem::vel_P()[2] * state(i,j,k,URHO);
+            } else if (problem::mass_S() > 0.0_rt && dist_S < problem::radius_S()) {
+                state(i,j,k,UMX) += problem::vel_S()[0] * state(i,j,k,URHO);
+                state(i,j,k,UMY) += problem::vel_S()[1] * state(i,j,k,URHO);
+                state(i,j,k,UMZ) += problem::vel_S()[2] * state(i,j,k,URHO);
             }
         }
     }
 
     // If we're in the inertial reference frame, use rigid body rotation with velocity omega x r.
 
-    if (castro::do_rotation() != 1 && problem::problem == 1) {
+    if (castro::do_rotation() != 1 && problem::problem() == 1) {
 
         GpuArray<Real, 3> rot_loc = {loc[0], loc[1], loc[2]};
 
@@ -181,8 +181,8 @@ void problem_initialize_state_data (int i, int j, int k,
 
         if (state(i,j,k,URHO) <= castro::ambient_safety_factor() * ambient::ambient_state()[URHO]) {
 
-            Real cap_radius = 1.25e0_rt * amrex::max(problem::radius_P + std::abs(problem::center_P_initial[problem::axis_1-1]),
-                                                     problem::radius_S + std::abs(problem::center_S_initial[problem::axis_1-1]));
+            Real cap_radius = 1.25e0_rt * amrex::max(problem::radius_P() + std::abs(problem::center_P_initial()[problem::axis_1()-1]),
+                                                     problem::radius_S() + std::abs(problem::center_S_initial()[problem::axis_1()-1]));
 
             for (int n = 0; n < 3; ++n) {
                 rot_loc[n] = amrex::min(cap_radius, std::abs(rot_loc[n])) * std::copysign(1.0_rt, rot_loc[n]);

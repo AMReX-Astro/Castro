@@ -15,10 +15,10 @@ void problem_initialize ()
 
     for (int n = 0; n < AMREX_SPACEDIM; ++n) {
         if (coord_type == 1 || coord_type == 2) {
-            problem::center[n] = 0.0_rt;
+            problem::set_center(n, 0.0_rt);
         }
         else {
-            problem::center[n] = 0.5_rt * (problo[n] + probhi[n]);
+            problem::set_center(n, 0.5_rt * (problo[n] + probhi[n]));
         }
     }
 
@@ -26,8 +26,8 @@ void problem_initialize ()
     // If dealing with spherical 2d,
     // then reset the center theta to be on the z-axis.
     if (coord_type == 2) {
-        problem::center[0] = 0.5_rt * (problo[0] + probhi[0]);
-        problem::center[1] = 0.0_rt;
+        problem::set_center(0, 0.5_rt * (problo[0] + probhi[0]));
+        problem::set_center(1, 0.0_rt);
     }
 #endif
 
@@ -37,24 +37,24 @@ void problem_initialize ()
     eos_t eos_state;
 
     // override the pressure with the temperature
-    if (problem::temp_ambient > 0.0_rt) {
+    if (problem::temp_ambient() > 0.0_rt) {
 
-        eos_state.rho = problem::dens_ambient;
-        eos_state.T = problem::temp_ambient;
+        eos_state.rho = problem::dens_ambient();
+        eos_state.T = problem::temp_ambient();
         for (int n = 0; n < NumSpec; ++n) {
             eos_state.xn[n] = xn_zone[n];
         }
 
         eos(eos_input_rt, eos_state);
 
-        problem::p_ambient = eos_state.p;
+        problem::set_p_ambient(eos_state.p);
 
     }
 
     // Calculate ambient state data
 
-    eos_state.rho = problem::dens_ambient;
-    eos_state.p   = problem::p_ambient;
+    eos_state.rho = problem::dens_ambient();
+    eos_state.p   = problem::p_ambient();
     eos_state.T   = 1.e9_rt; // Initial guess for iterations
     for (int n = 0; n < NumSpec; ++n) {
         eos_state.xn[n] = xn_zone[n];
@@ -62,8 +62,8 @@ void problem_initialize ()
 
     eos(eos_input_rp, eos_state);
 
-    problem::e_ambient = eos_state.e;
-    problem::temp_ambient = eos_state.T;
+    problem::set_e_ambient(eos_state.e);
+    problem::set_temp_ambient(eos_state.T);
 
     // set explosion pressure -- we will convert the point-explosion energy into
     // a corresponding pressure distributed throughout the perturbed volume
@@ -80,13 +80,13 @@ void problem_initialize ()
 
         // Cylindrical problem in Cartesian coordinates
 
-        vctr = M_PI * problem::r_init * problem::r_init;
+        vctr = M_PI * problem::r_init() * problem::r_init();
 
 #else
 
         // Spherical problem in Cartesian coordinates
 
-        vctr = (4.0_rt / 3.0_rt) * M_PI * problem::r_init * problem::r_init * problem::r_init;
+        vctr = (4.0_rt / 3.0_rt) * M_PI * problem::r_init() * problem::r_init() * problem::r_init();
 
 #endif
 
@@ -95,11 +95,11 @@ void problem_initialize ()
 
 #if AMREX_SPACEDIM == 1
 
-        vctr = M_PI * problem::r_init * problem::r_init;
+        vctr = M_PI * problem::r_init() * problem::r_init();
 
 #elif AMREX_SPACEDIM == 2
 
-        vctr = (4.0_rt / 3.0_rt) * M_PI * problem::r_init * problem::r_init * problem::r_init;
+        vctr = (4.0_rt / 3.0_rt) * M_PI * problem::r_init() * problem::r_init() * problem::r_init();
 
 #else
         amrex::Abort("Sedov problem unsupported in 3D axisymmetric geometry.");
@@ -112,14 +112,14 @@ void problem_initialize ()
 #if AMREX_SPACEDIM <= 2
         // Must have AMREX_SPACEDIM == 1 or 2 for this coord_type.
 
-        vctr = (4.0_rt / 3.0_rt) * M_PI * problem::r_init * problem::r_init * problem::r_init;
+        vctr = (4.0_rt / 3.0_rt) * M_PI * problem::r_init() * problem::r_init() * problem::r_init();
 #else
         amrex::Abort("Sedov problem unsupported in 3-D spherical geometry.");
 #endif
 
     }
 
-    problem::e_exp = problem::exp_energy / vctr / problem::dens_ambient;
+    problem::set_e_exp(problem::exp_energy() / vctr / problem::dens_ambient());
 }
 
 #endif

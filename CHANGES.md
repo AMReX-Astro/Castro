@@ -5,6 +5,9 @@
   * Use Microphysics getters and host setters for runtime parameters
     and EOS limits. Requires Microphysics b1c42b08 or a compatible version.
 
+  * Replace managed problem data with named getters and host setters
+    for problem parameters, ambient states, and initial models (PR number pending).
+
   * Use getters and host setters for all groups in `_cpp_parameters`. Numeric
     getters read device storage in GPU kernels. The compiler rejects bare getters
     and setters in conditions, including after a `using` declaration. Input

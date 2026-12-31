@@ -20,15 +20,15 @@ void problem_initialize_state_data (int i, int j, int k,
 
     Real dx_sub = dx[0] / static_cast<Real>(nsub);
 
-    Real rhowind0 = problem::rhowind1 *
-        std::pow(problem::rwind1/problem::rwind0, 2);
+    Real rhowind0 = problem::rhowind1() *
+        std::pow(problem::rwind1()/problem::rwind0(), 2);
     auto const& profile = model::profile(0);
     int const last = model::npts() - 1;
     Real rlast = profile.r(last);
     Real rholast = profile.state(last, model::idens);
-    Real rbase = rlast * problem::rbasefac;
+    Real rbase = rlast * problem::rbasefac();
 
-    Real Twind0 = problem::Twind1 * std::pow(problem::rwind1 / problem::rwind0, Tindex);
+    Real Twind0 = problem::Twind1() * std::pow(problem::rwind1() / problem::rwind0(), Tindex);
     Real Tlast = profile.state(last, model::itemp);
 
     Real xcl = problo[0] + dx[0] * static_cast<Real>(i);
@@ -47,27 +47,27 @@ void problem_initialize_state_data (int i, int j, int k,
 
         if (xx >= profile.r(last)) {
             Real rho_tmp;
-            if (xx >= problem::rwind0 ) {
-                rho_tmp = problem::rhowind1 * (problem::rwind1 / xx) * (problem::rwind1 / xx);
+            if (xx >= problem::rwind0() ) {
+                rho_tmp = problem::rhowind1() * (problem::rwind1() / xx) * (problem::rwind1() / xx);
             } else {
                 rho_tmp = rholast * std::pow(rhowind0 / rholast,
                                              ((std::log(xx - rbase) - std::log(rlast - rbase)) /
-                                              (std::log(problem::rwind0 - rbase) - std::log(rlast - rbase))));
+                                              (std::log(problem::rwind0() - rbase) - std::log(rlast - rbase))));
             }
             rho += rho_tmp * vsub;
 
             Real T_tmp;
-            if (xx >= problem::rwind0) {
-                T_tmp = problem::Twind1 * std::pow(problem::rwind1 / xx, Tindex);
+            if (xx >= problem::rwind0()) {
+                T_tmp = problem::Twind1() * std::pow(problem::rwind1() / xx, Tindex);
             } else {
                 T_tmp = Tlast * std::pow(Twind0 / Tlast,
                                          ((std::log(xx - rbase) - std::log(rlast - rbase)) /
-                                          (std::log(problem::rwind0 - rbase) - std::log(rlast - rbase))));
+                                          (std::log(problem::rwind0() - rbase) - std::log(rlast - rbase))));
             }
             T += vsub * T_tmp;
 
-            Ye += profile.state(last, model::iaux+problem::iye) * vsub;
-            Abar += profile.state(last, model::iaux+problem::iinvmu) * vsub;
+            Ye += profile.state(last, model::iaux+problem::iye()) * vsub;
+            Abar += profile.state(last, model::iaux+problem::iinvmu()) * vsub;
 
             // u += 0.e0_rt;
 
@@ -75,15 +75,15 @@ void problem_initialize_state_data (int i, int j, int k,
             rho += profile.state(0, model::idens) * vsub;
             T += profile.state(0, model::itemp) * vsub;
             // u += 0.e0_rt;
-            Ye += profile.state(0, model::iaux+problem::iye) * vsub;
-            Abar += profile.state(0, model::iaux+problem::iinvmu) * vsub;
+            Ye += profile.state(0, model::iaux+problem::iye()) * vsub;
+            Abar += profile.state(0, model::iaux+problem::iinvmu()) * vsub;
 
         } else {
             rho += interpolate(xx, model::idens) * vsub;
             T += interpolate(xx, model::itemp) * vsub;
             u += interpolate(xx, model::ivelr) * vsub;
-            Ye += interpolate(xx, model::iaux+problem::iye) * vsub;
-            Abar += interpolate(xx, model::iaux+problem::iinvmu) * vsub;
+            Ye += interpolate(xx, model::iaux+problem::iye()) * vsub;
+            Abar += interpolate(xx, model::iaux+problem::iinvmu()) * vsub;
         }
     }
 
@@ -111,8 +111,8 @@ void problem_initialize_state_data (int i, int j, int k,
     }
     state(i,j,k,UFS) = state(i,j,k,URHO);
 
-    state(i,j,k,UFX+problem::iye) = Ye * rho;
-    state(i,j,k,UFX+problem::iinvmu) = invmu * rho;
+    state(i,j,k,UFX+problem::iye()) = Ye * rho;
+    state(i,j,k,UFX+problem::iinvmu()) = invmu * rho;
 
     // set the internal energy via the EOS
 

@@ -13,10 +13,10 @@ void problem_initialize ()
     const Real* probhi = dgeom.ProbHi();
 
     // get T_0 corresponding to rhoe_0 and rho_0 through the EOS
-    Real e_0 = problem::rhoe_0 / problem::rho_0;
+    Real e_0 = problem::rhoe_0() / problem::rho_0();
 
     eos_t eos_state;
-    eos_state.rho = problem::rho_0;
+    eos_state.rho = problem::rho_0();
     eos_state.e = e_0;
     for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = 0.0_rt;
@@ -25,11 +25,11 @@ void problem_initialize ()
 
     eos(eos_input_re, eos_state);
 
-    problem::T_0 = eos_state.T;
+    problem::set_T_0(eos_state.T);
 
     // the 'center' variables are the location of the middle of the
     // domain -- this is where we put the interface
 
-    problem::center[0] = 0.5_rt * (problo[0] + probhi[0]);
+    problem::set_center(0, 0.5_rt * (problo[0] + probhi[0]));
 }
 #endif

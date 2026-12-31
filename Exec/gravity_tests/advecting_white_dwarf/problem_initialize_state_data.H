@@ -14,7 +14,7 @@ void problem_initialize_state_data (int i, int j, int k,
 
     Real pos[3];
     for (int n = 0; n < 3; ++n) {
-        pos[n] = loc[n] - problem::center[n];
+        pos[n] = loc[n] - problem::center()[n];
     }
 
     Real dist = std::sqrt(pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2]);
@@ -23,7 +23,7 @@ void problem_initialize_state_data (int i, int j, int k,
 
     eos_t zone_state;
 
-    if (dist < problem::wd_radius) {
+    if (dist < problem::wd_radius()) {
         int nsub = 1;
         zone_state.rho = interpolate_3d(pos, dx, model::idens, nsub, 0);
         zone_state.T   = interpolate_3d(pos, dx, model::itemp, nsub, 0);
@@ -43,13 +43,13 @@ void problem_initialize_state_data (int i, int j, int k,
     }
 
     state(i,j,k,URHO)  = zone_state.rho;
-    state(i,j,k,UMX)   = zone_state.rho * problem::wd_speed;
+    state(i,j,k,UMX)   = zone_state.rho * problem::wd_speed();
     state(i,j,k,UMY)   = 0.0_rt;
     state(i,j,k,UMZ)   = 0.0_rt;
     state(i,j,k,UTEMP) = zone_state.T;
     state(i,j,k,UEINT) = zone_state.e * zone_state.rho;
     state(i,j,k,UEDEN) = zone_state.e * zone_state.rho +
-                         0.5_rt * state(i,j,k,URHO) * problem::wd_speed * problem::wd_speed;
+                         0.5_rt * state(i,j,k,URHO) * problem::wd_speed() * problem::wd_speed();
     for (int n = 0; n < NumSpec; ++n) {
         state(i,j,k,UFS+n) = zone_state.rho * zone_state.xn[n];
     }

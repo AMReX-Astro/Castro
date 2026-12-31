@@ -16,30 +16,30 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* probhi = geomdata.ProbHi();
 
     Real L = probhi[0] - problo[0];
-    Real x_int = problo[0] + problem::pert_frac * L;
+    Real x_int = problo[0] + problem::pert_frac() * L;
 
-    Real pert_width = problem::pert_delta * L;
+    Real pert_width = problem::pert_delta() * L;
 
     Real xx = problo[0] + dx[0]* (static_cast<Real>(i) + 0.5_rt);
 
     // blend the fuel and ash state, keeping the pressure constant
 
     eos_t eos_state;
-    eos_state.rho = (problem::rho_ash - problem::rho_fuel) * 0.5_rt *
-        (1.0_rt - std::tanh((xx - x_int) / pert_width)) + problem::rho_fuel;
-    eos_state.T = (problem::T_ash - problem::T_fuel) * 0.5_rt *
-        (1.0_rt - std::tanh((xx - x_int) / pert_width)) + problem::T_fuel;
+    eos_state.rho = (problem::rho_ash() - problem::rho_fuel()) * 0.5_rt *
+        (1.0_rt - std::tanh((xx - x_int) / pert_width)) + problem::rho_fuel();
+    eos_state.T = (problem::T_ash() - problem::T_fuel()) * 0.5_rt *
+        (1.0_rt - std::tanh((xx - x_int) / pert_width)) + problem::T_fuel();
     for (int n = 0; n < NumSpec; n++) {
-        eos_state.xn[n] = (problem::xn_ash[n] - problem::xn_fuel[n]) * 0.5_rt *
-            (1.0_rt - std::tanh((xx - x_int) / pert_width)) + problem::xn_fuel[n];
+        eos_state.xn[n] = (problem::xn_ash()[n] - problem::xn_fuel()[n]) * 0.5_rt *
+            (1.0_rt - std::tanh((xx - x_int) / pert_width)) + problem::xn_fuel()[n];
     }
-    eos_state.p = problem::p_fuel;
+    eos_state.p = problem::p_fuel();
 
     eos(eos_input_tp, eos_state);
 
     state(i,j,k,URHO ) = eos_state.rho;
 
-    state(i,j,k,UMX) = problem::mass_flux;
+    state(i,j,k,UMX) = problem::mass_flux();
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
 

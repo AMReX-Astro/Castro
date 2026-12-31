@@ -63,7 +63,7 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
 
-    if (problem::do_pert) {
+    if (problem::do_pert()) {
 
         // Now add the perturbation
         Real t0 = state(i,j,k,UTEMP);
@@ -71,14 +71,14 @@ void problem_initialize_state_data (int i, int j, int k,
         Real rho_old = state(i,j,k,URHO);
 
 #if AMREX_SPACEDIM == 1
-        Real r = std::abs(x - problem::center[0]) /  problem::pert_width;
+        Real r = std::abs(x - problem::center()[0]) /  problem::pert_width();
 #elif AMREX_SPACEDIM == 2
-        Real r = std::sqrt(std::pow(x - problem::center[0], 2) +
-                           std::pow(y - problem::center[1], 2)) /  problem::pert_width;
+        Real r = std::sqrt(std::pow(x - problem::center()[0], 2) +
+                           std::pow(y - problem::center()[1], 2)) /  problem::pert_width();
 #else
-        Real r = std::sqrt(std::pow(x - problem::center[0], 2) +
-                           std::pow(y - problem::center[1], 2) +
-                           std::pow(z - problem::center[2], 2)) /  problem::pert_width;
+        Real r = std::sqrt(std::pow(x - problem::center()[0], 2) +
+                           std::pow(y - problem::center()[1], 2) +
+                           std::pow(z - problem::center()[2], 2)) /  problem::pert_width();
 #endif
 
         state(i,j,k,UTEMP) = t0 * (1.0_rt + 0.6_rt * (1.0_rt + std::tanh(4.0_rt - r)));

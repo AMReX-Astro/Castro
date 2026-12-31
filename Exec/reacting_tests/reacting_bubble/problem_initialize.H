@@ -12,7 +12,7 @@ void problem_initialize ()
 
     // Read initial model
 
-    read_model_file(problem::model_name);
+    read_model_file(problem::model_name());
 
     // set the ambient state for the upper boundary condition
 

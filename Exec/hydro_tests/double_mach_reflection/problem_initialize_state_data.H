@@ -50,27 +50,27 @@ void problem_initialize_state_data (int i, int j, int k,
             Real shockfront = std::tan(pi_over_3) * (x - 1.0_rt/6.0_rt); // initial shock front
 
             if (y >= shockfront ) {
-                state(i,j,k,URHO) += ff * problem::rho_l;
-                state(i,j,k,UMX) += ff * problem::rho_l * problem::u_l;
-                state(i,j,k,UMY) += ff * problem::rho_l * problem::v_l;
+                state(i,j,k,URHO) += ff * problem::rho_l();
+                state(i,j,k,UMX) += ff * problem::rho_l() * problem::u_l();
+                state(i,j,k,UMY) += ff * problem::rho_l() * problem::v_l();
 
                 state(i,j,k,UEDEN) += ff *
-                    (problem::rhoe_l +
-                     0.5_rt * problem::rho_l * (problem::u_l * problem::u_l +
-                                                problem::v_l * problem::v_l));
-                state(i,j,k,UEINT) += ff * problem::rhoe_l;
-                state(i,j,k,UTEMP) += ff * problem::T_l;
+                    (problem::rhoe_l() +
+                     0.5_rt * problem::rho_l() * (problem::u_l() * problem::u_l() +
+                                                problem::v_l() * problem::v_l()));
+                state(i,j,k,UEINT) += ff * problem::rhoe_l();
+                state(i,j,k,UTEMP) += ff * problem::T_l();
             } else {
-                state(i,j,k,URHO) += ff * problem::rho_r;
-                state(i,j,k,UMX) += ff * problem::rho_r * problem::u_r;
-                state(i,j,k,UMY) += ff * problem::rho_r * problem::v_r;
+                state(i,j,k,URHO) += ff * problem::rho_r();
+                state(i,j,k,UMX) += ff * problem::rho_r() * problem::u_r();
+                state(i,j,k,UMY) += ff * problem::rho_r() * problem::v_r();
 
                 state(i,j,k,UEDEN) += ff *
-                    (problem::rhoe_r +
-                     0.5_rt * problem::rho_r * (problem::u_r * problem::u_r +
-                                                problem::v_r * problem::v_r));
-                state(i,j,k,UEINT) += ff * problem::rhoe_r;
-                state(i,j,k,UTEMP) += ff * problem::T_r;
+                    (problem::rhoe_r() +
+                     0.5_rt * problem::rho_r() * (problem::u_r() * problem::u_r() +
+                                                problem::v_r() * problem::v_r()));
+                state(i,j,k,UEINT) += ff * problem::rhoe_r();
+                state(i,j,k,UTEMP) += ff * problem::T_r();
             }
         }
     }

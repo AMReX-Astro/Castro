@@ -19,15 +19,15 @@ void problem_bc_fill(int i, int j, int k,
     //-------------------------------------------------------------------------
 
     if ((bcs(URHO).lo(0) == amrex::BCType::ext_dir || bcs(URHO).lo(0) == amrex::BCType::foextrap) && i < domlo[0]) {
-        state(i,j,k,URHO) = problem::rho_l;
-        state(i,j,k,UMX) = problem::rho_l * problem::u_l;
-        state(i,j,k,UMY) = problem::rho_l * problem::v_l;
+        state(i,j,k,URHO) = problem::rho_l();
+        state(i,j,k,UMX) = problem::rho_l() * problem::u_l();
+        state(i,j,k,UMY) = problem::rho_l() * problem::v_l();
         state(i,j,k,UMZ) = 0.0e0_rt;
-        state(i,j,k,UEDEN) = problem::rhoe_l + 0.5e0_rt * problem::rho_l *
-                                               (problem::u_l * problem::u_l +
-                                                problem::v_l * problem::v_l);
-        state(i,j,k,UEINT) = problem::rhoe_l;
-        state(i,j,k,UTEMP) = problem::T_l;
+        state(i,j,k,UEDEN) = problem::rhoe_l() + 0.5e0_rt * problem::rho_l() *
+                                               (problem::u_l() * problem::u_l() +
+                                                problem::v_l() * problem::v_l());
+        state(i,j,k,UEINT) = problem::rhoe_l();
+        state(i,j,k,UTEMP) = problem::T_l();
         for (int n = 0; n < NumSpec; ++n) {
             state(i,j,k,UFS+n) = 0.0e0_rt;
         }
@@ -46,14 +46,14 @@ void problem_bc_fill(int i, int j, int k,
     if ((bcs(URHO).lo(1) == amrex::BCType::ext_dir || bcs(URHO).lo(1) == amrex::BCType::foextrap) && j < domlo[1]) {
         if (x < 1.e0_rt / 6.e0_rt) {
             // ICs
-            state(i,j,k,URHO) = problem::rho_l;
-            state(i,j,k,UMX) = problem::rho_l * problem::u_l;
-            state(i,j,k,UMY) = problem::rho_l * problem::v_l;
-            state(i,j,k,UEDEN) = problem::rhoe_l + 0.5e0_rt * problem::rho_l *
-                                                   (problem::u_l * problem::u_l +
-                                                    problem::v_l * problem::v_l);
-            state(i,j,k,UEINT) = problem::rhoe_l;
-            state(i,j,k,UTEMP) = problem::T_l;
+            state(i,j,k,URHO) = problem::rho_l();
+            state(i,j,k,UMX) = problem::rho_l() * problem::u_l();
+            state(i,j,k,UMY) = problem::rho_l() * problem::v_l();
+            state(i,j,k,UEDEN) = problem::rhoe_l() + 0.5e0_rt * problem::rho_l() *
+                                                   (problem::u_l() * problem::u_l() +
+                                                    problem::v_l() * problem::v_l());
+            state(i,j,k,UEINT) = problem::rhoe_l();
+            state(i,j,k,UTEMP) = problem::T_l();
         } else {
             // reflect
             state(i,j,k,URHO) = state(i,domlo[1],k,URHO);
@@ -97,26 +97,26 @@ void problem_bc_fill(int i, int j, int k,
 
                 if (x_loc < shockfront) {
                     // Post shock ICs
-                    state(i,j,k,URHO ) = state(i,j,k,URHO ) + (1.0_rt / 4.0_rt) * problem::rho_l;
-                    state(i,j,k,UMX  ) = state(i,j,k,UMX  ) + (1.0_rt / 4.0_rt) * problem::rho_l * problem::u_l;
-                    state(i,j,k,UMY  ) = state(i,j,k,UMY  ) + (1.0_rt / 4.0_rt) * problem::rho_l * problem::v_l;
+                    state(i,j,k,URHO ) = state(i,j,k,URHO ) + (1.0_rt / 4.0_rt) * problem::rho_l();
+                    state(i,j,k,UMX  ) = state(i,j,k,UMX  ) + (1.0_rt / 4.0_rt) * problem::rho_l() * problem::u_l();
+                    state(i,j,k,UMY  ) = state(i,j,k,UMY  ) + (1.0_rt / 4.0_rt) * problem::rho_l() * problem::v_l();
                     state(i,j,k,UEDEN) = state(i,j,k,UEDEN) +
-                                         (1.0_rt / 4.0_rt) * (problem::rhoe_l + 0.5e0_rt * problem::rho_l *
-                                                                                (problem::u_l * problem::u_l +
-                                                                                 problem::v_l * problem::v_l));
-                    state(i,j,k,UEINT) = state(i,j,k,UEINT) + (1.0_rt / 4.0_rt) * problem::rhoe_l;
-                    state(i,j,k,UTEMP) = state(i,j,k,UTEMP) + (1.0_rt / 4.0_rt) * problem::T_l;
+                                         (1.0_rt / 4.0_rt) * (problem::rhoe_l() + 0.5e0_rt * problem::rho_l() *
+                                                                                (problem::u_l() * problem::u_l() +
+                                                                                 problem::v_l() * problem::v_l()));
+                    state(i,j,k,UEINT) = state(i,j,k,UEINT) + (1.0_rt / 4.0_rt) * problem::rhoe_l();
+                    state(i,j,k,UTEMP) = state(i,j,k,UTEMP) + (1.0_rt / 4.0_rt) * problem::T_l();
                 } else {
                     // Pre Shock ICs
-                    state(i,j,k,URHO ) = state(i,j,k,URHO ) + (1.0_rt / 4.0_rt) * problem::rho_r;
-                    state(i,j,k,UMX  ) = state(i,j,k,UMX  ) + (1.0_rt / 4.0_rt) * problem::rho_r * problem::u_r;
-                    state(i,j,k,UMY  ) = state(i,j,k,UMY  ) + (1.0_rt / 4.0_rt) * problem::rho_r * problem::v_r;
+                    state(i,j,k,URHO ) = state(i,j,k,URHO ) + (1.0_rt / 4.0_rt) * problem::rho_r();
+                    state(i,j,k,UMX  ) = state(i,j,k,UMX  ) + (1.0_rt / 4.0_rt) * problem::rho_r() * problem::u_r();
+                    state(i,j,k,UMY  ) = state(i,j,k,UMY  ) + (1.0_rt / 4.0_rt) * problem::rho_r() * problem::v_r();
                     state(i,j,k,UEDEN) = state(i,j,k,UEDEN) +
-                                         (1.0_rt / 4.0_rt) * (problem::rhoe_r + 0.5e0_rt * problem::rho_r *
-                                                                                (problem::u_r * problem::u_r +
-                                                                                 problem::v_r * problem::v_r));
-                    state(i,j,k,UEINT) = state(i,j,k,UEINT) + (1.0_rt / 4.0_rt) * problem::rhoe_r;
-                    state(i,j,k,UTEMP) = state(i,j,k,UTEMP) + (1.0_rt / 4.0_rt) * problem::T_r;
+                                         (1.0_rt / 4.0_rt) * (problem::rhoe_r() + 0.5e0_rt * problem::rho_r() *
+                                                                                (problem::u_r() * problem::u_r() +
+                                                                                 problem::v_r() * problem::v_r()));
+                    state(i,j,k,UEINT) = state(i,j,k,UEINT) + (1.0_rt / 4.0_rt) * problem::rhoe_r();
+                    state(i,j,k,UTEMP) = state(i,j,k,UTEMP) + (1.0_rt / 4.0_rt) * problem::T_r();
                 }
 
             }

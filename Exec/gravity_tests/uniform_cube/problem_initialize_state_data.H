@@ -9,19 +9,19 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     const Real* dx = geomdata.CellSize();
     const Real* problo = geomdata.ProbLo();
 
-    Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
-    Real yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
-    Real zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+    Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
+    Real yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
+    Real zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 
     // Establish the cube
 
-    if (std::abs(xx) < problem::diameter/2 &&
-        std::abs(yy) < problem::diameter/2 &&
-        std::abs(zz) < problem::diameter/2) {
-        state(i,j,k,URHO) = problem::density;
+    if (std::abs(xx) < problem::diameter()/2 &&
+        std::abs(yy) < problem::diameter()/2 &&
+        std::abs(zz) < problem::diameter()/2) {
+        state(i,j,k,URHO) = problem::density();
     }
     else {
-        state(i,j,k,URHO) = problem::ambient_dens;
+        state(i,j,k,URHO) = problem::ambient_dens();
     }
 
     // Establish the thermodynamic quantities. They don't have to be

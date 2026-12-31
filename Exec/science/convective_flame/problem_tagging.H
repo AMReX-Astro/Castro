@@ -26,7 +26,7 @@ void problem_tagging(int i, int j, int k,
         height = z;
     }
 
-    if (height > problem::refine_cutoff_height) {
+    if (height > problem::refine_cutoff_height()) {
         tag(i,j,k) = TagBox::CLEAR;
     }
 }

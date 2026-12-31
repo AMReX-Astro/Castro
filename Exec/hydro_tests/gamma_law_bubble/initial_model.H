@@ -49,7 +49,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         // get the zone-center density
 
-        if (problem::do_isentropic == 1) {
+        if (problem::do_isentropic() == 1) {
 
             // We integrate dp/dz = rho g with p = K rho**gamma
             // (isentropic).  Take the zero-point of our integration

@@ -3724,12 +3724,12 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
 
             GpuArray<Real, 3> loc = {0.0};
 
-            loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+            loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 #if AMREX_SPACEDIM >= 2
-            loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+            loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #endif
 #if AMREX_SPACEDIM == 3
-            loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+            loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #endif
 
             Real r = distance(geomdata, loc);
@@ -3738,8 +3738,8 @@ Castro::apply_tagging_restrictions(TagBoxArray& tags, [[maybe_unused]] Real time
             Real max_dist_hi = 0.0;
 
             for (int dim = 0; dim < AMREX_SPACEDIM; ++dim) {
-                max_dist_lo = amrex::max(max_dist_lo, std::abs(problo[dim] - problem::center[dim]));
-                max_dist_hi = amrex::max(max_dist_hi, std::abs(probhi[dim] - problem::center[dim]));
+                max_dist_lo = amrex::max(max_dist_lo, std::abs(problo[dim] - problem::center()[dim]));
+                max_dist_hi = amrex::max(max_dist_hi, std::abs(probhi[dim] - problem::center()[dim]));
             }
 
             if (r > castro::max_tagging_radius() * amrex::max(max_dist_lo, max_dist_hi)) {
@@ -4393,6 +4393,7 @@ Castro::define_new_center(const MultiFab& S, Real time)
 {
     BL_PROFILE("Castro::define_new_center()");
 
+    GpuArray<Real, 3> center{problem::center()[0], problem::center()[1], problem::center()[2]};
 #if AMREX_SPACEDIM >= 2
     const Real* dx = geom.CellSize();
 #endif
@@ -4452,34 +4453,37 @@ Castro::define_new_center(const MultiFab& S, Real time)
         Real a = 0.5_rt * (data(mi[0]+1, mi[1], mi[2]) + data(mi[0]-1, mi[1], mi[2]));
         Real b = 0.5_rt * (data(mi[0]+1, mi[1], mi[2]) - data(mi[0]-1, mi[1], mi[2]));
         Real x = -b / (2.0_rt * a);
-        problem::center[0] = new_center[0] + x * dx[0];
+        center[0] = new_center[0] + x * dx[0];
 
         // ... in y-direction
         a = 0.5_rt * (data(mi[0], mi[1]+1, mi[2]) + data(mi[0], mi[1]-1, mi[2]));
         b = 0.5_rt * (data(mi[0], mi[1]+1, mi[2]) - data(mi[0], mi[1]-1, mi[2]));
         Real y = -b / (2.0_rt * a);
-        problem::center[1] = new_center[1] + y * dx[1];
+        center[1] = new_center[1] + y * dx[1];
 
 #if AMREX_SPACEDIM == 3
         // ... in z-direction
         a = 0.5_rt * (data(mi[0], mi[1], mi[2]+1) + data(mi[0], mi[1], mi[2]-1));
         b = 0.5_rt * (data(mi[0], mi[1], mi[2]+1) - data(mi[0], mi[1], mi[2]-1));
         Real z = -b / (2.0_rt * a);
-        problem::center[2] = new_center[2] + z * dx[2];
+        center[2] = new_center[2] + z * dx[2];
 #endif
 
 #endif
 
     }
     // Now broadcast to everyone else.
-    ParallelDescriptor::Bcast(&problem::center[0], AMREX_SPACEDIM, owner);
+    ParallelDescriptor::Bcast(&center[0], AMREX_SPACEDIM, owner);
 
     // Make sure if R-Z and SPHERICAL that center stays exactly on axis
     if ( Geom().IsRZ() ) {
-      problem::center[0] = 0;
+      center[0] = 0;
     } else if ( Geom().IsSPHERICAL() ) {
-        problem::center[0] = 0;
-        problem::center[1] = 0;
+        center[0] = 0;
+        center[1] = 0;
+    }
+    for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+        problem::set_center(d, center[d]);
     }
 
 }
@@ -4504,12 +4508,12 @@ Castro::write_center ()
 
            data_logc << std::setw( 8) <<  nstep;
            data_logc << std::setw(14) <<  std::setprecision(6) <<  time;
-           data_logc << std::setw(14) <<  std::setprecision(6) << problem::center[0];
+           data_logc << std::setw(14) <<  std::setprecision(6) << problem::center()[0];
 #if (AMREX_SPACEDIM >= 2)
-           data_logc << std::setw(14) <<  std::setprecision(6) << problem::center[1];
+           data_logc << std::setw(14) <<  std::setprecision(6) << problem::center()[1];
 #endif
 #if (AMREX_SPACEDIM == 3)
-           data_logc << std::setw(14) <<  std::setprecision(6) << problem::center[2];
+           data_logc << std::setw(14) <<  std::setprecision(6) << problem::center()[2];
 #endif
            data_logc << std::endl;
     }

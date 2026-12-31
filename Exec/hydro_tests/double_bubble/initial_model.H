@@ -72,7 +72,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         initial_model.r(j) = xmin + (static_cast<Real>(j) + 0.5_rt) * dx;
 
-        if (problem::do_isentropic == 1) {
+        if (problem::do_isentropic() == 1) {
             initial_model.state(j, model::idens) = model_params.dens_base *
                 std::pow(gravity::const_grav() * model_params.dens_base * (gamma_const - 1.0) *
                          (initial_model.r(j) - initial_model.r(0)) /

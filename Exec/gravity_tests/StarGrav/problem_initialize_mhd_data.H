@@ -18,11 +18,11 @@ Real compute_A_x(const Real x, const Real y, const Real z)
     Real A_x;
 
     if (dist <= 1.0e8 ) {
-        A_x = -problem::m_0 * dist * std::sin(theta) * std::sin(phi) / (1.0e24);
+        A_x = -problem::m_0() * dist * std::sin(theta) * std::sin(phi) / (1.0e24);
 
     } else {
         // outside the star radius threshold
-        A_x = -problem::m_0 * std::sin(theta) * std::sin(phi) / (dist*dist);
+        A_x = -problem::m_0() * std::sin(theta) * std::sin(phi) / (dist*dist);
     }
 
     return A_x;
@@ -45,11 +45,11 @@ Real compute_A_y(const Real x, const Real y, const Real z)
     Real A_y;
 
     if (dist <= 1.0e8 ) {
-        A_y = problem::m_0 * dist * std::sin(theta) * std::cos(phi) / (1.0e24);
+        A_y = problem::m_0() * dist * std::sin(theta) * std::cos(phi) / (1.0e24);
 
     } else {
         // outside the star radius threshold
-        A_y = problem::m_0 * std::sin(theta) * std::cos(phi) / (dist*dist);
+        A_y = problem::m_0() * std::sin(theta) * std::cos(phi) / (dist*dist);
     }
 
     return A_y;
@@ -65,26 +65,26 @@ void problem_initialize_mhd_data (int i, int j, int k,
     const Real* dx = geomdata.CellSize();
     const Real* problo = geomdata.ProbLo();
 
-    Real xcen = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
-    Real xl = problo[0] + dx[0] * (static_cast<Real>(i)) - problem::center[0];
-    Real xr = problo[0] + dx[0] * (static_cast<Real>(i) + 1.0_rt) - problem::center[0];
+    Real xcen = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
+    Real xl = problo[0] + dx[0] * (static_cast<Real>(i)) - problem::center()[0];
+    Real xr = problo[0] + dx[0] * (static_cast<Real>(i) + 1.0_rt) - problem::center()[0];
 
     Real ycen = 0.0;
     Real yl = 0.0;
     Real yr = 0.0;
 #if AMREX_SPACEDIM >= 2
-    ycen = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
-    yl = problo[1] + dx[1] * (static_cast<Real>(j)) - problem::center[1];
-    yr = problo[1] + dx[1] * (static_cast<Real>(j) + 1.0_rt) - problem::center[1];
+    ycen = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
+    yl = problo[1] + dx[1] * (static_cast<Real>(j)) - problem::center()[1];
+    yr = problo[1] + dx[1] * (static_cast<Real>(j) + 1.0_rt) - problem::center()[1];
 #endif
 
     Real zcen = 0.0;
     Real zl = 0.0;
     Real zr = 0.0;
 #if AMREX_SPACEDIM == 3
-    zcen = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
-    zl = problo[2] + dx[2] * (static_cast<Real>(k)) - problem::center[2];
-    zr = problo[2] + dx[2] * (static_cast<Real>(k) + 1.0_rt) - problem::center[2];
+    zcen = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
+    zl = problo[2] + dx[2] * (static_cast<Real>(k)) - problem::center()[2];
+    zr = problo[2] + dx[2] * (static_cast<Real>(k) + 1.0_rt) - problem::center()[2];
 #endif
 
     // We'll compute B from the vector potential A

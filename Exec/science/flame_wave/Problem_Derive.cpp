@@ -26,9 +26,9 @@ void ca_derxash(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/,
     // exclude all of the "ash" species from the input file; they're actually
     // used for the star composition and hiding them helps make the flame more
     // visible
-    for (const std::string& ash_name : {problem::ash1_name,
-                                        problem::ash2_name,
-                                        problem::ash3_name}) {
+    for (const std::string& ash_name : {problem::ash1_name(),
+                                        problem::ash2_name(),
+                                        problem::ash3_name()}) {
         int i = network_spec_index(ash_name);
         if (i != -1) {
             is_ash.reset(i);

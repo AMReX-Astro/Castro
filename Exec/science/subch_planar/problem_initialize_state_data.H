@@ -91,23 +91,23 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // perturbation is on the vertical-axis
 
-    Real pert_center = problem::R_pert + problem::R_He_base;
+    Real pert_center = problem::R_pert() + problem::R_He_base();
 
     #if AMREX_SPACEDIM == 1
     Real r1 = std::sqrt((x - pert_center) * (x - pert_center)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
     #elif AMREX_SPACEDIM == 2
     Real r1 = std::sqrt(x * x + (y - pert_center) * (y - pert_center)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
     #else
     Real r1 = std::sqrt(x * x + y * y + (z - pert_center) * (z - pert_center)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
     #endif
 
     // convolve the temperature perturbation with the amount of He
-    Real X_he = burn_state.xn[problem::ihe4];
+    Real X_he = burn_state.xn[problem::ihe4()];
 
-    Real Tpert = T0 * (1.0_rt + X_he * problem::pert_temp_factor *
+    Real Tpert = T0 * (1.0_rt + X_he * problem::pert_temp_factor() *
                        (0.150e0_rt * (1.0_rt + std::tanh(2.0_rt - r1))));
 
     Real dT = Tpert - T0;

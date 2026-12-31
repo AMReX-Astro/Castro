@@ -29,7 +29,7 @@ Castro::rsrc(const Box& bx,
     position(i, j, k, geomdata, loc);
 
     for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-      loc[dir] -= problem::center[dir];
+      loc[dir] -= problem::center()[dir];
     }
 
     auto omega = get_omega_vec(geomdata, j);
@@ -197,7 +197,7 @@ Castro::corrrsrc(const Box& bx,
     position(i, j, k, geomdata, loc);
 
     for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-      loc[dir] -= problem::center[dir];
+      loc[dir] -= problem::center()[dir];
     }
 
     auto omega = get_omega_vec(geomdata, j);
@@ -409,7 +409,7 @@ Castro::corrrsrc(const Box& bx,
               position(ie, je, ke, geomdata, loc, ccx, ccy, ccz);
 
               for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-                  loc[n] -= problem::center[n];
+                  loc[n] -= problem::center()[n];
               }
 
               GpuArray<Real, 3> temp_vel{};

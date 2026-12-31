@@ -20,24 +20,23 @@ void problem_source (int i, int j, int k,
                      Array4<Real> const& src,
                      const Real dt, const Real time)
 {
-    using namespace problem;
 
     // First do any relaxation source terms.
 
-    if (problem::problem == 1 && relaxation_damping_factor > 0.0_rt) {
+    if (problem::problem() == 1 && problem::relaxation_damping_factor() > 0.0_rt) {
 
         // The relevant dynamical timescale for determining this source term timescale should be
         // the smaller of the two WD timescales. Generally this should be the primary, but we'll
         // be careful just in case.
 
-        const Real dynamical_timescale = amrex::min(t_ff_P, t_ff_S);
+        const Real dynamical_timescale = amrex::min(problem::t_ff_P(), problem::t_ff_S());
 
         // The relaxation damping factor should be less than unity, so that the damping
         // timescale is less than the dynamical timescale. This ensures that the stars
         // are always responding to the damping with quasistatic motion; if the stars
         // could respond too quickly, they might expand and make contact too early.
 
-        const Real relaxation_damping_timescale = relaxation_damping_factor * dynamical_timescale;
+        const Real relaxation_damping_timescale = problem::relaxation_damping_factor() * dynamical_timescale;
 
         // Note that we are applying this update implicitly. The implicit and
         // explicit methods agree in the limit where the damping timescale is
@@ -58,7 +57,7 @@ void problem_source (int i, int j, int k,
         position(i, j, k, geomdata, loc);
 
         for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-            loc[dir] -= center[dir];
+            loc[dir] -= problem::center()[dir];
             mom[dir] = state(i,j,k,UMX+dir);
         }
 
@@ -92,11 +91,11 @@ void problem_source (int i, int j, int k,
 
     bool do_radial_damping = false;
 
-    if (problem::problem == 1 && problem::radial_damping_velocity_factor > 0.0_rt && problem::radial_damping_is_done != 1) {
+    if (problem::problem() == 1 && problem::radial_damping_velocity_factor() > 0.0_rt && problem::radial_damping_is_done() != 1) {
         do_radial_damping = true;
     }
 
-    if (problem::problem == 1 && problem::relaxation_damping_factor > 0.0_rt && problem::relaxation_is_done != 1) {
+    if (problem::problem() == 1 && problem::relaxation_damping_factor() > 0.0_rt && problem::relaxation_is_done() != 1) {
         do_radial_damping = false;
     }
 
@@ -107,38 +106,38 @@ void problem_source (int i, int j, int k,
 
         Real a_curr = 0.0_rt;
         for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-            a_curr += (problem::com_P[dir] - problem::com_S[dir]) * (problem::com_P[dir] - problem::com_S[dir]);
+            a_curr += (problem::com_P()[dir] - problem::com_S()[dir]) * (problem::com_P()[dir] - problem::com_S()[dir]);
         }
         a_curr = std::sqrt(a_curr);
 
         // Determine the initial orbital velocity of the reduced mass system.
 
-        Real v_init = 2.0_rt * M_PI * problem::a / castro::rotational_period();
+        Real v_init = 2.0_rt * M_PI * problem::a() / castro::rotational_period();
 
         if (stellar_mask(i, j, k, geomdata, state(i,j,k,URHO), true) > 0.0_rt) {
             GpuArray<Real, 3> v = {0.0_rt};
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-                v[dir] = problem::vel_P[dir];
+                v[dir] = problem::vel_P()[dir];
             }
             if (castro::do_rotation() == 1) {
                 rotational_to_inertial_velocity(i, j, k, geomdata, time, v);
             }
 
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-                acceleration[dir] = -0.5_rt * (problem::radial_damping_velocity_factor * v_init / a_curr) * v[dir];
+                acceleration[dir] = -0.5_rt * (problem::radial_damping_velocity_factor() * v_init / a_curr) * v[dir];
             }
         }
         else if (stellar_mask(i, j, k, geomdata, state(i,j,k,URHO), false) > 0.0_rt) {
             GpuArray<Real, 3> v = {0.0_rt};
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-                v[dir] = problem::vel_S[dir];
+                v[dir] = problem::vel_S()[dir];
             }
             if (castro::do_rotation() == 1) {
                 rotational_to_inertial_velocity(i, j, k, geomdata, time, v);
             }
 
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-                acceleration[dir] = -0.5_rt * (problem::radial_damping_velocity_factor * v_init / a_curr) * v[dir];
+                acceleration[dir] = -0.5_rt * (problem::radial_damping_velocity_factor() * v_init / a_curr) * v[dir];
             }
         }
 

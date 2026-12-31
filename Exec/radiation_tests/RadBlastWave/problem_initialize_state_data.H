@@ -29,7 +29,7 @@ void problem_initialize_state_data (int i, int j, int k,
     Real dz_sub = 0.0_rt;
 #endif
 
-    Real r2init = (problem::r1 * probhi[0]) * (problem::r1 * probhi[0]);
+    Real r2init = (problem::r1() * probhi[0]) * (problem::r1() * probhi[0]);
 
     Real xcl = problo[0] + dx[0] * (static_cast<Real>(i));
 
@@ -97,12 +97,12 @@ void problem_initialize_state_data (int i, int j, int k,
         }
     }
 
-    Real T_zone = std::pow((vol_pert * std::pow(problem::T1, 4) +
-                            vol_ambient * std::pow(problem::T0, 4)) /
+    Real T_zone = std::pow((vol_pert * std::pow(problem::T1(), 4) +
+                            vol_ambient * std::pow(problem::T0(), 4)) /
                            (vol_pert + vol_ambient), 0.25_rt);
 
-    Real rho_zone = (vol_pert * problem::rho1 +
-                     vol_ambient * problem::rho0) / (vol_pert + vol_ambient);
+    Real rho_zone = (vol_pert * problem::rho1() +
+                     vol_ambient * problem::rho0()) / (vol_pert + vol_ambient);
 
     state(i,j,k,URHO) = rho_zone;
     state(i,j,k,UTEMP) = T_zone;

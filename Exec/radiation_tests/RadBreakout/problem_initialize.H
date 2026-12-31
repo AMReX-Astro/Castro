@@ -12,7 +12,7 @@ void problem_initialize ()
 
     // Read initial model
 
-    read_model_file(problem::model_file);
+    read_model_file(problem::model_file());
 
     if (NumAux != 2) {
         amrex::Error("NumAux in network is not equal to 2");
@@ -22,8 +22,8 @@ void problem_initialize ()
         amrex::Error("NumSpec in network is not equal to 1");
     }
 
-    problem::iye = network_aux_index("Ye");
-    problem::iinvmu = network_aux_index("invmu");
+    problem::set_iye(network_aux_index("Ye"));
+    problem::set_iinvmu(network_aux_index("invmu"));
 
 }
 #endif

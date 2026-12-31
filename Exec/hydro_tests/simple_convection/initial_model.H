@@ -48,14 +48,14 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         if (profile > 0.0) {
             density = std::max(model_params.dens_base * std::pow(profile, 1.0/(eos_rp::eos_gamma() - 1.0)),
-                               problem::low_density_cutoff);
+                               problem::low_density_cutoff());
         } else {
-            density = problem::low_density_cutoff;
+            density = problem::low_density_cutoff();
         }
 
         if (i == 0) {
             pressure = pres_base;
-        } else if (density <= problem::low_density_cutoff + 1.e-30_rt) {
+        } else if (density <= problem::low_density_cutoff() + 1.e-30_rt) {
             pressure = initial_model.state(i-1, model::ipres);
         } else {
             pressure = pres_base *

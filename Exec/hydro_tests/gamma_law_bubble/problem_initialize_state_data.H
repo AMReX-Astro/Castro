@@ -44,19 +44,19 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // add an isobaric perturbation
 
-    Real x1 = problem::center[0];
-    Real y1 = problem::y_pert_center;
+    Real x1 = problem::center()[0];
+    Real y1 = problem::y_pert_center();
 #if AMREX_SPACEDIM == 3
-    Real z1 = problem::center[2];
+    Real z1 = problem::center()[2];
 #else
     Real z1 = 0.0_rt;
 #endif
 
     Real r1 = std::sqrt((x - x1) * (x - x1) +
                         (y - y1) * (y - y1) +
-                        (z - z1) * (z - z1)) / problem::pert_width;
+                        (z - z1) * (z - z1)) / problem::pert_width();
 
-    state(i,j,k,UTEMP) = T_height * (1.0_rt + (problem::pert_factor * (1.0_rt + std::tanh(2.0_rt - r1))));
+    state(i,j,k,UTEMP) = T_height * (1.0_rt + (problem::pert_factor() * (1.0_rt + std::tanh(2.0_rt - r1))));
 
     eos_t eos_state;
     eos_state.T = state(i,j,k,UTEMP);

@@ -60,10 +60,10 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,UMZ) = 0.0_rt;
 
     //  Now add the velocity perturbation
-    if (problem::apply_vel_field) {
+    if (problem::apply_vel_field()) {
 
-        Real zdist = z - problem::velpert_height_loc;
-        Real ydist = y - problem::velpert_height_loc;
+        Real zdist = z - problem::velpert_height_loc();
+        Real ydist = y - problem::velpert_height_loc();
 
         Real upert[3] = {0.0_rt};
 
@@ -71,31 +71,31 @@ void problem_initialize_state_data (int i, int j, int k,
 
         // loop over each vortex
 
-        for (int vortex = 0; vortex < problem::num_vortices; vortex++) {
+        for (int vortex = 0; vortex < problem::num_vortices(); vortex++) {
 
-            Real xdist = x - problem::xloc_vortices[vortex];
+            Real xdist = x - problem::xloc_vortices()[vortex];
 
 #if AMREX_SPACEDIM == 2
             Real r = std::sqrt(xdist * xdist + ydist * ydist);
 
-            upert[0] += -ydist * problem::velpert_amplitude *
-                std::exp(-r * r / (2.0_rt * problem::velpert_scale)) *
+            upert[0] += -ydist * problem::velpert_amplitude() *
+                std::exp(-r * r / (2.0_rt * problem::velpert_scale())) *
                 std::pow(-1.0_rt, vortex+1);
 
-            upert[1] += xdist * problem::velpert_amplitude *
-                std::exp(-r * r / (2.0_rt * problem::velpert_scale)) *
+            upert[1] += xdist * problem::velpert_amplitude() *
+                std::exp(-r * r / (2.0_rt * problem::velpert_scale())) *
                 std::pow(-1.0_rt, vortex+1);
 
             upert[2] = 0.0_rt;
 #else
             Real r = std::sqrt(xdist * xdist + zdist * zdist);
 
-            upert[0] += -zdist * problem::velpert_amplitude *
-                std::exp(-r * r / (2.0_rt * problem::velpert_scale)) *
+            upert[0] += -zdist * problem::velpert_amplitude() *
+                std::exp(-r * r / (2.0_rt * problem::velpert_scale())) *
                 std::pow(-1.0_rt, vortex+1);
 
-            upert[2] += xdist * problem::velpert_amplitude *
-                std::exp(-r * r / (2.0_rt * problem::velpert_scale)) *
+            upert[2] += xdist * problem::velpert_amplitude() *
+                std::exp(-r * r / (2.0_rt * problem::velpert_scale())) *
                 std::pow(-1.0_rt, vortex+1);
 
             upert[1] = 0.0_rt;

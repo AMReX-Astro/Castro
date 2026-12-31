@@ -13,17 +13,17 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     const Real* problo = geomdata.ProbLo();
 
 #if AMREX_SPACEDIM == 1
-    int nsubx = problem::nsub;
+    int nsubx = problem::nsub();
     int nsuby = 1;
     int nsubz = 1;
 #elif AMREX_SPACEDIM == 2
-    int nsubx = problem::nsub;
-    int nsuby = problem::nsub;
+    int nsubx = problem::nsub();
+    int nsuby = problem::nsub();
     int nsubz = 1;
 #else
-    int nsubx = problem::nsub;
-    int nsuby = problem::nsub;
-    int nsubz = problem::nsub;
+    int nsubx = problem::nsub();
+    int nsuby = problem::nsub();
+    int nsubz = problem::nsub();
 #endif
 
     Real ds[3] = {0.0, 0.0, 0.0};
@@ -57,21 +57,21 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
                 Real xx = xmin + ds[0] * (static_cast<Real>(ii) + 0.5_rt);
 
                 // This is distance squared away from the blast wave center.
-                Real dist = (problem::center[0] - xx) * (problem::center[0] - xx) +
-                            (problem::center[1] - yy) * (problem::center[1] - yy) +
-                            (problem::center[2] - zz) * (problem::center[2] - zz);
+                Real dist = (problem::center()[0] - xx) * (problem::center()[0] - xx) +
+                            (problem::center()[1] - yy) * (problem::center()[1] - yy) +
+                            (problem::center()[2] - zz) * (problem::center()[2] - zz);
 #if AMREX_SPACEDIM == 2
                 // For spherical 2D, the distance is:
                 // dist = r^2 + r_0^2 - 2 r r_0 cos(θ - θ_0)
                 if (coord_type == 2) {
-                    dist = xx * xx + problem::center[0]*problem::center[0] -
-                           2.0_rt * xx * problem::center[0] *
-                           std::cos(yy - problem::center[1]);
+                    dist = xx * xx + problem::center()[0]*problem::center()[0] -
+                           2.0_rt * xx * problem::center()[0] *
+                           std::cos(yy - problem::center()[1]);
                 }
 #endif
                 bool pert = false;
 
-                if (dist <= problem::r_init * problem::r_init) {
+                if (dist <= problem::r_init() * problem::r_init()) {
                     pert = true;
                 }
 
@@ -142,11 +142,11 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
         }
     }
 
-    Real e_zone = (vol_pert * problem::e_exp + vol_ambient * problem::e_ambient) / (vol_pert + vol_ambient);
+    Real e_zone = (vol_pert * problem::e_exp() + vol_ambient * problem::e_ambient()) / (vol_pert + vol_ambient);
 
-    Real eint = problem::dens_ambient * e_zone;
+    Real eint = problem::dens_ambient() * e_zone;
 
-    state(i,j,k,URHO) = problem::dens_ambient;
+    state(i,j,k,URHO) = problem::dens_ambient();
     state(i,j,k,UMX) = 0.e0_rt;
     state(i,j,k,UMY) = 0.e0_rt;
     state(i,j,k,UMZ) = 0.e0_rt;
@@ -164,7 +164,7 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
     // data for an initial guess for the EOS, we initialize
     // to the ambient temperature everywhere.
 
-    state(i,j,k,UTEMP) = problem::temp_ambient;
+    state(i,j,k,UTEMP) = problem::temp_ambient();
 
     state(i,j,k,UFS) = state(i,j,k,URHO);
 }

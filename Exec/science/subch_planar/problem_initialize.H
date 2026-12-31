@@ -12,14 +12,14 @@ void problem_initialize ()
 
     const Geometry& dgeom = DefaultGeometry();
 
-    problem::ihe4 = network_spec_index("helium-4");
+    problem::set_ihe4(network_spec_index("helium-4"));
 
-    if (problem::ihe4 < 0) {
+    if (problem::ihe4() < 0) {
         amrex::Error("Error: no He4 in the network");
     }
 
     // Read initial model
-    read_model_file(problem::model_name);
+    read_model_file(problem::model_name());
 
     Real max_hse_error = std::numeric_limits<Real>::lowest();
 
@@ -77,15 +77,15 @@ void problem_initialize ()
 
 // find the distance (starting from the center) where the He layer begins
 
-    problem::R_He_base = 0.0;
+    problem::set_R_He_base(0.0);
 
     for (int n = 0; n < model::npts(); n++) {
-        if (model::profile(0).state(n, model::ispec+problem::ihe4) > 0.5_rt) {
-            problem::R_He_base = model::profile(0).r(n);
+        if (model::profile(0).state(n, model::ispec+problem::ihe4()) > 0.5_rt) {
+            problem::set_R_He_base(model::profile(0).r(n));
             break;
         }
     }
 
-    amrex::Print() << "base of He layer found at " << problem::R_He_base << std::endl;
+    amrex::Print() << "base of He layer found at " << problem::R_He_base() << std::endl;
 }
 #endif

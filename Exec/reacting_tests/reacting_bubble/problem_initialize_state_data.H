@@ -76,7 +76,7 @@ void problem_initialize_state_data (int i, int j, int k,
     Real r1 = std::sqrt((x - x1) * (x - x1) +
                         (y - y1) * (y - y1) +
                         (z - z1) * (z - z1)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
 
     Real x2 = 1.2e8_rt;
 
@@ -91,7 +91,7 @@ void problem_initialize_state_data (int i, int j, int k,
     Real r2 = std::sqrt((x - x2) * (x - x2) +
                         (y - y2) * (y - y2) +
                         (z - z2) * (z - z2)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
 
     Real x3 = 2.0e8_rt;
 
@@ -106,9 +106,9 @@ void problem_initialize_state_data (int i, int j, int k,
     Real r3 = std::sqrt((x - x3) * (x - x3) +
                         (y - y3) * (y - y3) +
                         (z - z3) * (z - z3)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
 
-    state(i,j,k,UTEMP) = t0 * (1.0_rt + problem::pert_temp_factor *
+    state(i,j,k,UTEMP) = t0 * (1.0_rt + problem::pert_temp_factor() *
                                (0.150e0_rt * (1.0_rt + std::tanh(2.0_rt - r1)) +
                                 0.300e0_rt * (1.0_rt + std::tanh(2.0_rt - r2)) +
                                 0.225e0_rt * (1.0_rt + std::tanh(2.0_rt - r3))));

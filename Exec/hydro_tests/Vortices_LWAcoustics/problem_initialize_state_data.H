@@ -17,26 +17,26 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // density
 
-    Real rho = problem::rho_0;
+    Real rho = problem::rho_0();
 
     Real y = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1];
     Real x = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0];
 
-    Real r_1 = std::sqrt((x - problem::x_c1) * (x - problem::x_c1) +
-                         (y - problem::y_c1) * (y - problem::y_c1));
-    Real r_2 = std::sqrt((x - problem::x_c2) * (x - problem::x_c2) +
-                         (y - problem::y_c2) * (y - problem::y_c2));
+    Real r_1 = std::sqrt((x - problem::x_c1()) * (x - problem::x_c1()) +
+                         (y - problem::y_c1()) * (y - problem::y_c1()));
+    Real r_2 = std::sqrt((x - problem::x_c2()) * (x - problem::x_c2()) +
+                         (y - problem::y_c2()) * (y - problem::y_c2()));
 
-    Real vel_theta_1 = problem::circ * r_1 /
-        (2.0_rt * M_PI * (problem::r_c * problem::r_c + r_1 * r_1));
-    Real vel_theta_2 = problem::circ * r_2 /
-        (2.0_rt * M_PI * (problem::r_c * problem::r_c + r_2 * r_2));
+    Real vel_theta_1 = problem::circ() * r_1 /
+        (2.0_rt * M_PI * (problem::r_c() * problem::r_c() + r_1 * r_1));
+    Real vel_theta_2 = problem::circ() * r_2 /
+        (2.0_rt * M_PI * (problem::r_c() * problem::r_c() + r_2 * r_2));
 
-    Real sin_theta_1 = (y - problem::y_c1) / r_1;
-    Real cos_theta_1 = (x - problem::x_c1) / r_1;
+    Real sin_theta_1 = (y - problem::y_c1()) / r_1;
+    Real cos_theta_1 = (x - problem::x_c1()) / r_1;
 
-    Real sin_theta_2 = (y - problem::y_c2) / r_2;
-    Real cos_theta_2 = (x - problem::x_c2) / r_2;
+    Real sin_theta_2 = (y - problem::y_c2()) / r_2;
+    Real cos_theta_2 = (x - problem::x_c2()) / r_2;
 
     Real u = vel_theta_1 * sin_theta_1 + vel_theta_2 * sin_theta_2;
     Real v = -vel_theta_1 * cos_theta_1 - vel_theta_2 * cos_theta_2;
@@ -60,7 +60,7 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // internal energy
 
-    state(i,j,k,UEINT) = problem::p_ref / (eos_rp::eos_gamma() - 1.0_rt);
+    state(i,j,k,UEINT) = problem::p_ref() / (eos_rp::eos_gamma() - 1.0_rt);
 
     // Total energy
 

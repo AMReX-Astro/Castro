@@ -14,16 +14,16 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* dx = geomdata.CellSize();
     const Real* problo = geomdata.ProbLo();
 
-    Real x = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+    Real x = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
     Real y = 0.0;
 #if AMREX_SPACEDIM >= 2
-    y = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+    y = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #endif
 
     Real z = 0.0;
 #if AMREX_SPACEDIM == 3
-    z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+    z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #endif
 
     Real dist = std::sqrt(x * x + y * y + z * z);
@@ -46,11 +46,11 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // perturbuation on y axis
 
-    if (problem::pert_amplitude > 0.0_rt) {
-        Real pdist2 = x * x + (y - problem::pert_dist) * (y - problem::pert_dist);
+    if (problem::pert_amplitude() > 0.0_rt) {
+        Real pdist2 = x * x + (y - problem::pert_dist()) * (y - problem::pert_dist());
 
         Real T_new = state(i,j,k,UTEMP) *
-            (1.0_rt + problem::pert_amplitude * std::exp(-pdist2 / std::pow(problem::pert_radius, 2)));
+            (1.0_rt + problem::pert_amplitude() * std::exp(-pdist2 / std::pow(problem::pert_radius(), 2)));
 
         eos_state.T = T_new;
 

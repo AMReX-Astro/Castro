@@ -40,61 +40,57 @@ Runtime Parameters
 ------------------
 
 The problem-specific runtime parameters are defined in ``_prob_params``.
-This has the form::
+Each line contains a name, type, default, optional input flag, and
+optional array size.  For example,
 
-   name       datatype    default      namelist?     size
+.. code-block:: text
 
-Here:
+   density       real      1.0_rt   y
+   model_name    string    ""       y
+   composition   real      0.0_rt   n   nspec
 
-* `name` is the name of the variable to put into ``probdata_module``
+The types are ``real``, ``integer``, ``bool``, and ``string``.  A flag of
+``y`` makes the parameter available in the inputs file and on the command
+line, for example ``problem.density = 2.0``.  Use ``n`` or omit the flag
+for values computed during setup.  For an array, specify a fixed size or
+``nspec`` for the number of species.
 
-* `datatype` is one of ``real``, ``integer``, ``character``, or
-  ``logical``.
-
-* `default` is the default value of the runtime parameter.  It may be
-  overridden at runtime by reading from the namelist.
-
-* `namelist` indicates if the variable should be able to be set as
-  a runtime parameter.  If it is empty or marked with
-  ``n``, then the variable will still be creates in the ``problem`` namespace,
-  but it will not be able to be set via the commandline or inputs file.
-  A common usage of this is to define global variables that might be set
-  at problem initialization that are used elsewhere in Castro.
-
-* `size` is for arrays, and gives their size.  It can be any integer
-  or variable that is known to the ``probdata_module``.  If you need a
-  variable from a different module to specify the size (for example,
-  ``nspec`` from ``network``), then you express the size as a tuple:
-  ``(nspec, network)`` and the appropriate use statement will be
-  added.
-
-The variables will all be initialized for the GPU as well.
-
+Read numeric parameters on the host or device with named getters such as
+``problem::density()`` and ``problem::composition()[n]``.  Strings such as
+``problem::model_name()`` are available on the host only.
 
 Problem Initialization
 ----------------------
 
-Here we describe the main problem initialization routines.
+.. index:: problem_initialize
 
-.. index:: initialize_problem
+* ``problem_initialize()``
 
-* ``initialize_problem()``
+  Castro calls this host routine once after reading the inputs.  Each
+  field has a host setter.  Array setters take the index first.
 
-  This C++ routine is primarily responsible for doing any one-time
-  initialization for the problem (like reading in an
-  initial model through the ``model_parser.H`` functionality—see the
-  ``toy_convect`` problem setup for an example.
+  .. code-block:: c++
 
-  This routine can also postprocess any of the parameters defined
-  in the ``_prob_params`` file, which are defined in ``problem`` namespace.
+     void problem_initialize ()
+     {
+         const auto& geom = amrex::DefaultGeometry();
+         for (int d = 0; d < AMREX_SPACEDIM; ++d) {
+             problem::set_center(d, 0.5_rt * (geom.ProbLo(d) + geom.ProbHi(d)));
+         }
+     }
 
-  .. note:: many problems set the value of the ``problem::center[]`` array
-     from the ``problem`` namespace.  This is used to note the
-     center of the problem (which does not necessarily need to be
-     the center of the domain, e.g., for axisymmetric problems).
-     ``center`` is used in source terms (including rotation and
-     gravity) and in computing some of the derived variables (like
-     angular momentum).
+  The problem center can differ from the domain center, for example in
+  axisymmetric problems.  Gravity, rotation, and angular momentum
+  diagnostics read ``problem::center()``.
+
+  Call setters on the host control thread between kernel launches.
+  Each numeric setter copies the numeric parameters to the device.
+  String setters only update the host copy.
+
+  .. code-block:: c++
+
+     problem::set_density(problem::density() * update_factor);
+     problem::set_model_name("star.dat");
 
   If you need coordinate information, it can be obtained
   by constructing a ``Geometry`` object using ``DefaultGeometry()``
@@ -168,7 +164,7 @@ model data.  You set this as::
 where ``ambient_fill_dir`` is the 0-based direction to fill using an
 ambient state defined by the problem setup.  In this example, we will
 override the outflow (2) boundary condition in the y-direction.  In
-``problem_initialize()``, copy the current state with
+``problem_initialize(params)``, copy the current state with
 ``auto state = ambient::ambient_state();``, fill the required components,
 then call ``ambient::set_ambient_state(state)`` once.  Kernels can read
 the result with ``ambient::ambient_state()[URHO]``, for example.
@@ -256,7 +252,7 @@ be set in the makefile to control the initial model storage:
     like ``flame_wave`` use 2, applied to different portions of the
     domain.
 
-Build a profile on the host during ``problem_initialize()``.  Use a
+Build a profile on the host during ``problem_initialize(params)``.  Use a
 static work buffer because large networks and grids can produce profiles
 larger than the thread stack.
 

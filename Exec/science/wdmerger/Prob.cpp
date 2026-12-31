@@ -20,7 +20,6 @@ Castro::problem_post_timestep()
     BL_PROFILE("Castro::problem_post_timestep()");
 
     using namespace wdmerger;
-    using namespace problem;
 
     if (level != 0) return;
 
@@ -58,7 +57,6 @@ Castro::wd_update (Real time, Real dt)
     BL_PROFILE("Castro::wd_update()");
 
     using namespace wdmerger;
-    using namespace problem;
 
     // Ensure we are either on the coarse level, or on the finest level
     // when we are not doing subcycling. The data should be synchronized
@@ -67,16 +65,16 @@ Castro::wd_update (Real time, Real dt)
     BL_ASSERT(level == 0 || (!parent->subCycle() && level == parent->finestLevel()));
 
     for (int i = 0; i < 3; i++) {
-      com_P[i] += vel_P[i] * dt;
-      com_S[i] += vel_S[i] * dt;
+      problem::set_com_P(i, problem::com_P()[i] + problem::vel_P()[i] * dt);
+      problem::set_com_S(i, problem::com_S()[i] + problem::vel_S()[i] * dt);
     }
 
     // Now re-calculate a more accurate result using this as a starting point.
 
     // Save relevant current data.
 
-    Real old_mass_P = mass_P;
-    Real old_mass_S = mass_S;
+    Real old_mass_P = problem::mass_P();
+    Real old_mass_S = problem::mass_S();
 
     ReduceOps<ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum,
               ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum, ReduceOpSum,
@@ -259,21 +257,6 @@ Castro::wd_update (Real time, Real dt)
 
     ReduceTuple hv = reduce_data.value();
 
-    com_P[0] = amrex::get<0>(hv);
-    com_P[1] = amrex::get<1>(hv);
-    com_P[2] = amrex::get<2>(hv);
-    com_S[0] = amrex::get<3>(hv);
-    com_S[1] = amrex::get<4>(hv);
-    com_S[2] = amrex::get<5>(hv);
-    vel_P[0] = amrex::get<6>(hv);
-    vel_P[1] = amrex::get<7>(hv);
-    vel_P[2] = amrex::get<8>(hv);
-    vel_S[0] = amrex::get<9>(hv);
-    vel_S[1] = amrex::get<10>(hv);
-    vel_S[2] = amrex::get<11>(hv);
-    mass_P   = amrex::get<12>(hv);
-    mass_S   = amrex::get<13>(hv);
-
     const int nfoo_sum = 28;
     Real foo_sum[nfoo_sum] = { 0.0 };
 
@@ -282,31 +265,27 @@ Castro::wd_update (Real time, Real dt)
         foo_sum[i+7] = vol_S[i];
     }
 
-    foo_sum[14] = mass_P;
-    foo_sum[15] = mass_S;
-
-    for (int i = 0; i <= 2; ++i) {
-        foo_sum[i+16] = com_P[i];
-        foo_sum[i+19] = com_S[i];
-        foo_sum[i+22] = vel_P[i];
-        foo_sum[i+25] = vel_S[i];
-    }
+    // Keep the rank-local moments on the host until the reduction is complete.
+    foo_sum[14] = amrex::get<12>(hv);
+    foo_sum[15] = amrex::get<13>(hv);
+    foo_sum[16] = amrex::get<0>(hv);
+    foo_sum[17] = amrex::get<1>(hv);
+    foo_sum[18] = amrex::get<2>(hv);
+    foo_sum[19] = amrex::get<3>(hv);
+    foo_sum[20] = amrex::get<4>(hv);
+    foo_sum[21] = amrex::get<5>(hv);
+    foo_sum[22] = amrex::get<6>(hv);
+    foo_sum[23] = amrex::get<7>(hv);
+    foo_sum[24] = amrex::get<8>(hv);
+    foo_sum[25] = amrex::get<9>(hv);
+    foo_sum[26] = amrex::get<10>(hv);
+    foo_sum[27] = amrex::get<11>(hv);
 
     amrex::ParallelDescriptor::ReduceRealSum(foo_sum, nfoo_sum);
 
     for (int i = 0; i <= 6; ++i) {
         vol_P[i] = foo_sum[i  ];
         vol_S[i] = foo_sum[i+7];
-    }
-
-    mass_P = foo_sum[14];
-    mass_S = foo_sum[15];
-
-    for (int i = 0; i <= 2; ++i) {
-        com_P[i] = foo_sum[i+16];
-        com_S[i] = foo_sum[i+19];
-        vel_P[i] = foo_sum[i+22];
-        vel_S[i] = foo_sum[i+25];
     }
 
     // Compute effective WD radii
@@ -316,36 +295,31 @@ Castro::wd_update (Real time, Real dt)
         rad_S[i] = std::pow(vol_S[i] * 3.0 / 4.0 / M_PI, 1.0/3.0);
     }
 
-     // Complete calculations for center of mass quantities
-
-    for (int i = 0; i < 3; i++) {
-        if (mass_P > 0.0) {
-            com_P[i] = com_P[i] / mass_P;
-            vel_P[i] = vel_P[i] / mass_P;
-        }
-
-        if (mass_S > 0.0) {
-            com_S[i] = com_S[i] / mass_S;
-            vel_S[i] = vel_S[i] / mass_S;
-        }
+    // Normalize the moments by the measured masses even in 1D, where
+    // the masses used for evolution stay fixed.
+    const Real mass_P = foo_sum[14];
+    const Real mass_S = foo_sum[15];
+    for (int i = 0; i < 3; ++i) {
+        problem::set_com_P(i, mass_P > 0.0_rt ? foo_sum[i+16] / mass_P : foo_sum[i+16]);
+        problem::set_com_S(i, mass_S > 0.0_rt ? foo_sum[i+19] / mass_S : foo_sum[i+19]);
+        problem::set_vel_P(i, mass_P > 0.0_rt ? foo_sum[i+22] / mass_P : foo_sum[i+22]);
+        problem::set_vel_S(i, mass_S > 0.0_rt ? foo_sum[i+25] / mass_S : foo_sum[i+25]);
     }
 
-    // For 1D we force the masses to remain constant
-
-#if (AMREX_SPACEDIM == 1)
-    mass_P = old_mass_P;
-    mass_S = old_mass_S;
+#if (AMREX_SPACEDIM != 1)
+    problem::set_mass_P(mass_P);
+    problem::set_mass_S(mass_S);
 #endif
 
-    if (mass_P > 0.0 && dt > 0.0) {
-        mdot_P = (mass_P - old_mass_P) / dt;
+    if (problem::mass_P() > 0.0 && dt > 0.0) {
+        mdot_P = (problem::mass_P() - old_mass_P) / dt;
     }
     else {
         mdot_P = 0.0;
     }
 
-    if (mass_S > 0.0 && dt > 0.0) {
-        mdot_S = (mass_S - old_mass_S) / dt;
+    if (problem::mass_S() > 0.0 && dt > 0.0) {
+        mdot_S = (problem::mass_S() - old_mass_S) / dt;
     }
     else {
         mdot_S = 0.0;
@@ -353,19 +327,20 @@ Castro::wd_update (Real time, Real dt)
 
     // Free-fall timescale ~ 1 / sqrt(G * rho_avg}
 
-    if (mass_P > 0.0 && vol_P[2] > 0.0) {
-        rho_avg_P = mass_P / vol_P[2];
-        t_ff_P = std::sqrt(3.0 * M_PI / (32.0 * C::Gconst * rho_avg_P));
+    if (problem::mass_P() > 0.0 && vol_P[2] > 0.0) {
+        rho_avg_P = problem::mass_P() / vol_P[2];
+        problem::set_t_ff_P(std::sqrt(3.0 * M_PI / (32.0 * C::Gconst * rho_avg_P)));
     }
 
-    if (mass_S > 0.0 && vol_S[2] > 0.0) {
-        rho_avg_S = mass_S / vol_S[2];
-        t_ff_S = std::sqrt(3.0 * M_PI / (32.0 * C::Gconst * rho_avg_S));
+    if (problem::mass_S() > 0.0 && vol_S[2] > 0.0) {
+        rho_avg_S = problem::mass_S() / vol_S[2];
+        problem::set_t_ff_S(std::sqrt(3.0 * M_PI / (32.0 * C::Gconst * rho_avg_S)));
     }
 
     // Compute updated roche Radii
 
     update_roche_radii();
+
 }
 
 
@@ -384,7 +359,6 @@ void Castro::volInBoundary (Real time, Real& vol_P, Real& vol_S, Real rho_cutoff
     BL_PROFILE("Castro::volInBoundary()");
 
     using namespace wdmerger;
-    using namespace problem;
 
     BL_ASSERT(level == 0);
 
@@ -504,7 +478,6 @@ Real Castro::norm(const Real a[]) {
 void Castro::problem_post_init() {
 
   using namespace wdmerger;
-  using namespace problem;
 
   // Execute the post timestep diagnostics here,
   // so that the results at t = 0 and later are smooth.
@@ -520,7 +493,6 @@ void Castro::problem_post_init() {
 void Castro::problem_post_restart() {
 
   using namespace wdmerger;
-  using namespace problem;
 
   // If we're restarting from a checkpoint at t = 0 but don't yet
   // have diagnostics, we want to generate the headers and the t = 0
@@ -577,12 +549,11 @@ void
 Castro::update_relaxation(Real time, Real dt) {
 
     using namespace wdmerger;
-    using namespace problem;
 
     // Check to make sure whether we should be doing the relaxation here.
     // Update the relaxation conditions if we are not stopping.
 
-    if (problem::problem != 1 || relaxation_is_done || mass_P <= 0.0 || mass_S <= 0.0 || dt <= 0.0) return;
+    if (problem::problem() != 1 || problem::relaxation_is_done() || problem::mass_P() <= 0.0 || problem::mass_S() <= 0.0 || dt <= 0.0) return;
 
     // Construct the update to the rotation frequency. We calculate
     // the gravitational force at the end of the timestep, set the
@@ -769,10 +740,10 @@ Castro::update_relaxation(Real time, Real dt) {
     Real fp = std::sqrt(std::pow(force_P[0], 2) + std::pow(force_P[1], 2) + std::pow(force_P[2], 2));
     Real fs = std::sqrt(std::pow(force_S[0], 2) + std::pow(force_S[1], 2) + std::pow(force_S[2], 2));
 
-    Real ap = std::sqrt(std::pow(com_P[0], 2) + std::pow(com_P[1], 2) + std::pow(com_P[2], 2));
-    Real as = std::sqrt(std::pow(com_S[0], 2) + std::pow(com_S[1], 2) + std::pow(com_S[2], 2));
+    Real ap = std::sqrt(std::pow(problem::com_P()[0], 2) + std::pow(problem::com_P()[1], 2) + std::pow(problem::com_P()[2], 2));
+    Real as = std::sqrt(std::pow(problem::com_S()[0], 2) + std::pow(problem::com_S()[1], 2) + std::pow(problem::com_S()[2], 2));
 
-    Real omega = 0.5 * (std::sqrt((fp / mass_P) / ap) + std::sqrt((fs / mass_S) / as));
+    Real omega = 0.5 * (std::sqrt((fp / problem::mass_P()) / ap) + std::sqrt((fs / problem::mass_S()) / as));
 
     Real period = 2.0 * M_PI / omega;
 
@@ -795,7 +766,7 @@ Castro::update_relaxation(Real time, Real dt) {
     // First, calculate the location of the L1 Lagrange point.
 
     GpuArray<Real, 3> L1, L2, L3;
-    get_lagrange_points(mass_P, mass_S, com_P, com_S, L1, L2, L3);
+    get_lagrange_points(problem::mass_P(), problem::mass_S(), problem::com_P(), problem::com_S(), L1, L2, L3);
 
     const auto dx = geom.CellSizeArray();
     const auto coord = geom.Coord();
@@ -908,7 +879,7 @@ Castro::update_relaxation(Real time, Real dt) {
 
                 Real done = 0.0_rt;
 
-                if (phiEff > potential && u(i,j,k,URHO) > relaxation_density_cutoff) {
+                if (phiEff > potential && u(i,j,k,URHO) > problem::relaxation_density_cutoff()) {
                     done = 1.0_rt;
                 }
 
@@ -923,7 +894,7 @@ Castro::update_relaxation(Real time, Real dt) {
         amrex::ParallelDescriptor::ReduceRealSum(is_done);
 
         if (is_done > 0.0) {
-            relaxation_is_done = 1;
+            problem::set_relaxation_is_done(1);
             amrex::Print() << "Disabling relaxation at time " << time
                            << "s because the critical density threshold has been passed."
                            << std::endl;
@@ -934,14 +905,14 @@ Castro::update_relaxation(Real time, Real dt) {
     // We can also turn off the relaxation if we've passed
     // a certain number of dynamical timescales.
 
-    if (relaxation_cutoff_time > 0.0 && time > relaxation_cutoff_time * std::max(t_ff_P, t_ff_S)) {
-        relaxation_is_done = 1;
+    if (problem::relaxation_cutoff_time() > 0.0 && time > problem::relaxation_cutoff_time() * std::max(problem::t_ff_P(), problem::t_ff_S())) {
+        problem::set_relaxation_is_done(1);
         amrex::Print() << "Disabling relaxation at time " << time
                        << "s because the maximum number of dynamical timescales has passed."
                        << std::endl;
     }
 
-    if (relaxation_is_done == 1 && radial_damping_velocity_factor > 0.0_rt && radial_damping_is_done != 1) {
+    if (problem::relaxation_is_done() == 1 && problem::radial_damping_velocity_factor() > 0.0_rt && problem::radial_damping_is_done() != 1) {
         amrex::Print() << "Radial damping force will now take effect." << std::endl;
     }
 }
@@ -952,7 +923,6 @@ void
 Castro::problem_sums ()
 {
     using namespace wdmerger;
-    using namespace problem;
 
     if (level > 0) return;
 
@@ -992,45 +962,45 @@ Castro::problem_sums ()
     int fixwidth      = 25; // Floating point data not in scientific notation
     int intwidth      = 12; // Integer data
 
-    wd_dist_init[problem::axis_1 - 1] = 1.0;
+    wd_dist_init[problem::axis_1() - 1] = 1.0;
 
-    com_P_mag += std::pow(std::pow(com_P[0],2) + std::pow(com_P[1],2) + std::pow(com_P[2],2), 0.5);
-    com_S_mag += std::pow(std::pow(com_S[0],2) + std::pow(com_S[1],2) + std::pow(com_S[2],2), 0.5);
-    vel_P_mag += std::pow(std::pow(vel_P[0],2) + std::pow(vel_P[1],2) + std::pow(vel_P[2],2), 0.5);
-    vel_S_mag += std::pow(std::pow(vel_S[0],2) + std::pow(vel_S[1],2) + std::pow(vel_S[2],2), 0.5);
+    com_P_mag += std::pow(std::pow(problem::com_P()[0],2) + std::pow(problem::com_P()[1],2) + std::pow(problem::com_P()[2],2), 0.5);
+    com_S_mag += std::pow(std::pow(problem::com_S()[0],2) + std::pow(problem::com_S()[1],2) + std::pow(problem::com_S()[2],2), 0.5);
+    vel_P_mag += std::pow(std::pow(problem::vel_P()[0],2) + std::pow(problem::vel_P()[1],2) + std::pow(problem::vel_P()[2],2), 0.5);
+    vel_S_mag += std::pow(std::pow(problem::vel_S()[0],2) + std::pow(problem::vel_S()[1],2) + std::pow(problem::vel_S()[2],2), 0.5);
 
 #if (AMREX_SPACEDIM == 3)
-    if (mass_P > 0.0) {
-      vel_P_rad = (com_P[problem::axis_1 - 1] / com_P_mag) * vel_P[problem::axis_1 - 1] +
-                  (com_P[problem::axis_2 - 1] / com_P_mag) * vel_P[problem::axis_2 - 1];
-      vel_P_phi = (com_P[problem::axis_1 - 1] / com_P_mag) * vel_P[problem::axis_2 - 1] -
-                  (com_P[problem::axis_2 - 1] / com_P_mag) * vel_P[problem::axis_1 - 1];
+    if (problem::mass_P() > 0.0) {
+      vel_P_rad = (problem::com_P()[problem::axis_1() - 1] / com_P_mag) * problem::vel_P()[problem::axis_1() - 1] +
+                  (problem::com_P()[problem::axis_2() - 1] / com_P_mag) * problem::vel_P()[problem::axis_2() - 1];
+      vel_P_phi = (problem::com_P()[problem::axis_1() - 1] / com_P_mag) * problem::vel_P()[problem::axis_2() - 1] -
+                  (problem::com_P()[problem::axis_2() - 1] / com_P_mag) * problem::vel_P()[problem::axis_1() - 1];
     }
 
-    if (mass_S > 0.0) {
-      vel_S_rad = (com_S[problem::axis_1 - 1] / com_S_mag) * vel_S[problem::axis_1 - 1] +
-                  (com_S[problem::axis_2 - 1] / com_S_mag) * vel_S[problem::axis_2 - 1];
-      vel_S_phi = (com_S[problem::axis_1 - 1] / com_S_mag) * vel_S[problem::axis_2 - 1] -
-                  (com_S[problem::axis_2 - 1] / com_S_mag) * vel_S[problem::axis_1 - 1];
+    if (problem::mass_S() > 0.0) {
+      vel_S_rad = (problem::com_S()[problem::axis_1() - 1] / com_S_mag) * problem::vel_S()[problem::axis_1() - 1] +
+                  (problem::com_S()[problem::axis_2() - 1] / com_S_mag) * problem::vel_S()[problem::axis_2() - 1];
+      vel_S_phi = (problem::com_S()[problem::axis_1() - 1] / com_S_mag) * problem::vel_S()[problem::axis_2() - 1] -
+                  (problem::com_S()[problem::axis_2() - 1] / com_S_mag) * problem::vel_S()[problem::axis_1() - 1];
     }
 #else
-    if (mass_P > 0.0) {
-      vel_P_rad = vel_P[problem::axis_1 - 1];
-      vel_P_phi = vel_P[problem::axis_3 - 1];
+    if (problem::mass_P() > 0.0) {
+      vel_P_rad = problem::vel_P()[problem::axis_1() - 1];
+      vel_P_phi = problem::vel_P()[problem::axis_3() - 1];
     }
 
-    if (mass_S > 0.0) {
-      vel_S_rad = vel_S[problem::axis_1 - 1];
-      vel_S_phi = vel_S[problem::axis_3 - 1];
+    if (problem::mass_S() > 0.0) {
+      vel_S_rad = problem::vel_S()[problem::axis_1() - 1];
+      vel_S_phi = problem::vel_S()[problem::axis_3() - 1];
     }
 #endif
 
-    if (mass_P > 0.0 && mass_S > 0.0) {
+    if (problem::mass_P() > 0.0 && problem::mass_S() > 0.0) {
 
       // Calculate the distance between the primary and secondary.
 
       for (int i = 0; i < 3; i++) {
-          wd_dist[i] = com_S[i] - com_P[i];
+          wd_dist[i] = problem::com_S()[i] - problem::com_P()[i];
       }
 
       separation = norm(wd_dist);
@@ -1039,8 +1009,8 @@ Castro::problem_sums ()
       // the line currently joining the two stars. Note that this
       // neglects any motion in the plane perpendicular to the initial orbit.
 
-      angle = std::atan2(wd_dist[problem::axis_2 - 1] - wd_dist_init[problem::axis_2 - 1],
-                         wd_dist[problem::axis_1 - 1] - wd_dist_init[problem::axis_1 - 1]) * 180.0 / M_PI;
+      angle = std::atan2(wd_dist[problem::axis_2() - 1] - wd_dist_init[problem::axis_2() - 1],
+                         wd_dist[problem::axis_1() - 1] - wd_dist_init[problem::axis_1() - 1]) * 180.0 / M_PI;
 
       // Now let's transform from [-180, 180] to [0, 360].
 
@@ -1187,24 +1157,24 @@ Castro::problem_sums ()
 
               log << std::scientific;
 
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << mass_P;
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::mass_P();
               log << std::setw(datwidth) << std::setprecision(dataprecision) << mdot_P;
               log << std::setw(datwidth) << std::setprecision(dataprecision) << com_P_mag;
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << com_P[0];
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << com_P[1];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::com_P()[0];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::com_P()[1];
 #if (AMREX_SPACEDIM == 3)
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << com_P[2];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::com_P()[2];
 #endif
               log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_P_mag;
               log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_P_rad;
               log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_P_phi;
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_P[0];
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_P[1];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::vel_P()[0];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::vel_P()[1];
 #if (AMREX_SPACEDIM == 3)
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_P[2];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::vel_P()[2];
 #endif
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << t_ff_P;
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << roche_rad_P;
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::t_ff_P();
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::roche_rad_P();
               for (int i = 0; i <= 6; ++i) {
                   log << std::setw(datwidth) << std::setprecision(dataprecision) << rad_P[i];
               }
@@ -1285,24 +1255,24 @@ Castro::problem_sums ()
 
               log << std::scientific;
 
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << mass_S;
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::mass_S();
               log << std::setw(datwidth) << std::setprecision(dataprecision) << mdot_S;
               log << std::setw(datwidth) << std::setprecision(dataprecision) << com_S_mag;
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << com_S[0];
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << com_S[1];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::com_S()[0];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::com_S()[1];
 #if (AMREX_SPACEDIM == 3)
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << com_S[2];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::com_S()[2];
 #endif
               log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_S_mag;
               log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_S_rad;
               log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_S_phi;
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_S[0];
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_S[1];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::vel_S()[0];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::vel_S()[1];
 #if (AMREX_SPACEDIM == 3)
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << vel_S[2];
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::vel_S()[2];
 #endif
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << t_ff_S;
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << roche_rad_S;
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::t_ff_S();
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << problem::roche_rad_S();
               for (int i = 0; i <= 6; ++i) {
                   log << std::setw(datwidth) << std::setprecision(dataprecision) << rad_S[i];
               }

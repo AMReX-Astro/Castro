@@ -21,16 +21,16 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* problo = geomdata.ProbLo();
     const Real* probhi = geomdata.ProbHi();
 
-    Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+    Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
     Real yy = 0.0;
 #if AMREX_SPACEDIM >= 2
-    yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+    yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #endif
 
     Real zz = 0.0;
 #if AMREX_SPACEDIM == 3
-    zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+    zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #endif
 
     constexpr Real ye0 = 0.5_rt;
@@ -44,32 +44,32 @@ void problem_initialize_state_data (int i, int j, int k,
     Real T;
     Real ye;
 
-    if (dist <= problem::center[0]) {
-        T = problem::T0 *
-            (1.0_rt + problem::dT_fact *
-             std::exp(-(dist/problem::L_pert) * (dist/problem::L_pert)) *
+    if (dist <= problem::center()[0]) {
+        T = problem::T0() *
+            (1.0_rt + problem::dT_fact() *
+             std::exp(-(dist/problem::L_pert()) * (dist/problem::L_pert())) *
              std::pow(std::cos(M_PI*(dist/(probhi[0]-problo[0]))), 6));
         ye = ye0 *
-             (1.0_rt + dye * std::exp(-(dist/problem::L_pert) * (dist/problem::L_pert) ) *
+             (1.0_rt + dye * std::exp(-(dist/problem::L_pert()) * (dist/problem::L_pert()) ) *
               std::pow(std::cos(M_PI*(dist/(probhi[0]-problo[0]))), 6));
     } else {
-        T = problem::T0;
+        T = problem::T0();
         ye = ye0;
     }
 
-    state(i,j,k,UMX) = problem::rho0 * problem::u0;
-    state(i,j,k,UMY) = problem::rho0 * problem::v0;
-    state(i,j,k,UMZ) = problem::rho0 * problem::w0;
+    state(i,j,k,UMX) = problem::rho0() * problem::u0();
+    state(i,j,k,UMY) = problem::rho0() * problem::v0();
+    state(i,j,k,UMZ) = problem::rho0() * problem::w0();
 
     burn_t burn_state;
     burn_state.T = T;
-    burn_state.rho = problem::rho0;
+    burn_state.rho = problem::rho0();
     burn_state.y_e = ye;
 
 #if defined(NSE_TABLE)
     nse_table_t nse_state;
     nse_state.T = T;
-    nse_state.rho = problem::rho0;
+    nse_state.rho = problem::rho0();
     nse_state.Ye = ye;
     nse_interp(nse_state);
 
@@ -123,9 +123,9 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,URHO) = burn_state.rho;
 
     state(i,j,k,UEDEN) = burn_state.rho * burn_state.e +
-        0.5_rt * burn_state.rho * (problem::u0 * problem::u0 +
-                                   problem::v0 * problem::v0 +
-                                   problem::w0 * problem::w0);
+        0.5_rt * burn_state.rho * (problem::u0() * problem::u0() +
+                                   problem::v0() * problem::v0() +
+                                   problem::w0() * problem::w0());
 
     state(i,j,k,UEINT) = burn_state.rho * burn_state.e;
 

@@ -19,9 +19,9 @@ void problem_initialize_mhd_data (int i, int j, int k,
 #endif
 
     if (ibdir == 0) {
-        B(i,j,k) = -problem::B_0 * std::sin(2.0_rt * M_PI * y);
+        B(i,j,k) = -problem::B_0() * std::sin(2.0_rt * M_PI * y);
     } else if (ibdir == 1) {
-        B(i,j,k) = problem::B_0 * std::sin(4.0_rt * M_PI * x);
+        B(i,j,k) = problem::B_0() * std::sin(4.0_rt * M_PI * x);
     } else {
         B(i,j,k) = 0.0_rt;
     }

@@ -13,16 +13,16 @@ void problem_initialize ()
     const Real* problo = dgeom.ProbLo();
     const Real* probhi = dgeom.ProbHi();
 
-    problem::split[0] = problem::frac * (problo[0] + probhi[0]);
+    problem::set_split(0, problem::frac() * (problo[0] + probhi[0]));
 #if AMREX_SPACEDIM >= 2
-    problem::split[1] = problem::frac * (problo[1] + probhi[1]);
+    problem::set_split(1, problem::frac() * (problo[1] + probhi[1]));
 #else
-    problem::split[1] = 0.0;
+    problem::set_split(1, 0.0);
 #endif
 #if AMREX_SPACEDIM == 3
-    problem::split[2] = problem::frac * (problo[2] + probhi[2]);
+    problem::set_split(2, problem::frac() * (problo[2] + probhi[2]));
 #else
-    problem::split[2] = 0.0;
+    problem::set_split(2, 0.0);
 #endif
 
     // compute the internal energy (erg/cc)
@@ -31,8 +31,8 @@ void problem_initialize ()
 
     eos_t eos_state;
 
-    eos_state.rho = problem::rho;
-    eos_state.p = problem::p;
+    eos_state.rho = problem::rho();
+    eos_state.p = problem::p();
     eos_state.T = 100000.0_rt;  // initial guess
     for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = xn[n];
@@ -43,7 +43,7 @@ void problem_initialize ()
 #endif
     eos(eos_input_rp, eos_state);
 
-    problem::rhoe = problem::rho * eos_state.e;
-    problem::T = eos_state.T;
+    problem::set_rhoe(problem::rho() * eos_state.e);
+    problem::set_T(eos_state.T);
 }
 #endif

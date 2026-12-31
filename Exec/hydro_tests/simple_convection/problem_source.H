@@ -21,12 +21,12 @@ void problem_source (int i, int j, int k,
     const Real* dx = geomdata.CellSize();
 
     amrex::Real yy = problo[1] + (static_cast<amrex::Real>(j) + 0.5_rt) * dx[1];
-    amrex::Real dist = std::abs(yy - problem::y_height);
+    amrex::Real dist = std::abs(yy - problem::y_height());
 
     auto rho = state(i,j,k,URHO);
 
     // source terms
-    src(i,j,k,UEDEN) = rho * problem::e_rate * std::exp(-std::pow(dist / problem::thickness, 2.0));
+    src(i,j,k,UEDEN) = rho * problem::e_rate() * std::exp(-std::pow(dist / problem::thickness(), 2.0));
     src(i,j,k,UEINT) = src(i,j,k,UEDEN);
 
 }

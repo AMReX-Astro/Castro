@@ -25,67 +25,67 @@ void problem_initialize_state_data (int i, int j, int k,
     z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
 #endif
 
-    if (problem::idir == 1) {
-        if (x <= problem::split[0]) {
-            state(i,j,k,URHO) = problem::rho_l;
-            state(i,j,k,UMX) = problem::rho_l * problem::u_l;
+    if (problem::idir() == 1) {
+        if (x <= problem::split()[0]) {
+            state(i,j,k,URHO) = problem::rho_l();
+            state(i,j,k,UMX) = problem::rho_l() * problem::u_l();
             state(i,j,k,UMY) = 0.0_rt;
             state(i,j,k,UMZ) = 0.0_rt;
-            state(i,j,k,UEDEN) = problem::rhoe_l +
-                0.5 * problem::rho_l * problem::u_l * problem::u_l;
-            state(i,j,k,UEINT) = problem::rhoe_l;
-            state(i,j,k,UTEMP) = problem::T_l;
+            state(i,j,k,UEDEN) = problem::rhoe_l() +
+                0.5 * problem::rho_l() * problem::u_l() * problem::u_l();
+            state(i,j,k,UEINT) = problem::rhoe_l();
+            state(i,j,k,UTEMP) = problem::T_l();
         } else {
-            state(i,j,k,URHO) = problem::rho_r;
-            state(i,j,k,UMX) = problem::rho_r * problem::u_r;
+            state(i,j,k,URHO) = problem::rho_r();
+            state(i,j,k,UMX) = problem::rho_r() * problem::u_r();
             state(i,j,k,UMY) = 0.0_rt;
             state(i,j,k,UMZ) = 0.0_rt;
-            state(i,j,k,UEDEN) = problem::rhoe_r +
-                0.5 * problem::rho_r * problem::u_r * problem::u_r;
-            state(i,j,k,UEINT) = problem::rhoe_r;
-            state(i,j,k,UTEMP) = problem::T_r;
+            state(i,j,k,UEDEN) = problem::rhoe_r() +
+                0.5 * problem::rho_r() * problem::u_r() * problem::u_r();
+            state(i,j,k,UEINT) = problem::rhoe_r();
+            state(i,j,k,UTEMP) = problem::T_r();
         }
 
-    } else if (problem::idir == 2) {
-        if (y <= problem::split[1]) {
-            state(i,j,k,URHO) = problem::rho_l;
+    } else if (problem::idir() == 2) {
+        if (y <= problem::split()[1]) {
+            state(i,j,k,URHO) = problem::rho_l();
             state(i,j,k,UMX) = 0.0_rt;
-            state(i,j,k,UMY) = problem::rho_l * problem::u_l;
+            state(i,j,k,UMY) = problem::rho_l() * problem::u_l();
             state(i,j,k,UMZ) = 0.0_rt;
-            state(i,j,k,UEDEN) = problem::rhoe_l +
-                0.5 * problem::rho_l * problem::u_l * problem::u_l;
-            state(i,j,k,UEINT) = problem::rhoe_l;
-            state(i,j,k,UTEMP) = problem::T_l;
+            state(i,j,k,UEDEN) = problem::rhoe_l() +
+                0.5 * problem::rho_l() * problem::u_l() * problem::u_l();
+            state(i,j,k,UEINT) = problem::rhoe_l();
+            state(i,j,k,UTEMP) = problem::T_l();
         } else {
-            state(i,j,k,URHO) = problem::rho_r;
+            state(i,j,k,URHO) = problem::rho_r();
             state(i,j,k,UMX) = 0.0_rt;
-            state(i,j,k,UMY) = problem::rho_r * problem::u_r;
+            state(i,j,k,UMY) = problem::rho_r() * problem::u_r();
             state(i,j,k,UMZ) = 0.0_rt;
-            state(i,j,k,UEDEN) = problem::rhoe_r +
-                0.5 * problem::rho_r * problem::u_r * problem::u_r;
-            state(i,j,k,UEINT) = problem::rhoe_r;
-            state(i,j,k,UTEMP) = problem::T_r;
+            state(i,j,k,UEDEN) = problem::rhoe_r() +
+                0.5 * problem::rho_r() * problem::u_r() * problem::u_r();
+            state(i,j,k,UEINT) = problem::rhoe_r();
+            state(i,j,k,UTEMP) = problem::T_r();
         }
 
-    } else if (problem::idir == 3) {
-        if (z <= problem::split[2]) {
-            state(i,j,k,URHO) = problem::rho_l;
+    } else if (problem::idir() == 3) {
+        if (z <= problem::split()[2]) {
+            state(i,j,k,URHO) = problem::rho_l();
             state(i,j,k,UMX) = 0.0_rt;
             state(i,j,k,UMY) = 0.0_rt;
-            state(i,j,k,UMZ) = problem::rho_l * problem::u_l;
-            state(i,j,k,UEDEN) = problem::rhoe_l +
-                0.5 * problem::rho_l * problem::u_l * problem::u_l;
-            state(i,j,k,UEINT) = problem::rhoe_l;
-            state(i,j,k,UTEMP) = problem::T_l;
+            state(i,j,k,UMZ) = problem::rho_l() * problem::u_l();
+            state(i,j,k,UEDEN) = problem::rhoe_l() +
+                0.5 * problem::rho_l() * problem::u_l() * problem::u_l();
+            state(i,j,k,UEINT) = problem::rhoe_l();
+            state(i,j,k,UTEMP) = problem::T_l();
         } else {
-            state(i,j,k,URHO) = problem::rho_r;
+            state(i,j,k,URHO) = problem::rho_r();
             state(i,j,k,UMX) = 0.0_rt;
             state(i,j,k,UMY) = 0.0_rt;
-            state(i,j,k,UMZ) = problem::rho_r * problem::u_r;
-            state(i,j,k,UEDEN) = problem::rhoe_r +
-                0.5 * problem::rho_r * problem::u_r * problem::u_r;
-            state(i,j,k,UEINT) = problem::rhoe_r;
-            state(i,j,k,UTEMP) = problem::T_r;
+            state(i,j,k,UMZ) = problem::rho_r() * problem::u_r();
+            state(i,j,k,UEDEN) = problem::rhoe_r() +
+                0.5 * problem::rho_r() * problem::u_r() * problem::u_r();
+            state(i,j,k,UEINT) = problem::rhoe_r();
+            state(i,j,k,UTEMP) = problem::T_r();
         }
 
     } else {

@@ -33,7 +33,7 @@ void problem_initialize_state_data (int i, int j, int k,
     Real height = z;
 #endif
 
-    height += problem::model_shift;
+    height += problem::model_shift();
 
     state(i,j,k,URHO) = interpolate(height, model::idens);
     state(i,j,k,UTEMP) = interpolate(height, model::itemp);  // this will be an initial guess
@@ -79,9 +79,9 @@ void problem_initialize_state_data (int i, int j, int k,
 
     //  Now add the temperature perturbation
 
-    if (problem::apply_perturbation) {
+    if (problem::apply_perturbation()) {
 
-        if (state(i,j,k,URHO) > problem::pert_density) {
+        if (state(i,j,k,URHO) > problem::pert_density()) {
 
             // mean of 1, std dev of 1.e-3
 

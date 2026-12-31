@@ -22,18 +22,18 @@ void problem_bc_fill(int i, int j, int k,
         if (bcs(UMX).hi(0) == amrex::BCType::foextrap && i > domhi[0]) {
 
             Real vel = amrex::max(state(i,j,k,UMX) / state(i,j,k,URHO), 0.0);
-            state(i,j,k,URHO)  = problem::hse_rho_top;
+            state(i,j,k,URHO)  = problem::hse_rho_top();
             state(i,j,k,UMX)   = state(i,j,k,URHO) * vel;
             state(i,j,k,UMY)   = 0.0;
             state(i,j,k,UMZ)   = 0.0;
-            state(i,j,k,UTEMP) = problem::hse_T_top;
-            state(i,j,k,UEINT) = problem::hse_rho_top * problem::hse_eint_top;
-            state(i,j,k,UEDEN) = problem::hse_rho_top * problem::hse_eint_top +
+            state(i,j,k,UTEMP) = problem::hse_T_top();
+            state(i,j,k,UEINT) = problem::hse_rho_top() * problem::hse_eint_top();
+            state(i,j,k,UEDEN) = problem::hse_rho_top() * problem::hse_eint_top() +
                                  0.5_rt * (state(i,j,k,UMX) * state(i,j,k,UMX) +
                                            state(i,j,k,UMY) * state(i,j,k,UMY) +
                                            state(i,j,k,UMZ) * state(i,j,k,UMZ)) / state(i,j,k,URHO);
             for (int n = 0; n < NumSpec; ++n) {
-                state(i,j,k,UFS+n) = problem::hse_rho_top * problem::hse_X_top[n];
+                state(i,j,k,UFS+n) = problem::hse_rho_top() * problem::hse_X_top()[n];
             }
 
         }
@@ -44,18 +44,18 @@ void problem_bc_fill(int i, int j, int k,
         if (bcs(UMY).hi(1) == amrex::BCType::foextrap && j > domhi[1]) {
 
             Real vel = amrex::max(state(i,j,k,UMY) / state(i,j,k,URHO), 0.0);
-            state(i,j,k,URHO)  = problem::hse_rho_top;
+            state(i,j,k,URHO)  = problem::hse_rho_top();
             state(i,j,k,UMX)   = 0.0;
             state(i,j,k,UMY)   = state(i,j,k,URHO) * vel;
             state(i,j,k,UMZ)   = 0.0;
-            state(i,j,k,UTEMP) = problem::hse_T_top;
-            state(i,j,k,UEINT) = problem::hse_rho_top * problem::hse_eint_top;
-            state(i,j,k,UEDEN) = problem::hse_rho_top * problem::hse_eint_top +
+            state(i,j,k,UTEMP) = problem::hse_T_top();
+            state(i,j,k,UEINT) = problem::hse_rho_top() * problem::hse_eint_top();
+            state(i,j,k,UEDEN) = problem::hse_rho_top() * problem::hse_eint_top() +
                                  0.5_rt * (state(i,j,k,UMX) * state(i,j,k,UMX) +
                                            state(i,j,k,UMY) * state(i,j,k,UMY) +
                                            state(i,j,k,UMZ) * state(i,j,k,UMZ)) / state(i,j,k,URHO);
             for (int n = 0; n < NumSpec; ++n) {
-                state(i,j,k,UFS+n) = problem::hse_rho_top * problem::hse_X_top[n];
+                state(i,j,k,UFS+n) = problem::hse_rho_top() * problem::hse_X_top()[n];
             }
 
         }
@@ -66,18 +66,18 @@ void problem_bc_fill(int i, int j, int k,
         if (bcs(UMZ).hi(2) == amrex::BCType::foextrap && k > domhi[2]) {
 
             Real vel = amrex::max(state(i,j,k,UMZ) / state(i,j,k,URHO), 0.0);
-            state(i,j,k,URHO)  = problem::hse_rho_top;
+            state(i,j,k,URHO)  = problem::hse_rho_top();
             state(i,j,k,UMX)   = 0.0;
             state(i,j,k,UMY)   = 0.0;
             state(i,j,k,UMZ)   = state(i,j,k,URHO) * vel;
-            state(i,j,k,UTEMP) = problem::hse_T_top;
-            state(i,j,k,UEINT) = problem::hse_rho_top * problem::hse_eint_top;
-            state(i,j,k,UEDEN) = problem::hse_rho_top * problem::hse_eint_top +
+            state(i,j,k,UTEMP) = problem::hse_T_top();
+            state(i,j,k,UEINT) = problem::hse_rho_top() * problem::hse_eint_top();
+            state(i,j,k,UEDEN) = problem::hse_rho_top() * problem::hse_eint_top() +
                                  0.5_rt * (state(i,j,k,UMX) * state(i,j,k,UMX) +
                                            state(i,j,k,UMY) * state(i,j,k,UMY) +
                                            state(i,j,k,UMZ) * state(i,j,k,UMZ)) / state(i,j,k,URHO);
             for (int n = 0; n < NumSpec; ++n) {
-                state(i,j,k,UFS+n) = problem::hse_rho_top * problem::hse_X_top[n];
+                state(i,j,k,UFS+n) = problem::hse_rho_top() * problem::hse_X_top()[n];
             }
 
         }

@@ -25,13 +25,13 @@ void problem_initialize_state_data (int i, int j, int k,
     coord[2] = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
 #endif
 
-    Real shear_height_r = problem::shear_height * dx[2];
+    Real shear_height_r = problem::shear_height() * dx[2];
 
-    int int_shear_width_x = static_cast<int>(problem::shear_width_x);
-    int int_shear_width_y = static_cast<int>(problem::shear_width_y);
-    Real velocity_gradient = problem::shear_amplitude / static_cast<Real>(problem::shear_height);
+    int int_shear_width_x = static_cast<int>(problem::shear_width_x());
+    int int_shear_width_y = static_cast<int>(problem::shear_width_y());
+    Real velocity_gradient = problem::shear_amplitude() / static_cast<Real>(problem::shear_height());
 
-    int shear_bottom_index = static_cast<int>(problem::shear_height_loc / dx[2]) - problem::shear_height;
+    int shear_bottom_index = static_cast<int>(problem::shear_height_loc() / dx[2]) - problem::shear_height();
 
     state(i,j,k,URHO) = interpolate(coord[AMREX_SPACEDIM-1], model::idens);
     state(i,j,k,UTEMP) = interpolate(coord[AMREX_SPACEDIM-1], model::itemp);
@@ -64,21 +64,21 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,UMZ) = 0.0_rt;
 
 #if AMREX_SPACEDIM == 3
-    if (problem::shear_vel_field) {
+    if (problem::shear_vel_field()) {
         // First give shear velocity at h >= shear_height_loc - shear_height/2
 
         if (coord[2] > shear_bottom_index &&
-            coord[2] <= shear_bottom_index + problem::shear_height) {
+            coord[2] <= shear_bottom_index + problem::shear_height()) {
             state(i,j,k,UMX) = state(i,j,k,URHO) *
                 velocity_gradient * std::abs(k - shear_bottom_index);
 
-        } else if (k > shear_bottom_index + problem::shear_height) {
-           state(i,j,k,UMX) = state(i,j,k,URHO) * problem::shear_amplitude;
+        } else if (k > shear_bottom_index + problem::shear_height()) {
+           state(i,j,k,UMX) = state(i,j,k,URHO) * problem::shear_amplitude();
         }
 
         if (int_shear_width_y > 2) {
             if (k > shear_bottom_index &&
-                k <= shear_bottom_index + problem::shear_height &&
+                k <= shear_bottom_index + problem::shear_height() &&
                 j % int_shear_width_y <= 4) {
                 state(i,j,k,UMX) = 0.0_rt;
                 state(i,j,k,UMY) = 0.0_rt;
@@ -88,7 +88,7 @@ void problem_initialize_state_data (int i, int j, int k,
 
         if (int_shear_width_x > 2) {
             if (k > shear_bottom_index &&
-                k <= shear_bottom_index + problem::shear_height &&
+                k <= shear_bottom_index + problem::shear_height() &&
                 i % int_shear_width_x <= 4) {
                 state(i,j,k,UMX) = 0.0_rt;
                 state(i,j,k,UMY) = 0.0_rt;
@@ -99,13 +99,13 @@ void problem_initialize_state_data (int i, int j, int k,
 #endif
 
     //  Now add the velocity perturbation (update the kinetic energy too)
-    if (problem::apply_vel_field) {
+    if (problem::apply_vel_field()) {
 
 #if AMREX_SPACEDIM == 2
-        Real ydist = coord[1] - problem::velpert_height_loc;
+        Real ydist = coord[1] - problem::velpert_height_loc();
 
         if (y >= shear_height_loc) {
-            state(i,j,k,UMX) = state(i,j,k,URHO) * problem::shear_amplitude;
+            state(i,j,k,UMX) = state(i,j,k,URHO) * problem::shear_amplitude();
             state(i,j,k,UMY) = 0.0_rt;
         }
 
@@ -113,17 +113,17 @@ void problem_initialize_state_data (int i, int j, int k,
 
         // loop over each vortex
 
-        for (int ivortex = 0; ivortex < problem::num_vortices; ivortex++) {
+        for (int ivortex = 0; ivortex < problem::num_vortices(); ivortex++) {
 
-            Real xdist = coord[0] - problem::xloc_vortices[ivortex];
+            Real xdist = coord[0] - problem::xloc_vortices()[ivortex];
 
             Real r = std::sqrt(xdist * xdist + ydist * ydist);
 
-            upert[0] += - (ydist / problem::velpert_scale) * problem::velpert_amplitude *
-                std::exp(-r * r / std::pow(2.0_rt * problem::velpert_scale, 2)) *
+            upert[0] += - (ydist / problem::velpert_scale()) * problem::velpert_amplitude() *
+                std::exp(-r * r / std::pow(2.0_rt * problem::velpert_scale(), 2)) *
                 std::pow(-1.0_rt, ivortex+1);
 
-            upert[1] += (xdist / problem::velpert_scale) * problem::velpert_amplitude *
+            upert[1] += (xdist / problem::velpert_scale()) * problem::velpert_amplitude() *
                 std::exp(-r * r / std::pow(2.0_rt * velpert_scale, 2)) *
                 std::pow(-1.0_rt, ivortex+1);
         }
@@ -136,28 +136,28 @@ void problem_initialize_state_data (int i, int j, int k,
                                       state(i,j,k,UMZ) * state(i,j,k,UMZ)) / state(i,j,k,URHO);
 
 #else
-        Real zdist = coord[2] - problem::velpert_height_loc;
+        Real zdist = coord[2] - problem::velpert_height_loc();
 
         Real upert[3] = {0.0_rt};
 
         // loop over each vortex
 
-        if (problem::velpert_height_loc > 0.0_rt &&
-            problem::velpert_scale > 0.0_rt &&
-            problem::velpert_amplitude > 0.0 &&
-            problem::num_vortices > 0) {
+        if (problem::velpert_height_loc() > 0.0_rt &&
+            problem::velpert_scale() > 0.0_rt &&
+            problem::velpert_amplitude() > 0.0 &&
+            problem::num_vortices() > 0) {
 
-            for (int ivortex = 0; ivortex < problem::num_vortices; ivortex++) {
+            for (int ivortex = 0; ivortex < problem::num_vortices(); ivortex++) {
 
-                Real xdist = coord[0] - problem::xloc_vortices[ivortex];
+                Real xdist = coord[0] - problem::xloc_vortices()[ivortex];
                 Real r = std::sqrt(xdist * xdist + zdist * zdist);
 
-                upert[0] += - (zdist / problem::velpert_scale) * problem::velpert_amplitude *
-                    std::exp(-r * r / std::pow(2.0_rt * problem::velpert_scale, 2)) *
+                upert[0] += - (zdist / problem::velpert_scale()) * problem::velpert_amplitude() *
+                    std::exp(-r * r / std::pow(2.0_rt * problem::velpert_scale(), 2)) *
                     std::pow(-1.0_rt, ivortex+1);
 
-                upert[2] += (xdist / problem::velpert_scale) * problem::velpert_amplitude *
-                    std::exp(-r * r / std::pow(2.0_rt * problem::velpert_scale, 2)) *
+                upert[2] += (xdist / problem::velpert_scale()) * problem::velpert_amplitude() *
+                    std::exp(-r * r / std::pow(2.0_rt * problem::velpert_scale(), 2)) *
                     std::pow(-1.0_rt, ivortex+1);
             }
         }

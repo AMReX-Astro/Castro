@@ -22,49 +22,49 @@ void problem_initialize_mhd_data (int i, int j, int k,
     z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
 #endif
 
-    if (problem::idir == 1) {
+    if (problem::idir() == 1) {
         // initialize along the x-direction
 
         if (ibdir == 0) {
-            if (x <= problem::split[0]+1) {
-                B(i,j,k) = problem::B_x_l;
+            if (x <= problem::split()[0]+1) {
+                B(i,j,k) = problem::B_x_l();
             } else {
-                B(i,j,k) = problem::B_x_r;
+                B(i,j,k) = problem::B_x_r();
             }
         } else if (ibdir == 1) {
-            if (x <= problem::split[0]) {
-                B(i,j,k) = problem::B_y_l;
+            if (x <= problem::split()[0]) {
+                B(i,j,k) = problem::B_y_l();
             } else {
-                B(i,j,k) = problem::B_y_r;
+                B(i,j,k) = problem::B_y_r();
             }
         } else if (ibdir == 2) {
-            if (x <= problem::split[0]) {
-                B(i,j,k) = problem::B_z_l;
+            if (x <= problem::split()[0]) {
+                B(i,j,k) = problem::B_z_l();
             } else {
-                B(i,j,k) = problem::B_z_r;
+                B(i,j,k) = problem::B_z_r();
             }
         }
 
-    } else if (problem::idir == 2) {
+    } else if (problem::idir() == 2) {
         // initialize along the y-direction
 
         if (ibdir == 0) {
-            if (y <= problem::split[1]) {
-                B(i,j,k) = problem::B_x_l;
+            if (y <= problem::split()[1]) {
+                B(i,j,k) = problem::B_x_l();
             } else {
-                B(i,j,k) = problem::B_x_r;
+                B(i,j,k) = problem::B_x_r();
             }
         } else if (ibdir == 1) {
-            if (y <= problem::split[1]+1) {
-                B(i,j,k) = problem::B_y_l;
+            if (y <= problem::split()[1]+1) {
+                B(i,j,k) = problem::B_y_l();
             } else {
-                B(i,j,k) = problem::B_y_r;
+                B(i,j,k) = problem::B_y_r();
             }
         } else if (ibdir == 2) {
-            if (y <= problem::split[1]) {
-                B(i,j,k) = problem::B_z_l;
+            if (y <= problem::split()[1]) {
+                B(i,j,k) = problem::B_z_l();
             } else {
-                B(i,j,k) = problem::B_z_r;
+                B(i,j,k) = problem::B_z_r();
             }
         }
 
@@ -72,22 +72,22 @@ void problem_initialize_mhd_data (int i, int j, int k,
         // initialize along the z-direction
 
         if (ibdir == 0) {
-            if (z <= problem::split[2]) {
-                B(i,j,k) = problem::B_x_l;
+            if (z <= problem::split()[2]) {
+                B(i,j,k) = problem::B_x_l();
             } else {
-                B(i,j,k) = problem::B_x_r;
+                B(i,j,k) = problem::B_x_r();
             }
         } else if (ibdir == 1) {
-            if (z <= problem::split[2]) {
-                B(i,j,k) = problem::B_y_l;
+            if (z <= problem::split()[2]) {
+                B(i,j,k) = problem::B_y_l();
             } else {
-                B(i,j,k) = problem::B_y_r;
+                B(i,j,k) = problem::B_y_r();
             }
         } else if (ibdir == 2) {
-            if (z <= problem::split[2]+1) {
-                B(i,j,k) = problem::B_z_l;
+            if (z <= problem::split()[2]+1) {
+                B(i,j,k) = problem::B_z_l();
             } else {
-                B(i,j,k) = problem::B_z_r;
+                B(i,j,k) = problem::B_z_r();
             }
         }
 

@@ -33,7 +33,7 @@ void deranalytic(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/,
 #endif
         if (coord_type <= 1) {
             for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-                r[n] -= problem::center[n];
+                r[n] -= problem::center()[n];
             }
         }
 

@@ -26,13 +26,13 @@ void problem_tagging(int i, int j, int k,
     GpuArray<Real, 3> loc;
     position(i, j, k, geomdata, loc);
 
-    if (problem::tag_by_thermodynamics) {
+    if (problem::tag_by_thermodynamics()) {
 
         // Consider refining when density and temp are above some threshold
-        if (state(i,j,k,URHO)  > problem::cutoff_density &&
-            state(i,j,k,UTEMP) > problem::cutoff_temp) {
+        if (state(i,j,k,URHO)  > problem::cutoff_density() &&
+            state(i,j,k,UTEMP) > problem::cutoff_temp()) {
 
-            if (level < problem::max_base_tagging_level) {
+            if (level < problem::max_base_tagging_level()) {
                 tag(i,j,k) = TagBox::SET;
             }
 
@@ -41,9 +41,9 @@ void problem_tagging(int i, int j, int k,
 
             // Allow higher level refinement to better resolve
             // the initial burning phase which is at the pole of the NS.
-            if (dist < problem::refine_distance &&
-                state(i,j,k,UFS+1) >  problem::X_min * state(i,j,k,URHO) &&
-                level < problem::max_hse_tagging_level) {
+            if (dist < problem::refine_distance() &&
+                state(i,j,k,UFS+1) >  problem::X_min() * state(i,j,k,URHO) &&
+                level < problem::max_hse_tagging_level()) {
                 tag(i,j,k) = TagBox::SET;
             }
         }
@@ -51,8 +51,8 @@ void problem_tagging(int i, int j, int k,
     } else {
 
         // tag everything below a certain height
-        if (loc[0] < geomdata.ProbLo(0) + problem::refine_height) {
-            if (level < problem::max_base_tagging_level) {
+        if (loc[0] < geomdata.ProbLo(0) + problem::refine_height()) {
+            if (level < problem::max_base_tagging_level()) {
                 tag(i,j,k) = TagBox::SET;
             }
         }

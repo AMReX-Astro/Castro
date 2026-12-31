@@ -10,8 +10,8 @@ void problem_initialize ()
 
     eos_t eos_state;
 
-    eos_state.rho = problem::rho_0;
-    eos_state.T = problem::T_0;
+    eos_state.rho = problem::rho_0();
+    eos_state.T = problem::T_0();
     for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n]  = 0.0_rt;
     }
@@ -19,7 +19,7 @@ void problem_initialize ()
 
     eos(eos_input_rt, eos_state);
 
-    problem::rhoe_0 = problem::rho_0 * eos_state.e;
+    problem::set_rhoe_0(problem::rho_0() * eos_state.e);
 }
 #endif
 

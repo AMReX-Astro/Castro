@@ -47,7 +47,7 @@ void set_hybrid_momentum(int i, int j, int k, Array4<Real> const& state,
 
     GpuArray<Real, 3> linear_mom;
     for (int dir = 0; dir < 3; ++dir) {
-        loc[dir] -= problem::center[dir];
+        loc[dir] -= problem::center()[dir];
         linear_mom[dir] = state(i,j,k,UMX+dir);
     }
 
@@ -146,7 +146,7 @@ void compute_hybrid_flux(const GpuArray<Real, NGDNV>& state, const GeometryData&
     position(i, j, k, geomdata, loc, ccx, ccy, ccz);
 
     for (int dir = 0; dir < AMREX_SPACEDIM; ++dir)
-        loc[dir] -= problem::center[dir];
+        loc[dir] -= problem::center()[dir];
 
     GpuArray<Real, 3> linear_mom;
 

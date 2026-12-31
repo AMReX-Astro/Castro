@@ -35,8 +35,8 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
 
     state(i,j,k,URHO) = 1.0_rt;
 
-    state(i,j,k,UMX) = -problem::vel_amp * (y - yc);
-    state(i,j,k,UMY) =  problem::vel_amp * (x - xc);
+    state(i,j,k,UMX) = -problem::vel_amp() * (y - yc);
+    state(i,j,k,UMY) =  problem::vel_amp() * (x - xc);
     state(i,j,k,UMZ) = 0.0_rt;
 
     // compute the internal energy and temperature

@@ -1,27 +1,10 @@
 #!/usr/bin/env python
 
-"""This routine parses plain-text parameter files that list runtime
-parameters for use in our codes.  The general format of a parameter
-is:
+"""Generate read-only problem getters and host setters from _prob_params.
 
-max_step                            integer            1
-small_dt                            real               1.d-10
-xlo_boundary_type                   character          ""
-octant                              logical            .false.
-
-This specifies the parameter name, datatype, and default
-value.
-
-The optional 4th column indicates whether the parameter appears
-in the fortin namelist ("y" or "Y").
-
-If the parameter is an array, the optional 5th column indicates the size of
-the array.
-
-Note: there are two types of parameters here, the ones that are in the
-namelist are true runtime parameters.  The non-namelist parameters
-should be avoided if at all possible.
-
+Each row contains a name, type, default, optional input flag (y or n),
+and optional array length (an integer or nspec). Only numeric fields
+are copied to the device.
 """
 
 import argparse
@@ -34,6 +17,8 @@ import runtime_parameters as rp
 CXX_HEADER = """
 #ifndef PROBLEM_PARAMETERS_H
 #define PROBLEM_PARAMETERS_H
+#include <string>
+#include <AMReX_Gpu.H>
 #include <AMReX_REAL.H>
 #include <AMReX_Vector.H>
 #include <network_properties.H>
@@ -168,87 +153,119 @@ def write_probin(prob_param_files, cxx_prefix):
 
     cxx_base = os.path.basename(cxx_prefix)
 
-    ofile = f"{cxx_prefix}_parameters.H"
-    with open(ofile, "w") as fout:
-        fout.write(CXX_HEADER)
+    numeric = [p for p in params if p.dtype != "string"]
+    strings = [p for p in params if p.dtype == "string"]
+    for p in numeric:
+        if p.size == "nspec":
+            p.size = "NumSpec"
 
-        fout.write(f"  void init_{cxx_base}_parameters();\n\n")
+    with open(f"{cxx_prefix}_parameters.H", "w") as header:
+        header.write(CXX_HEADER)
+        header.write(f"void init_{cxx_base}_parameters ();\n\n")
+        header.write("namespace problem {\n\n")
+        header.write("struct NumericParameters {\n")
+        for p in numeric:
+            suffix = f"[{p.size}]" if p.is_array() else ""
+            header.write(f"    {p.get_cxx_decl()} {p.name}{suffix};\n")
+        header.write("};\n\nstruct Parameters : NumericParameters {\n")
+        for p in strings:
+            header.write(f"    std::string {p.name};\n")
+        header.write("""};
 
-        fout.write("  namespace problem {\n\n")
+namespace detail {
+extern Parameters const& host;
+#ifdef AMREX_USE_GPU
+extern AMREX_DEVICE_GLOBAL_VARIABLE(NumericParameters, device);
+#endif
 
+AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+NumericParameters const& values () noexcept
+{
+    AMREX_IF_ON_HOST((return host;))
+#ifdef AMREX_USE_SYCL
+    AMREX_IF_ON_DEVICE((return device.get();))
+#else
+    AMREX_IF_ON_DEVICE((return device;))
+#endif
+}
+}
+
+""")
+        # Deleted overloads prevent bare getters and setters converting to bool.
         for p in params:
             if p.dtype == "string":
-                fout.write(f"  extern std::string {p.name};\n\n")
+                header.write(f"void {p.name} (int) = delete;\n"
+                             f"inline std::string const& {p.name} () {{ return detail::host.{p.name}; }}\n\n")
             else:
-                if p.is_array():
-                    if p.size == "nspec":
-                        fout.write(f"  extern AMREX_GPU_MANAGED {p.get_cxx_decl()} {p.name}[NumSpec];\n\n")
-                    else:
-                        fout.write(f"  extern AMREX_GPU_MANAGED {p.get_cxx_decl()} {p.name}[{p.size}];\n\n")
-                else:
-                    fout.write(f"  extern AMREX_GPU_MANAGED {p.get_cxx_decl()} {p.name};\n\n")
+                result = "auto const&" if p.is_array() else p.get_cxx_decl()
+                header.write(f"AMREX_GPU_HOST_DEVICE void {p.name} (int) = delete;\n"
+                             "AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE\n"
+                             f"{result} {p.name} () noexcept {{ return detail::values().{p.name}; }}\n\n")
+            args = "int index, " if p.is_array() else ""
+            dtype = "std::string const&" if p.dtype == "string" else p.get_cxx_decl()
+            header.write(f"void set_{p.name} () = delete;\n"
+                         f"void set_{p.name} ({args}{dtype} value);\n\n")
+        header.write("}\n")
+        header.write(CXX_FOOTER)
 
-        fout.write("  }\n\n")
-
-        fout.write(CXX_FOOTER)
-
-    # now the C++ job_info tests
-    ofile = f"{cxx_prefix}_job_info_tests.H"
-    with open(ofile, "w") as fout:
+    with open(f"{cxx_prefix}_job_info_tests.H", "w") as job_info:
         for p in params:
-            if not p.is_array():
-                if p.in_namelist:
-                    fout.write(p.get_job_info_test())
+            if p.in_namelist and not p.is_array():
+                p.nm_pre = "problem::detail::host."
+                job_info.write(p.get_job_info_test())
 
-    # now the C++ initialization routines
-    ofile = f"{cxx_prefix}_parameters.cpp"
-    with open(ofile, "w") as fout:
-        fout.write(f"#include <{cxx_base}_parameters.H>\n")
-        fout.write("#include <AMReX_ParmParse.H>\n")
-        fout.write("#include <AMReX_REAL.H>\n\n")
+    with open(f"{cxx_prefix}_parameters.cpp", "w") as source:
+        source.write(f"#include <{cxx_base}_parameters.H>\n")
+        source.write("""#include <parameter_update.H>
+#include <AMReX_ParmParse.H>
+
+namespace problem {
+namespace detail {
+#ifdef AMREX_USE_GPU
+AMREX_DEVICE_GLOBAL_VARIABLE(NumericParameters, device);
+#endif
+namespace {
+Parameters current{};
+}
+Parameters const& host = current;
+
+void publish ()
+{
+#ifdef AMREX_USE_GPU
+    NumericParameters const& values = current;
+    parameter_update::publish(device, values);
+#endif
+}
+}
+
+""")
         for p in params:
-            if p.dtype == "string":
-                fout.write(f"  std::string problem::{p.name};\n\n")
-            else:
-                if p.is_array():
-                    if p.size == "nspec":
-                        fout.write(f"  AMREX_GPU_MANAGED {p.get_cxx_decl()} problem::{p.name}[NumSpec];\n\n")
-                    else:
-                        fout.write(f"  AMREX_GPU_MANAGED {p.get_cxx_decl()} problem::{p.name}[{p.size}];\n\n")
-                else:
-                    fout.write(f"  AMREX_GPU_MANAGED {p.get_cxx_decl()} problem::{p.name};\n\n")
-
-        fout.write("\n")
-        fout.write(f"  void init_{cxx_base}_parameters() {{\n")
-
-
-        # now write the parmparse code to get the value from the C++
-        # inputs.
-
-        # open namespace
-        fout.write("    {\n")
-
-        # we need access to _rt
-        fout.write("        using namespace amrex;\n")
-
-        fout.write(f"        amrex::ParmParse pp(\"problem\");\n\n")
+            args = "int index, " if p.is_array() else ""
+            index = "[index]" if p.is_array() else ""
+            dtype = "std::string const&" if p.dtype == "string" else p.get_cxx_decl()
+            source.write(f"void set_{p.name} ({args}{dtype} value)\n{{\n"
+                         f"    detail::current.{p.name}{index} = value;\n")
+            if p.dtype != "string":
+                source.write("    detail::publish();\n")
+            source.write("}\n\n")
+        source.write("}\n\n")
+        source.write(f"void init_{cxx_base}_parameters ()\n{{\n")
+        source.write("""    using namespace amrex;
+    auto& params = problem::detail::current;
+    amrex::ParmParse pp("problem");
+""")
         for p in params:
+            p.nm_pre = "params."
             if p.is_array():
-                size = p.size
-                if (size == "nspec"):
-                    size = "NumSpec"
-                fout.write(f"        for (auto & e : problem::{p.name}) {{\n")
-                fout.write(f"            e = {p.default_format(lang='C++')};\n")
-                fout.write(f"        }}\n")
+                source.write(f"    for (auto& e : params.{p.name}) {{\n"
+                             f"        e = {p.default_format()};\n"
+                             "    }\n")
             else:
-                fout.write(f"        {p.get_default_string()}")
-
+                source.write(f"    {p.get_default_string()}")
             if p.in_namelist:
-                fout.write(f"        {p.get_query_string()}")
-            fout.write("\n")
-        fout.write("    }\n")
-
-        fout.write("  }\n")
+                source.write(f"    {p.get_query_string()}")
+            source.write("\n")
+        source.write("    problem::detail::publish();\n}\n")
 
 
 def main():

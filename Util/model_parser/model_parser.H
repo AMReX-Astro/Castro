@@ -470,7 +470,7 @@ void establish_hse (Real& mass_want, Real& central_density_want, Real& radius,
 
 AMREX_INLINE
 void
-read_model_file(std::string& model_file, const int model_index=0) {
+read_model_file(std::string const& model_file, const int model_index=0) {
 
     bool found_model, found_dens, found_temp, found_pres, found_velr;
     bool found_spec[NumSpec];

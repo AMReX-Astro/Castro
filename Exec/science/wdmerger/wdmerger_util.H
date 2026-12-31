@@ -4,6 +4,7 @@
 #include <AMReX.H>
 
 #include <Castro.H>
+#include <prob_parameters.H>
 #include <Castro_math.H>
 #include <fundamental_constants.H>
 
@@ -52,10 +53,10 @@ Real stellar_mask (int i, int j, int k,
     // or if it never existed.
 
     if (is_primary) {
-        if (problem::mass_P <= 0.0_rt) return mask;
+        if (problem::mass_P() <= 0.0_rt) return mask;
     }
     else {
-        if (problem::mass_S <= 0.0_rt) return mask;
+        if (problem::mass_S() <= 0.0_rt) return mask;
     }
 
     GpuArray<Real, 3> loc;
@@ -75,27 +76,27 @@ Real stellar_mask (int i, int j, int k,
 
     // Ignore zones whose density is too low.
 
-    if (rho < problem::stellar_density_threshold) return mask;
+    if (rho < problem::stellar_density_threshold()) return mask;
 
-    Real r_P = std::sqrt((loc[0] - problem::com_P[0]) * (loc[0] - problem::com_P[0]) +
-                         (loc[1] - problem::com_P[1]) * (loc[1] - problem::com_P[1]) +
-                         (loc[2] - problem::com_P[2]) * (loc[2] - problem::com_P[2]));
+    Real r_P = std::sqrt((loc[0] - problem::com_P()[0]) * (loc[0] - problem::com_P()[0]) +
+                         (loc[1] - problem::com_P()[1]) * (loc[1] - problem::com_P()[1]) +
+                         (loc[2] - problem::com_P()[2]) * (loc[2] - problem::com_P()[2]));
 
-    Real r_S = std::sqrt((loc[0] - problem::com_S[0]) * (loc[0] - problem::com_S[0]) +
-                         (loc[1] - problem::com_S[1]) * (loc[1] - problem::com_S[1]) +
-                         (loc[2] - problem::com_S[2]) * (loc[2] - problem::com_S[2]));
+    Real r_S = std::sqrt((loc[0] - problem::com_S()[0]) * (loc[0] - problem::com_S()[0]) +
+                         (loc[1] - problem::com_S()[1]) * (loc[1] - problem::com_S()[1]) +
+                         (loc[2] - problem::com_S()[2]) * (loc[2] - problem::com_S()[2]));
 
 
     for (int iloc = 0; iloc < AMREX_SPACEDIM; ++iloc) {
-        loc[iloc] -= problem::center[iloc];
+        loc[iloc] -= problem::center()[iloc];
     }
 
     auto omega = get_omega_vec(geomdata, j);
 
     Real phi_rot = rotational_potential(loc, omega, geomdata.Coord());
 
-    Real phi_p = -C::Gconst * problem::mass_P / r_P + phi_rot;
-    Real phi_s = -C::Gconst * problem::mass_S / r_S + phi_rot;
+    Real phi_p = -C::Gconst * problem::mass_P() / r_P + phi_rot;
+    Real phi_s = -C::Gconst * problem::mass_S() / r_S + phi_rot;
 
     if (is_primary) {
         if (phi_p < 0.0_rt && phi_p < phi_s) {

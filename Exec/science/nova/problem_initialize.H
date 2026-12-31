@@ -15,12 +15,12 @@ void problem_initialize ()
     const Real* problo = dgeom.ProbLo();
     const Real* probhi = dgeom.ProbHi();
 
-    if (problem::num_vortices > problem::max_num_vortices) {
+    if (problem::num_vortices() > problem::max_num_vortices()) {
         amrex::Error("num_vortices too large, please increase max_num_vortices and the size of xloc_vortices");
     }
 
     // Read initial model
-    read_model_file(problem::model_name);
+    read_model_file(problem::model_name());
 
     Real max_hse_error = std::numeric_limits<Real>::lowest();
 
@@ -49,28 +49,28 @@ void problem_initialize ()
 
     // Velocity perturbation x-axis vortex location
 
-    Real offset = (probhi[0] - problo[0]) / problem::num_vortices;
+    Real offset = (probhi[0] - problo[0]) / problem::num_vortices();
 
-    for (int i = 0; i < problem::num_vortices; i++) {
-        problem::xloc_vortices[i] = (static_cast<Real>(i) + 0.5_rt) * offset + problo[0];
+    for (int i = 0; i < problem::num_vortices(); i++) {
+        problem::set_xloc_vortices(i, (static_cast<Real>(i) + 0.5_rt) * offset + problo[0]);
     }
 
     // Temperature perturbation x-axis nodes length
 #if AMREX_SPACEDIM == 2
-    problem::L_x = probhi[0] - problo[0];
+    problem::set_L_x(probhi[0] - problo[0]);
 #elif AMREX_SPACEDIM == 3
-    problem::L_x = probhi[0] - problo[0];
-    problem::L_y = probhi[1] - problo[1];
+    problem::set_L_x(probhi[0] - problo[0]);
+    problem::set_L_y(probhi[1] - problo[1]);
 #endif
 
     // Finding the h1 layer, and max temp location.
 
-    problem::ih1 = network_spec_index("hydrogen-1");
-    problem::y_h1 = 0.0_rt;
+    problem::set_ih1(network_spec_index("hydrogen-1"));
+    problem::set_y_h1(0.0_rt);
 
     for (int n = 0; n < model::npts(); n++) {
-        if (model::profile(0).state(n, model::ispec+problem::ih1) > 0.5_rt) {
-            problem::y_h1 = model::profile(0).r(n);
+        if (model::profile(0).state(n, model::ispec+problem::ih1()) > 0.5_rt) {
+            problem::set_y_h1(model::profile(0).r(n));
             break;
         }
     }

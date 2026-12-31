@@ -26,32 +26,32 @@ void problem_initialize ()
 
     eos_t eos_state;
 
-    if (problem::use_Tinit == 1) {
+    if (problem::use_Tinit() == 1) {
 
-        eos_state.rho = problem::rho_l;
-        eos_state.T = problem::T_l;
+        eos_state.rho = problem::rho_l();
+        eos_state.T = problem::T_l();
         for (int n = 0; n < NumSpec; n++) {
             eos_state.xn[n] = xn[n];
         }
 
         eos(eos_input_rt, eos_state);
 
-        problem::rhoe_l = problem::rho_l * eos_state.e;
-        problem::p_l = eos_state.p;
+        problem::set_rhoe_l(problem::rho_l() * eos_state.e);
+        problem::set_p_l(eos_state.p);
 
-        eos_state.rho = problem::rho_r;
-        eos_state.T = problem::T_r;
+        eos_state.rho = problem::rho_r();
+        eos_state.T = problem::T_r();
         // same composition as above
 
         eos(eos_input_rt, eos_state);
 
-        problem::rhoe_r = problem::rho_r * eos_state.e;
-        problem::p_r = eos_state.p;
+        problem::set_rhoe_r(problem::rho_r() * eos_state.e);
+        problem::set_p_r(eos_state.p);
 
     } else {
 
-        eos_state.rho = problem::rho_l;
-        eos_state.p = problem::p_l;
+        eos_state.rho = problem::rho_l();
+        eos_state.p = problem::p_l();
         eos_state.T = 10.0_rt;  // initial guess
         for (int n = 0; n < NumSpec; n++) {
             eos_state.xn[n] = xn[n];
@@ -59,18 +59,18 @@ void problem_initialize ()
 
         eos(eos_input_rp, eos_state);
 
-        problem::rhoe_l = problem::rho_l * eos_state.e;
-        problem::T_l = eos_state.T;
+        problem::set_rhoe_l(problem::rho_l() * eos_state.e);
+        problem::set_T_l(eos_state.T);
 
-        eos_state.rho = problem::rho_r;
-        eos_state.p = problem::p_r;
+        eos_state.rho = problem::rho_r();
+        eos_state.p = problem::p_r();
         eos_state.T = 10.0_rt;  // initial guess
         // same composition as above
 
         eos(eos_input_rp, eos_state);
 
-        problem::rhoe_r = problem::rho_r * eos_state.e;
-        problem::T_r = eos_state.T;
+        problem::set_rhoe_r(problem::rho_r() * eos_state.e);
+        problem::set_T_r(eos_state.T);
 
     }
 }

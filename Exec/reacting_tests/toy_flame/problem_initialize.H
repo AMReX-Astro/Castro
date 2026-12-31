@@ -9,8 +9,8 @@ AMREX_INLINE
 void problem_initialize ()
 {
 
-    problem::ifuel = network_spec_index("fuel");
-    problem::iash = network_spec_index("ash");
+    problem::set_ifuel(network_spec_index("fuel"));
+    problem::set_iash(network_spec_index("ash"));
 
     // output flame speed and width estimates
 

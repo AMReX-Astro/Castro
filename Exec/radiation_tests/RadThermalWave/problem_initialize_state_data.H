@@ -17,9 +17,9 @@ void problem_initialize_state_data (int i, int j, int k,
 
     const int nsub = 64;
 
-    Real Vexp = 4.0_rt / 3.0_rt * M_PI * std::pow(problem::rexp, 3);
+    Real Vexp = 4.0_rt / 3.0_rt * M_PI * std::pow(problem::rexp(), 3);
 
-    Real rhoeexp = problem::Eexp / Vexp;
+    Real rhoeexp = problem::Eexp() / Vexp;
 
     Real rho = 1.0_rt;
     Real T = 1.0_rt;
@@ -36,12 +36,12 @@ void problem_initialize_state_data (int i, int j, int k,
 
     Real cv = eos_state.cv;
 
-    rho = problem::rhocv / cv;
+    rho = problem::rhocv() / cv;
 
     Real eint = rhoeexp / rho;
     T = eint / cv;
 
-    Real rhoe0 = rho * cv * problem::T0;
+    Real rhoe0 = rho * cv * problem::T0();
 
     Real dx_sub = dx[0] / static_cast<Real>(nsub);
     Real xcl = problo[0] + dx[0] * static_cast<Real>(i);
@@ -87,11 +87,11 @@ void problem_initialize_state_data (int i, int j, int k,
     Real T_zone;
     Real rhoe_zone;
 
-    if (rcmin >= problem::rexp) {
-        T_zone = problem::T0;
+    if (rcmin >= problem::rexp()) {
+        T_zone = problem::T0();
         rhoe_zone = rhoe0;
 
-    } else if (rcmax <= problem::rexp) {
+    } else if (rcmax <= problem::rexp()) {
         T_zone = T;
         rhoe_zone = rhoeexp;
 
@@ -112,14 +112,14 @@ void problem_initialize_state_data (int i, int j, int k,
 
                     if (coord_type == 1) {
                         // we are axisymmetric so weight by the radial coordinate
-                        if (rr2 <= problem::rexp * problem::rexp) {
+                        if (rr2 <= problem::rexp() * problem::rexp()) {
                             vol_pert += xx;
                         } else {
                             vol_ambient += xx;
                         }
                     } else {
                         //  Cartesian
-                        if (rr2 <= problem::rexp * problem::rexp) {
+                        if (rr2 <= problem::rexp() * problem::rexp()) {
                             vol_pert += 1.0_rt;
                         } else {
                             vol_ambient += 1.0_rt;
@@ -130,7 +130,7 @@ void problem_initialize_state_data (int i, int j, int k,
             }
         }
 
-        T_zone = (vol_pert * T + vol_ambient * problem::T0) / (vol_pert + vol_ambient);
+        T_zone = (vol_pert * T + vol_ambient * problem::T0()) / (vol_pert + vol_ambient);
         rhoe_zone = (vol_pert * rhoeexp + vol_ambient * rhoe0) / (vol_pert + vol_ambient);
 
     }

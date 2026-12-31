@@ -17,29 +17,29 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* problo = geomdata.ProbLo();
     const Real* probhi = geomdata.ProbHi();
 
-    Real width = problem::w_T * (probhi[0] - problo[0]);
+    Real width = problem::w_T() * (probhi[0] - problo[0]);
 
     Real height = probhi[1] - problo[1];
 
-    Real c_T = problo[0] + problem::center_T * (probhi[0] - problo[0]) * (1.0_rt + problem::pert_amplitude * std::sin(2.0_rt * M_PI * 2.0_rt * dx[1] * (static_cast<Real>(j) + 0.5_rt) / height));
+    Real c_T = problo[0] + problem::center_T() * (probhi[0] - problo[0]) * (1.0_rt + problem::pert_amplitude() * std::sin(2.0_rt * M_PI * 2.0_rt * dx[1] * (static_cast<Real>(j) + 0.5_rt) / height));
 
     Real xcen = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt);
 
     Real sigma = 1.0_rt / (1.0_rt + std::exp(-(c_T - xcen)/ width));
 
-    state(i,j,k,URHO) = problem::dens_l + (problem::dens_r - problem::dens_l) * (1.0_rt - sigma);
+    state(i,j,k,URHO) = problem::dens_l() + (problem::dens_r() - problem::dens_l()) * (1.0_rt - sigma);
 
-    state(i,j,k,UTEMP) = problem::T_l + (problem::T_r - problem::T_l) * (1.0_rt - sigma);
+    state(i,j,k,UTEMP) = problem::T_l() + (problem::T_r() - problem::T_l()) * (1.0_rt - sigma);
 
     for (int n = 0; n < NumSpec; n++) {
-        state(i,j,k,UFS+n) = state(i,j,k,URHO) * problem::xn[n];
+        state(i,j,k,UFS+n) = state(i,j,k,URHO) * problem::xn()[n];
     }
 
     eos_t eos_state;
     eos_state.rho = state(i,j,k,URHO);
     eos_state.T = state(i,j,k,UTEMP);
     for (int n = 0; n < NumSpec; n++) {
-        eos_state.xn[n] = problem::xn[n];
+        eos_state.xn[n] = problem::xn()[n];
     }
 
 #ifdef AUX_THERMO
@@ -53,7 +53,7 @@ void problem_initialize_state_data (int i, int j, int k,
 
     eos(eos_input_rt, eos_state);
 
-    state(i,j,k,UMX) = state(i,j,k,URHO) * (problem::vel - 2 * problem::vel * (1.0_rt - sigma));
+    state(i,j,k,UMX) = state(i,j,k,URHO) * (problem::vel() - 2 * problem::vel() * (1.0_rt - sigma));
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
     state(i,j,k,UEINT) = state(i,j,k,URHO) * eos_state.e;

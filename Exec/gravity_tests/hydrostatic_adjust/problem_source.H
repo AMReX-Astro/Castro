@@ -15,19 +15,18 @@ void problem_source (int i, int j, int k,
 
     amrex::ignore_unused(dt);
 
-    using namespace problem;
 
-    const Real H_0 = heating_peak;
-    const Real W_0 = heating_sigma;
-    const Real r_0 = heating_rad;
-    const Real t_stop = heating_time;
+    const Real H_0 = problem::heating_peak();
+    const Real W_0 = problem::heating_sigma();
+    const Real r_0 = problem::heating_rad();
+    const Real t_stop = problem::heating_time();
 
     if (time > t_stop) return;
 
     const Real* prob_lo = geomdata.ProbLo();
     const Real* dx = geomdata.CellSize();
 
-    if (prob_type == 1) {
+    if (problem::prob_type() == 1) {
 
 #ifndef AMREX_USE_GPU
         if (i == 0 && j == 0 && k == 0) {
@@ -36,16 +35,16 @@ void problem_source (int i, int j, int k,
 #endif
 
         // For heating at the center
-        auto x = prob_lo[0] + (Real(i) + 0.5_rt)*dx[0] - center[0];
+        auto x = prob_lo[0] + (Real(i) + 0.5_rt)*dx[0] - problem::center()[0];
 #if AMREX_SPACEDIM == 1
         auto y = 0.0_rt;
 #else
-        auto y = prob_lo[1] + (Real(j) + 0.5_rt)*dx[1] - center[1];
+        auto y = prob_lo[1] + (Real(j) + 0.5_rt)*dx[1] - problem::center()[1];
 #endif
 #if AMREX_SPACEDIM < 3
         auto z = 0.0_rt;
 #else
-        auto z = prob_lo[2] + (Real(k) + 0.5_rt)*dx[2] - center[2];
+        auto z = prob_lo[2] + (Real(k) + 0.5_rt)*dx[2] - problem::center()[2];
 #endif
 
         auto dist = std::sqrt(x*x + y*y + z*z);
@@ -55,7 +54,7 @@ void problem_source (int i, int j, int k,
         src(i,j,k,UEINT) = state(i,j,k,URHO) * Hext;
         src(i,j,k,UEDEN) = state(i,j,k,URHO) * Hext;
 
-    } else if (prob_type == 3) {
+    } else if (problem::prob_type() == 3) {
 
 #ifndef AMREX_USE_GPU
         if (i == 0 && j == 0 && k == 0) {
@@ -65,22 +64,22 @@ void problem_source (int i, int j, int k,
 
         // sub-chandra heating -- modulate by He
 
-        auto x = prob_lo[0] + (Real(i) + 0.5_rt)*dx[0] - center[0];
+        auto x = prob_lo[0] + (Real(i) + 0.5_rt)*dx[0] - problem::center()[0];
 #if AMREX_SPACEDIM == 1
         auto y = 0.0_rt;
 #else
-        auto y = prob_lo[1] + (Real(j) + 0.5_rt)*dx[1] - center[1];
+        auto y = prob_lo[1] + (Real(j) + 0.5_rt)*dx[1] - problem::center()[1];
 #endif
 #if AMREX_SPACEDIM < 3
         auto z = 0.0_rt;
 #else
-        auto z = prob_lo[2] + (Real(k) + 0.5_rt)*dx[2] - center[2];
+        auto z = prob_lo[2] + (Real(k) + 0.5_rt)*dx[2] - problem::center()[2];
 #endif
 
         auto dist = std::sqrt(x*x + y*y + z*z);
 
         auto Hext = H_0 * std::exp(-((dist - r_0)*(dist - r_0))/(W_0*W_0)) *
-            state(i,j,k,UFS+problem::ifuel) / state(i,j,k,URHO);
+            state(i,j,k,UFS+problem::ifuel()) / state(i,j,k,URHO);
 
         src(i,j,k,UEINT) = state(i,j,k,URHO) * Hext;
         src(i,j,k,UEDEN) = state(i,j,k,URHO) * Hext;

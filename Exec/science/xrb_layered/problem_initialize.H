@@ -16,7 +16,7 @@ void problem_initialize ()
     const Real* probhi = dgeom.ProbHi();
 
     // Read initial model
-    read_model_file(problem::model_name);
+    read_model_file(problem::model_name());
 
     if (ParallelDescriptor::IOProcessor()) {
         for (int i = 0; i < model::npts(); i++) {

@@ -24,9 +24,9 @@ void problem_initialize_rad_data (int i, int j, int k,
     auto const& profile = model::profile(0);
     int const last = model::npts() - 1;
     Real rlast = profile.r(last);
-    Real rbase = rlast * problem::rbasefac;
+    Real rbase = rlast * problem::rbasefac();
 
-    Real Twind0 = problem::Twind1 * std::pow(problem::rwind1 / problem::rwind0, Tindex);
+    Real Twind0 = problem::Twind1() * std::pow(problem::rwind1() / problem::rwind0(), Tindex);
     Real Tlast = profile.state(last, model::itemp);
 
     Real xcl = problo[0] + dx[0] * static_cast<Real>(i);
@@ -41,12 +41,12 @@ void problem_initialize_rad_data (int i, int j, int k,
 
         if (xx >= profile.r(last)) {
             Real T_tmp;
-            if (xx >= problem::rwind0) {
-                T_tmp = problem::Twind1 * std::pow(problem::rwind1 / xx, Tindex);
+            if (xx >= problem::rwind0()) {
+                T_tmp = problem::Twind1() * std::pow(problem::rwind1() / xx, Tindex);
             } else {
                 T_tmp = Tlast * std::pow(Twind0 / Tlast,
                                          ((std::log(xx - rbase) - std::log(rlast - rbase)) /
-                                          (std::log(problem::rwind0 - rbase) - std::log(rlast - rbase))));
+                                          (std::log(problem::rwind0() - rbase) - std::log(rlast - rbase))));
             }
             T += vsub * T_tmp;
 

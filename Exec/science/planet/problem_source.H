@@ -12,7 +12,6 @@ void problem_source (int i, int j, int k,
                      Array4<Real> const& src,
                      const Real dt, const Real time)
 {
-    using namespace problem;
 
     const Real* problo = geomdata.ProbLo();
     const Real* dx = geomdata.CellSize();
@@ -25,7 +24,7 @@ void problem_source (int i, int j, int k,
     const Real p_radius = 1.e10_rt;
     const Real beta = p_orb_vel * 2.0_rt / p_radius;
 
-    auto y = problo[1] + dx[1]*(Real(j) + 0.5_rt) - center[1];
+    auto y = problo[1] + dx[1]*(Real(j) + 0.5_rt) - problem::center()[1];
     auto ang_vel = 0.5 * beta * y;
 
 #if AMREX_SPACEDIM == 3

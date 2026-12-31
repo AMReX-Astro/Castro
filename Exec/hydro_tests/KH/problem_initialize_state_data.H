@@ -22,27 +22,27 @@ void problem_initialize_state_data (int i, int j, int k,
     Real sigma;
     Real delta_y;
 
-    if (problem::problem == 1) {
+    if (problem::problem() == 1) {
         sine_n = 4;
         w0 = 0.1_rt;
         sigma = 0.05_rt / std::sqrt(2.0_rt);
 
-    } else if (problem::problem == 2) {
+    } else if (problem::problem() == 2) {
         sine_n = 2;
         w0 = 0.1_rt;
         delta_y = 0.05_rt;
 
-    } else if (problem::problem == 3) {
+    } else if (problem::problem() == 3) {
         sine_n = 4;
         w0 = 0.01_rt;
         delta_y = 0.025_rt;
 
-    } else if (problem::problem == 4) {
+    } else if (problem::problem() == 4) {
         sine_n = 2;
         w0 = 0.01_rt;
         delta_y = 0.025_rt;
 
-    } else if (problem::problem == 5) {
+    } else if (problem::problem() == 5) {
         sine_n = 2;
         w0 = 0.01_rt;
         delta_y = 0.05_rt;
@@ -51,8 +51,8 @@ void problem_initialize_state_data (int i, int j, int k,
         vel2 = 1.0_rt;
     }
 
-    Real y1 = problem::center[1] - (probhi[1] - problo[1]) * 0.25e0_rt;
-    Real y2 = problem::center[1] + (probhi[1] - problo[1]) * 0.25e0_rt;
+    Real y1 = problem::center()[1] - (probhi[1] - problo[1]) * 0.25e0_rt;
+    Real y2 = problem::center()[1] + (probhi[1] - problo[1]) * 0.25e0_rt;
 
     Real velz = 0.0;
 
@@ -72,18 +72,18 @@ void problem_initialize_state_data (int i, int j, int k,
     // Assume the initial y-velocity represents the bulk flow
     // which will be perturbed in the following step
 
-    Real vely = problem::bulk_velocity;
+    Real vely = problem::bulk_velocity();
     Real dye = 0.0_rt;
     Real dens{};
     Real velx{};
 
-    if (problem::problem == 1) {
+    if (problem::problem() == 1) {
 
         if (std::abs(yy - 0.5_rt * (y1 + y2)) < 0.5_rt * (y2 - y1)) {
-            dens = problem::rho2;
+            dens = problem::rho2();
             velx = 0.5_rt;
         } else {
-            dens = problem::rho1;
+            dens = problem::rho1();
             velx = -0.5_rt;
         }
 
@@ -91,37 +91,37 @@ void problem_initialize_state_data (int i, int j, int k,
             (std::exp(-(yy - y1) * (yy - y1) / (2 * sigma * sigma)) +
              std::exp(-(yy - y2) * (yy - y2) / (2 * sigma * sigma)));
 
-    } else if (problem::problem == 2) {
+    } else if (problem::problem() == 2) {
 
         Real ramp = 1.0_rt / ((1.0_rt + std::exp(-2.0_rt * (yy - y1) / delta_y)) *
                               (1.0_rt + std::exp(2.0_rt * (yy - y2) / delta_y)));
 
-        dens = problem::rho1 + ramp * (problem::rho2 - problem::rho1);
+        dens = problem::rho1() + ramp * (problem::rho2() - problem::rho1());
         velx = vel1 + ramp * (vel2 - vel1);
 
         vely += w0 * std::sin(sine_n * M_PI * xx);
 
-    } else if (problem::problem == 3 || problem::problem == 4) {
+    } else if (problem::problem() == 3 || problem::problem() == 4) {
 
         if (yy < y1 ) {
-            dens = problem::rho1 - (problem::rho1 - problem::rho2) / 2 * std::exp((yy - y1) / delta_y);
+            dens = problem::rho1() - (problem::rho1() - problem::rho2()) / 2 * std::exp((yy - y1) / delta_y);
             velx = vel1 - (vel1 - vel2) / 2 * std::exp((yy - y1) / delta_y);
         } else if (yy <= 0.5_rt * (y1 + y2) ) {
-            dens = problem::rho2 + (problem::rho1 - problem::rho2) / 2 * std::exp((y1 - yy) / delta_y);
+            dens = problem::rho2() + (problem::rho1() - problem::rho2()) / 2 * std::exp((y1 - yy) / delta_y);
             velx = vel2 + (vel1 - vel2) / 2 * std::exp((y1 - yy) / delta_y);
         } else if (yy < y2) {
-            dens = problem::rho2 + (problem::rho1 - problem::rho2) / 2 * std::exp((yy - y2) / delta_y);
+            dens = problem::rho2() + (problem::rho1() - problem::rho2()) / 2 * std::exp((yy - y2) / delta_y);
             velx = vel2 + (vel1 - vel2) / 2 * std::exp((yy - y2) / delta_y);
         } else {
-            dens = problem::rho1 - (problem::rho1 - problem::rho2) / 2 * std::exp((y2 - yy) / delta_y);
+            dens = problem::rho1() - (problem::rho1() - problem::rho2()) / 2 * std::exp((y2 - yy) / delta_y);
             velx = vel1 - (vel1 - vel2) / 2 * std::exp((y2 - yy) / delta_y);
         }
 
         vely += w0 * std::sin(sine_n * M_PI * xx);
 
-    } else if (problem::problem == 5) {
+    } else if (problem::problem() == 5) {
 
-        dens = problem::rho1 + (problem::rho2 - problem::rho1) * 0.5_rt * (std::tanh((yy - y1) / delta_y ) - std::tanh((yy - y2) / delta_y));
+        dens = problem::rho1() + (problem::rho2() - problem::rho1()) * 0.5_rt * (std::tanh((yy - y1) / delta_y ) - std::tanh((yy - y2) / delta_y));
         velx = vel1 * (std::tanh((yy - y1) / delta_y) - std::tanh((yy - y2) / delta_y ) - 1.0_rt);
         vely += w0 * std::sin(sine_n * M_PI * xx) * (std::exp(-(yy - y1) * (yy - y1) / (sigma * sigma)) + std::exp(-(yy - y2) * (yy - y2) / (sigma * sigma)));
         dye  = 0.5_rt * (std::tanh((yy - y2) / delta_y) - std::tanh((yy - y1) / delta_y ) + 2.0_rt);
@@ -147,7 +147,7 @@ void problem_initialize_state_data (int i, int j, int k,
     }
 
     eos_state.rho = state(i,j,k,URHO);
-    eos_state.p = problem::pressure;
+    eos_state.p = problem::pressure();
 
     eos(eos_input_rp, eos_state);
 

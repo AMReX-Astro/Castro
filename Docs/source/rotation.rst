@@ -26,11 +26,10 @@ equations.
 
 The axis of rotation currently depends on the dimensionality of the
 problem and the value of coord_sys; in all cases, however, the
-default axis of rotation points from ``problem::center`` in the vertical direction.
+default axis of rotation points from ``problem::center()`` in the vertical direction.
 
-.. note:: make sure you have set the ``problem::center()`` variable
-   appropriately for you problem.  This can be done by directly
-   setting it in the ``problem_initialize()`` function.
+.. note:: Set ``params.center`` in ``problem_initialize(params)`` and read
+   it with ``problem::center()``.
 
 The "vertical direction" is defined as follows:
 
