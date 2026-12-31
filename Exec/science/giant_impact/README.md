@@ -109,6 +109,13 @@ pressure. The dilute ambient forsterite starts at rest at 300 K and
 It can mix with the mantle and ejecta. Clamping the ambient temperature
 can change the energy of dilute material.
 
+The default pressure floor is `1.e-120` dyn/cm². At the 250 K temperature
+floor, pure forsterite has a saturation pressure of about `2.9e-102`
+dyn/cm². Castro's equal-mass mixture estimate of `4.6e-98` dyn/cm²
+would clip that pressure. On startup and restart this problem honors
+an explicit positive `castro.small_pres` from the inputs. This floor
+does not change the surface pressure used to construct the bodies.
+
 The spherical profiles neglect initial tides. Mapping the surface and
 core boundary onto finite cells also perturbs hydrostatic balance. Check
 the isolated target and compare resolutions before interpreting material

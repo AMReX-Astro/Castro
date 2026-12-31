@@ -1,7 +1,9 @@
 #ifndef problem_initialize_H
 #define problem_initialize_H
 
+#include <AMReX_ParmParse.H>
 #include <ambient.H>
+#include <castro_params.H>
 #include <initial_model.H>
 #include <eos.H>
 #include <prob_parameters.H>
@@ -23,6 +25,14 @@ void problem_initialize ()
 #endif
 
     using namespace giant_impact;
+
+    // Castro raises the floor using an equal-mass mixture at small_dens
+    // and small_temp. Pure forsterite can have a lower vapor pressure.
+    amrex::Real pressure_floor{};
+    amrex::ParmParse pp("castro");
+    if (pp.query("small_pres", pressure_floor) && pressure_floor > 0.0_rt) {
+        castro::small_pres = pressure_floor;
+    }
 
     // Center the gravity multipole expansion on the barycenter, including
     // when the orbital plane is a symmetry boundary.

@@ -55,7 +55,8 @@ castro.ambient_temp = 300
 castro.clamp_ambient_temp = 1
 castro.small_temp = 250
 castro.small_dens = 1.e-6
-castro.small_pres = 10
+# Below the saturation pressure of either material at 250 K.
+castro.small_pres = 1.e-120
 
 castro.do_grav = 1
 gravity.gravity_type = PoissonGrav
