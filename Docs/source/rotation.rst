@@ -28,7 +28,7 @@ The axis of rotation currently depends on the dimensionality of the
 problem and the value of coord_sys; in all cases, however, the
 default axis of rotation points from ``problem::center()`` in the vertical direction.
 
-.. note:: Set ``params.center`` in ``problem_initialize(params)`` and read
+.. note:: Call ``problem::set_center(d, value)`` in ``problem_initialize()`` and read
    it with ``problem::center()``.
 
 The "vertical direction" is defined as follows:

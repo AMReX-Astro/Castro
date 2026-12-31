@@ -164,7 +164,7 @@ model data.  You set this as::
 where ``ambient_fill_dir`` is the 0-based direction to fill using an
 ambient state defined by the problem setup.  In this example, we will
 override the outflow (2) boundary condition in the y-direction.  In
-``problem_initialize(params)``, copy the current state with
+``problem_initialize()``, copy the current state with
 ``auto state = ambient::ambient_state();``, fill the required components,
 then call ``ambient::set_ambient_state(state)`` once.  Kernels can read
 the result with ``ambient::ambient_state()[URHO]``, for example.
@@ -252,7 +252,7 @@ be set in the makefile to control the initial model storage:
     like ``flame_wave`` use 2, applied to different portions of the
     domain.
 
-Build a profile on the host during ``problem_initialize(params)``.  Use a
+Build a profile on the host during ``problem_initialize()``.  Use a
 static work buffer because large networks and grids can produce profiles
 larger than the thread stack.
 

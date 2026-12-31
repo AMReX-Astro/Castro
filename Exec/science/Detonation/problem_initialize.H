@@ -53,8 +53,8 @@ void problem_initialize ()
 
     // set the default mass fractions
 
-    for (auto& X : problem::xn()) {
-        X = problem::smallx();
+    for (int n = 0; n < NumSpec; ++n) {
+        problem::set_xn(n, problem::smallx());
     }
 
     problem::set_xn(problem::ic12(), amrex::max(problem::cfrac(), problem::smallx()));

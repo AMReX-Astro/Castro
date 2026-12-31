@@ -31,7 +31,7 @@ True SDC (both second and fourth order) uses the same gravitational
 field at every time node.  When gravity is enabled, true SDC therefore
 requires ``gravity.gravity_type = ConstantGrav``.
 
-.. note:: Set ``params.center`` in ``problem_initialize(params)`` and read
+.. note:: Call ``problem::set_center(d, value)`` in ``problem_initialize()`` and read
    it with ``problem::center()``.
 
 
