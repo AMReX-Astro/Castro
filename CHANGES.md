@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Revert CTU transverse corrections that move a species mass fraction
+    outside the physical range [0, 1] (#3531).
+
   * Use getters and host setters for all groups in `_cpp_parameters`. Numeric
     getters read device storage in GPU kernels. The compiler rejects bare getters
     and setters in conditions, including after a `using` declaration. Input

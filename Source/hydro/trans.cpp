@@ -379,11 +379,12 @@ Castro::actual_trans_single(const Box& bx,  // NOLINT(readability-convert-member
             reset_state = true;
         }
 
-        // Reset to original value if adding transverse terms made any mass fraction invalid.
+        // The EOS can use the corrected face state directly, so even a
+        // small excursion outside [0, 1] requires reverting the correction.
 
         for (int n = 0; n < NumSpec; ++n) {
-            if (qo_arr(i,j,k,n+QFS) > 1.0_rt + castro::abundance_failure_tolerance() ||
-                qo_arr(i,j,k,n+QFS) < -castro::abundance_failure_tolerance()) {
+            const Real X = qo_arr(i,j,k,n+QFS);
+            if (X < 0.0_rt || X > 1.0_rt) {
                 rrnewn = rrn;
                 runewn = run;
                 rvnewn = rvn;
@@ -861,11 +862,12 @@ Castro::actual_trans_final(const Box& bx,  // NOLINT(readability-convert-member-
             reset_state = true;
         }
 
-        // Reset to original value if adding transverse terms made any mass fraction invalid.
+        // The EOS can use the corrected face state directly, so even a
+        // small excursion outside [0, 1] requires reverting the correction.
 
         for (int n = 0; n < NumSpec; ++n) {
-            if (qo_arr(i,j,k,n+QFS) > 1.0_rt + castro::abundance_failure_tolerance() ||
-                qo_arr(i,j,k,n+QFS) < -castro::abundance_failure_tolerance()) {
+            const Real X = qo_arr(i,j,k,n+QFS);
+            if (X < 0.0_rt || X > 1.0_rt) {
                 rrnewn = rrn;
                 runewn = run;
                 rvnewn = rvn;

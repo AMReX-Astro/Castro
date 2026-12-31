@@ -865,7 +865,13 @@ The interface states are corrected with information from the
 transverse directions to make this a second-order update. These
 transverse directions involve separate Riemann solves. Sometimes, the
 update to the interface state from the transverse directions can make
-the state ill-posed. There are several parameters that help fix this:
+the state ill-posed. If any corrected mass fraction falls outside
+:math:`[0, 1]`, Castro restores that interface state to its value before
+the transverse correction. This check is independent of
+``castro.abundance_failure_tolerance`` because the equation of state
+can use the corrected composition directly.
+
+The following parameters control other aspects of the transverse update:
 
 -  ``castro.transverse_use_eos`` : If this is 1, then we call
    the equation of state on the interface, using :math:`\rho`, :math:`e`, and
