@@ -172,16 +172,16 @@ Castro::trace_ppm(const Box& bx,
 
     Real flat = 1.0;
 
-    if (castro::first_order_hydro) {
+    if (castro::first_order_hydro()) {
         flat = 0.0;
     }
-    else if (castro::use_flattening) {
+    else if (castro::use_flattening()) {
         flat = hydro::flatten(i, j, k, q_arr, QPRES);
 
 #ifdef RADIATION
         flat *= hydro::flatten(i, j, k, q_arr, QPTOT);
 
-        if (radiation::flatten_pp_threshold > 0.0) {
+        if (radiation::flatten_pp_threshold() > 0.0) {
             Real vel_sum_m = q_arr(i-1,j,k,QU);
             Real vel_sum_p = q_arr(i+1,j,k,QU);
 #if AMREX_SPACEDIM >= 2
@@ -194,7 +194,7 @@ Castro::trace_ppm(const Box& bx,
 #endif
 
             if (vel_sum_m > vel_sum_p) {
-                if (q_arr(i,j,k,QPRES) < radiation::flatten_pp_threshold * q_arr(i,j,k,QPTOT)) {
+                if (q_arr(i,j,k,QPRES) < radiation::flatten_pp_threshold() * q_arr(i,j,k,QPTOT)) {
                     flat = 0.0;
                 }
             }
@@ -245,10 +245,10 @@ Castro::trace_ppm(const Box& bx,
     // In fully shock-flattened cells, flatten the full pressure toward the
     // cell-centered value along with density and internal energy.
     const bool fully_shock_flattened =
-        castro::ppm_do_limiting &&
-        !castro::first_order_hydro && flat == 0.0_rt;
+        castro::ppm_do_limiting() &&
+        !castro::first_order_hydro() && flat == 0.0_rt;
 
-    if ((castro::use_pslope || castro::ppm_well_balanced) && !fully_shock_flattened) {
+    if ((castro::use_pslope() || castro::ppm_well_balanced()) && !fully_shock_flattened) {
         Real trho[nslp];
         Real src[nslp];
 
@@ -257,7 +257,7 @@ Castro::trace_ppm(const Box& bx,
 
         in_hse = ppm_reconstruct_pslope(trho, s, src, flat, dL, sm, sp);
 
-        if (in_hse && castro::ppm_well_balanced) {
+        if (in_hse && castro::ppm_well_balanced()) {
             // we are working with the perturbational pressure
             ppm_int_profile(sm, sp, 0.0_rt, un, cc, dtdL, Ip_p, Im_p);
             p_m_hse = s[i0] - 0.5_rt * dL * trho[i0] * src[i0];
@@ -490,7 +490,7 @@ Castro::trace_ppm(const Box& bx,
 
     // for well-balanced, the velocity sources should not be added
 
-    amrex::Real fac = (castro::ppm_well_balanced && in_hse) ? 0.0_rt : 1.0_rt;
+    amrex::Real fac = (castro::ppm_well_balanced() && in_hse) ? 0.0_rt : 1.0_rt;
 
     // plus state on face i
 
@@ -516,10 +516,10 @@ Castro::trace_ppm(const Box& bx,
 
       Real gam_g_ref = Im_gc_0;
 
-      rho_ref = std::max(rho_ref, small_dens);
+      rho_ref = std::max(rho_ref, castro::small_dens());
 
       Real rho_ref_inv = 1.0_rt/rho_ref;
-      p_ref = std::max(p_ref, small_pres);
+      p_ref = std::max(p_ref, castro::small_pres());
 
       // For tracing
       Real csq_ref = gam_g_ref * (p_m_hse + p_ref) * rho_ref_inv;
@@ -565,11 +565,11 @@ Castro::trace_ppm(const Box& bx,
       // The final interface states are just
       // q_s = q_ref - sum(l . dq) r
       // note that the a{mpz}right as defined above have the minus already
-      qp(i,j,k,QRHO) = std::max(small_dens, rho_ref +  alphap + alpham + alpha0r);
+      qp(i,j,k,QRHO) = std::max(castro::small_dens(), rho_ref +  alphap + alpham + alpha0r);
       qp(i,j,k,QUN) = un_ref + (alphap - alpham)*cc_ref*rho_ref_inv;
-      qp(i,j,k,QREINT) = std::max(castro::small_dens * castro::small_ener,
+      qp(i,j,k,QREINT) = std::max(castro::small_dens() * castro::small_ener(),
                                     rhoe_g_ref + (alphap + alpham)*h_g_ref + alpha0e_g);
-      qp(i,j,k,QPRES) = std::max(small_pres, p_m_hse + p_ref + (alphap + alpham)*csq_ref);
+      qp(i,j,k,QPRES) = std::max(castro::small_pres(), p_m_hse + p_ref + (alphap + alpham)*csq_ref);
 
       // Transverse velocities -- there's no projection here, so we
       // don't need a reference state.  We only care about the state
@@ -599,9 +599,9 @@ Castro::trace_ppm(const Box& bx,
 
       Real gam_g_ref = Ip_gc_2;
 
-      rho_ref = std::max(rho_ref, small_dens);
+      rho_ref = std::max(rho_ref, castro::small_dens());
       Real rho_ref_inv = 1.0_rt/rho_ref;
-      p_ref = std::max(p_ref, small_pres);
+      p_ref = std::max(p_ref, castro::small_pres());
 
       // For tracing
       Real csq_ref = gam_g_ref * (p_p_hse + p_ref) * rho_ref_inv;
@@ -642,33 +642,33 @@ Castro::trace_ppm(const Box& bx,
       // q_s = q_ref - sum (l . dq) r
       // note that the a{mpz}left as defined above have the minus already
       if (idir == 0) {
-        qm(i+1,j,k,QRHO) = std::max(small_dens, rho_ref +  alphap + alpham + alpha0r);
+        qm(i+1,j,k,QRHO) = std::max(castro::small_dens(), rho_ref +  alphap + alpham + alpha0r);
         qm(i+1,j,k,QUN) = un_ref + (alphap - alpham)*cc_ref*rho_ref_inv;
-        qm(i+1,j,k,QREINT) = std::max(castro::small_dens * castro::small_ener,
+        qm(i+1,j,k,QREINT) = std::max(castro::small_dens() * castro::small_ener(),
                                         rhoe_g_ref + (alphap + alpham)*h_g_ref + alpha0e_g);
-        qm(i+1,j,k,QPRES) = std::max(small_pres, p_p_hse + p_ref + (alphap + alpham)*csq_ref);
+        qm(i+1,j,k,QPRES) = std::max(castro::small_pres(), p_p_hse + p_ref + (alphap + alpham)*csq_ref);
 
         // transverse velocities
         qm(i+1,j,k,QUT) = Ip_ut_1 + hdt*Ip_src_ut_1;
         qm(i+1,j,k,QUTT) = Ip_utt_1 + hdt*Ip_src_utt_1;
 
       } else if (idir == 1) {
-        qm(i,j+1,k,QRHO) = std::max(small_dens, rho_ref +  alphap + alpham + alpha0r);
+        qm(i,j+1,k,QRHO) = std::max(castro::small_dens(), rho_ref +  alphap + alpham + alpha0r);
         qm(i,j+1,k,QUN) = un_ref + (alphap - alpham)*cc_ref*rho_ref_inv;
-        qm(i,j+1,k,QREINT) = std::max(castro::small_dens * castro::small_ener,
+        qm(i,j+1,k,QREINT) = std::max(castro::small_dens() * castro::small_ener(),
                                       rhoe_g_ref + (alphap + alpham)*h_g_ref + alpha0e_g);
-        qm(i,j+1,k,QPRES) = std::max(small_pres, p_p_hse + p_ref + (alphap + alpham)*csq_ref);
+        qm(i,j+1,k,QPRES) = std::max(castro::small_pres(), p_p_hse + p_ref + (alphap + alpham)*csq_ref);
 
         // transverse velocities
         qm(i,j+1,k,QUT) = Ip_ut_1 + hdt*Ip_src_ut_1;
         qm(i,j+1,k,QUTT) = Ip_utt_1 + hdt*Ip_src_utt_1;
 
       } else if (idir == 2) {
-        qm(i,j,k+1,QRHO) = std::max(small_dens, rho_ref +  alphap + alpham + alpha0r);
+        qm(i,j,k+1,QRHO) = std::max(castro::small_dens(), rho_ref +  alphap + alpham + alpha0r);
         qm(i,j,k+1,QUN) = un_ref + (alphap - alpham)*cc_ref*rho_ref_inv;
-        qm(i,j,k+1,QREINT) = std::max(castro::small_dens * castro::small_ener,
+        qm(i,j,k+1,QREINT) = std::max(castro::small_dens() * castro::small_ener(),
                                         rhoe_g_ref + (alphap + alpham)*h_g_ref + alpha0e_g);
-        qm(i,j,k+1,QPRES) = std::max(small_pres, p_p_hse + p_ref + (alphap + alpham)*csq_ref);
+        qm(i,j,k+1,QPRES) = std::max(castro::small_pres(), p_p_hse + p_ref + (alphap + alpham)*csq_ref);
 
         // transverse velocities
         qm(i,j,k+1,QUT) = Ip_ut_1 + hdt*Ip_src_ut_1;

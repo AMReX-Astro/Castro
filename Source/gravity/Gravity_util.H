@@ -102,7 +102,7 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
 
     for (int n = nlo; n <= npts-1; ++n) {
 
-        for (int l = 0; l <= gravity::lnum; ++l) {
+        for (int l = 0; l <= gravity::lnum(); ++l) {
 
             calcLegPolyL(l, legPolyL, legPolyL1, legPolyL2, cosTheta);
 
@@ -140,8 +140,8 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
         // recursion relation we use for the polynomials depends on l being the
         // innermost loop index.
 
-        for (int m = 1; m <= gravity::lnum; ++m) {
-            for (int l = 1; l <= gravity::lnum; ++l) {
+        for (int m = 1; m <= gravity::lnum(); ++m) {
+            for (int l = 1; l <= gravity::lnum(); ++l) {
 
                 if (m > l) {
                     continue;

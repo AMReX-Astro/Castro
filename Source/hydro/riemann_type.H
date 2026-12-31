@@ -70,8 +70,8 @@ load_input_states(const int i, const int j, const int k, const int idir,
 
     // fill the states directly from inputs
 
-    ql.rho = amrex::max(qleft_arr(i,j,k,QRHO), small_dens);
-    qr.rho = amrex::max(qright_arr(i,j,k,QRHO), small_dens);
+    ql.rho = amrex::max(qleft_arr(i,j,k,QRHO), castro::small_dens());
+    qr.rho = amrex::max(qright_arr(i,j,k,QRHO), castro::small_dens());
 
     if (idir == 0) {
         ql.un = qleft_arr(i,j,k,QU);
@@ -181,7 +181,7 @@ load_input_states(const int i, const int j, const int k, const int idir,
     // cleaning
 
 #ifdef TRUE_SDC
-    if (use_reconstructed_gamma1 == 1) {
+    if (castro::use_reconstructed_gamma1() == 1) {
         ql.gamc = qleft_arr(i,j,k,QGC);
         qr.gamc = qright_arr(i,j,k,QGC);
     }
@@ -190,13 +190,13 @@ load_input_states(const int i, const int j, const int k, const int idir,
     // sometime we come in here with negative energy or pressure
     // note: reset both in either case, to remain thermo
     // consistent
-    if (ql.rhoe <= 0.0_rt || ql.p < small_pres) {
+    if (ql.rhoe <= 0.0_rt || ql.p < castro::small_pres()) {
 #ifndef AMREX_USE_GPU
-        std::cout <<  "WARNING: (rho e)_l < 0 or pl < small_pres in Riemann: " << ql.rhoe << " " << ql.p << " " << small_pres << std::endl;
+        std::cout <<  "WARNING: (rho e)_l < 0 or pl < small_pres in Riemann: " << ql.rhoe << " " << ql.p << " " << castro::small_pres() << std::endl;
 #endif
 
         eos_rep_t eos_state;
-        eos_state.T = small_temp;
+        eos_state.T = castro::small_temp();
         eos_state.rho = ql.rho;
         for (int n = 0; n < NumSpec; n++) {
             eos_state.xn[n] = qleft_arr(i,j,k,QFS+n);
@@ -214,13 +214,13 @@ load_input_states(const int i, const int j, const int k, const int idir,
         ql.gamc = eos_state.gam1;
     }
 
-    if (qr.rhoe <= 0.0_rt || qr.p < small_pres) {
+    if (qr.rhoe <= 0.0_rt || qr.p < castro::small_pres()) {
 #ifndef AMREX_USE_GPU
-        std::cout << "WARNING: (rho e)_r < 0 or pr < small_pres in Riemann: " << qr.rhoe << " " << qr.p << " " << small_pres << std::endl;
+        std::cout << "WARNING: (rho e)_r < 0 or pr < small_pres in Riemann: " << qr.rhoe << " " << qr.p << " " << castro::small_pres() << std::endl;
 #endif
 
         eos_rep_t eos_state;
-        eos_state.T = small_temp;
+        eos_state.T = castro::small_temp();
         eos_state.rho = qr.rho;
         for (int n = 0; n < NumSpec; n++) {
             eos_state.xn[n] = qright_arr(i,j,k,QFS+n);

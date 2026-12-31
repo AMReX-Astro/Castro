@@ -576,7 +576,8 @@ affect their behavior. Additionally, there are some general
 runtime parameters for hydrodynamics:
 
 -  ``castro.do_hydro``: time-advance the fluid dynamical
-   equations (0 or 1; must be set)
+   equations (0 or 1; must be set). Setting this to 0 also disables
+   the centrifugal source term in the hybrid radial momentum equation.
 
 -  ``castro.add_ext_src``: include additional user-specified
    source term (0 or 1; default 0)
@@ -1168,6 +1169,16 @@ Cartesian value.  We translate between these sets of momentum throughout the cod
 ultimately doing the conservative update in terms of the cylindrical momentum.  Additional
 source terms appear in this formulation, which are written out in :cite:`byerly:2014`.
 
+If a cell center lies on the rotation axis, the radial and azimuthal
+directions are undefined. In that cell Castro keeps the Cartesian
+:math:`x` and :math:`y` momentum updates and skips the centrifugal
+source in the radial momentum equation.
+
+At physical boundaries, Castro applies the boundary conditions to the
+Cartesian momenta and then computes the hybrid momenta at each ghost
+cell's position. Problem-specific boundary routines only need to set
+the Cartesian components of momentum.
+
 The ``rotating_torus`` problem gives a good test for this.  This problem
 originated with :cite:`papaloizoupringle`.  The
 problem is initialized as a torus with constant specific angular
@@ -1189,11 +1200,17 @@ spreads out into a disk:
    timesteps, using :math:`64^3` zones.  Notice that the initial torus
    has become disrupted into a disk.
 
-The hybrid momentum algorithm is enabled by setting::
+To build Castro with hybrid momentum support, set the following in
+your ``GNUmakefile`` and rebuild::
 
    USE_HYBRID_MOMENTUM = TRUE
 
-in your ``GNUmakefile``.  With this enabled, we see that the torus remains intact:
+Hybrid momentum advection is off by default. To enable it at runtime,
+add the following to your ``inputs`` file::
+
+   castro.hybrid_hydro = 1
+
+With hybrid momentum advection enabled, the torus remains largely intact.
 
 .. figure:: rotating_torus_hybrid_00200_density.png
    :alt: rotating torus with hybrid momentum

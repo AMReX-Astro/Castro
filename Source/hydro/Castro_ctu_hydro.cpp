@@ -21,7 +21,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
   advance_status status {};
 
-  if (!do_hydro) {
+  if (!castro::do_hydro()) {
       return status;
   }
 
@@ -34,7 +34,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
   // this constructs the hydrodynamic source (essentially the flux
   // divergence) using the CTU framework for unsplit hydrodynamics
 
-  if (verbose) {
+  if (castro::verbose()) {
       amrex::Print() << "... Entering construct_ctu_hydro_source() on level " << level << std::endl << std::endl;
   }
 
@@ -52,8 +52,8 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
   // Read the current iteration count before launching kernels. Retries
   // can change sdc_iters from the value read at startup.
-  const bool simplified_sdc = time_integration_method == SimplifiedSpectralDeferredCorrections;
-  const bool add_fluxes = !simplified_sdc || sdc_iteration == sdc_iters - 1;
+  const bool simplified_sdc = castro::time_integration_method() == SimplifiedSpectralDeferredCorrections;
+  const bool add_fluxes = !simplified_sdc || sdc_iteration == castro::sdc_iters() - 1;
 
   MultiFab& S_new = get_new_data(State_Type);
 
@@ -102,7 +102,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
 
 #ifdef AMREX_USE_GPU
-   if (params.castro.hydro_memory_footprint_ratio > 0.0) {
+   if (castro::hydro_memory_footprint_ratio() > 0.0) {
        // If we haven't done any tuning yet, set the tile size to an arbitrary
        // small value to start with.
 
@@ -282,7 +282,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       Array4<Real> const src_q_arr = src_q.array();
 
       Array4<Real> const old_src_arr = old_source.array(mfi);
-      Array4<Real> const src_corr_arr = source_predictor.array(mfi);
+      Array4<Real> const src_corr_arr = castro::source_term_predictor() ? source_predictor.array(mfi) : Array4<Real>{};
 
       amrex::ParallelFor(qbx3,
       [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -290,7 +290,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
           hydro::src_to_prim(i, j, k, dt, U_old_arr, q_arr, old_src_arr, src_corr_arr, src_q_arr);
       });
 
-      if (params.castro.hybrid_riemann == 1) {
+      if (castro::hybrid_riemann() == 1) {
         shock(obx, q_arr, old_src_arr, shk_arr);
       }
       else {
@@ -336,7 +336,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 
 #endif
 
-      if (params.castro.ppm_type == 0) {
+      if (castro::ppm_type() == 0) {
 
         ctu_plm_states(obx, bx,
                        U_old_arr, rho_inv_arr,
@@ -588,10 +588,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                    areay_arr,
                    vol_arr,
                    hdt, hdtdy);
-      reset_edge_state_thermo(xbx, ql_arr);
-
-      reset_edge_state_thermo(xbx, qr_arr);
-
       // solve the final Riemann problem axross the x-interfaces
 
 #ifdef REACTIONS
@@ -630,10 +626,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                    areax_arr,
                    vol_arr,
                    hdt, hdtdx);
-      reset_edge_state_thermo(ybx, ql_arr);
-
-      reset_edge_state_thermo(ybx, qr_arr);
-
 
       // solve the final Riemann problem axross the y-interfaces
 
@@ -711,10 +703,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdx);
-      reset_edge_state_thermo(tyxbx, qmyx.array());
-
-      reset_edge_state_thermo(tyxbx, qpyx.array());
-
       // [lo(1), lo(2)-1, lo(3)], [hi(1), hi(2)+1, hi(3)+1]
       const Box& tzxbx = amrex::grow(zbx, IntVect(AMREX_D_DECL(0,1,0)));
 
@@ -736,10 +724,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdx);
-      reset_edge_state_thermo(tzxbx, qmzx.array());
-
-      reset_edge_state_thermo(tzxbx, qpzx.array());
-
       // compute F^y
       // [lo(1)-1, lo(2), lo(3)-1], [hi(1)+1, hi(2)+1, hi(3)+1]
       const Box& cybx = amrex::grow(ybx, IntVect(AMREX_D_DECL(1,0,1)));
@@ -780,10 +764,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdy);
-      reset_edge_state_thermo(txybx, qmxy.array());
-
-      reset_edge_state_thermo(txybx, qpxy.array());
-
       // [lo(1)-1, lo(2), lo(3)], [hi(1)+1, hi(2), lo(3)+1]
       const Box& tzybx = amrex::grow(zbx, IntVect(AMREX_D_DECL(1,0,0)));
 
@@ -808,10 +788,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdy);
-      reset_edge_state_thermo(tzybx, qmzy.array());
-
-      reset_edge_state_thermo(tzybx, qpzy.array());
-
       // compute F^z
       // [lo(1)-1, lo(2)-1, lo(3)], [hi(1)+1, hi(2)+1, hi(3)+1]
       const Box& czbx = amrex::grow(zbx, IntVect(AMREX_D_DECL(1,1,0)));
@@ -852,10 +828,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdz);
-      reset_edge_state_thermo(txzbx, qmxz.array());
-
-      reset_edge_state_thermo(txzbx, qpxz.array());
-
       // [lo(1)-1, lo(2), lo(3)], [hi(1)+1, hi(2)+1, lo(3)]
       const Box& tyzbx = amrex::grow(ybx, IntVect(AMREX_D_DECL(1,0,0)));
 
@@ -880,10 +852,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #endif
                    qgdnvtmp1_arr,
                    hdt, cdtdz);
-      reset_edge_state_thermo(tyzbx, qmyz.array());
-
-      reset_edge_state_thermo(tyzbx, qpyz.array());
-
       // we now have q?zx, q?yx, q?zy, q?xy, q?yz, q?xz
 
       //
@@ -942,10 +910,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                   qgdnvtmp1_arr,
                   qgdnvtmp2_arr,
                   hdtdy, hdtdz);
-
-      reset_edge_state_thermo(xbx, ql_arr);
-
-      reset_edge_state_thermo(xbx, qr_arr);
 
 #ifdef REACTIONS
       if (simplified_sdc) {
@@ -1021,10 +985,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                   qgdnvtmp2_arr,
                   qgdnvtmp1_arr,
                   hdtdx, hdtdz);
-
-      reset_edge_state_thermo(ybx, ql_arr);
-
-      reset_edge_state_thermo(ybx, qr_arr);
 
 #ifdef REACTIONS
       if (simplified_sdc) {
@@ -1103,10 +1063,6 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
                   qgdnvtmp2_arr,
                   hdtdx, hdtdy);
 
-      reset_edge_state_thermo(zbx, ql_arr);
-
-      reset_edge_state_thermo(zbx, qr_arr);
-
 #ifdef REACTIONS
       if (simplified_sdc) {
           add_sdc_source_to_states(zbx, 2, dt,
@@ -1162,7 +1118,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
           apply_av_rad(nbx, idir, div_arr, Erin_arr, rad_flux_arr);
 #endif
 
-          if (params.castro.limit_fluxes_on_small_dens == 1) {
+          if (castro::limit_fluxes_on_small_dens() == 1) {
               limit_hydro_fluxes_on_small_dens
                   (nbx, idir,
                    Sborder.array(mfi),
@@ -1339,7 +1295,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
       } // idir loop
 
 #ifdef AMREX_USE_GPU
-      if (params.castro.hydro_memory_footprint_ratio > 0.0) {
+      if (castro::hydro_memory_footprint_ratio() > 0.0) {
 
           if (hydro_tile_size_has_been_tuned == 0) {
 
@@ -1365,7 +1321,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
               maximum_tile_size[2] = amrex::max(maximum_tile_size[2], bx.bigEnd(2) - mfi.validbox().smallEnd(2) + 1);
 #endif
 
-              if (fab_size >= params.castro.hydro_memory_footprint_ratio * mf_size) {
+              if (fab_size >= castro::hydro_memory_footprint_ratio() * mf_size) {
                   // If we reached the memory limit, set the tile size to the current
                   // maximum tile size.
                   Gpu::synchronize();
@@ -1390,7 +1346,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
               // If we have already tuned the parameter, then synchronize each time the
               // outstanding number of active bytes is larger than our ratio.
 
-              if (fab_size >= params.castro.hydro_memory_footprint_ratio * mf_size) {
+              if (fab_size >= castro::hydro_memory_footprint_ratio() * mf_size) {
                   Gpu::synchronize();
 
                   // Reset the counter for the next sequence of tiles.
@@ -1450,7 +1406,7 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
 #ifdef GRAVITY
   // Must define new value of "center" after advecting on the grid
 
-  if (moving_center == 1) {
+  if (castro::moving_center() == 1) {
       define_new_center(S_new, time);
   }
 #endif
@@ -1458,17 +1414,17 @@ Castro::construct_ctu_hydro_source(Real time, Real dt)  // NOLINT(readability-co
   // Perform reflux (for non-subcycling advances).
 
   if (parent->subcyclingMode() == "None") {
-      if (do_reflux == 1) {
+      if (castro::do_reflux() == 1) {
           FluxRegCrseInit();
           FluxRegFineAdd();
       }
   }
 
-  if (verbose) {
+  if (castro::verbose()) {
       amrex::Print() << "... Leaving construct_ctu_hydro_source() on level " << level << std::endl << std::endl;
   }
 
-  if (verbose > 0)
+  if (castro::verbose() > 0)
     {
       const int IOProc = ParallelDescriptor::IOProcessorNumber();
       amrex::Real run_time = ParallelDescriptor::second() - strt_time;

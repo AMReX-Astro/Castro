@@ -134,7 +134,7 @@ namespace timestep {
                 // The CTU method has a less restrictive timestep than MOL-based
                 // schemes (including the true SDC).  Since the simplified SDC
                 // solver is based on CTU, we can use its timestep.
-                if (castro::time_integration_method == 0 || castro::time_integration_method == 3) {
+                if (castro::time_integration_method() == 0 || castro::time_integration_method() == 3) {
                     Real dt = amrex::min(dt1, dt2, dt3);
                     return {ValLocPair<Real, IntVect>{dt, idx}};
 
@@ -280,7 +280,7 @@ namespace timestep {
                 const auto coord = geomdata.Coord();
 #endif
 
-                if (ustate(i,j,k,URHO) > castro::diffuse_cutoff_density) {
+                if (ustate(i,j,k,URHO) > castro::diffuse_cutoff_density()) {
 
                     Real rho_inv = 1.0_rt/ustate(i,j,k,URHO);
 
@@ -330,7 +330,7 @@ namespace timestep {
                     return {ValLocPair<Real, IntVect>{amrex::min(dt1, dt2, dt3), idx}};
 
                 } else {
-                    return {ValLocPair<Real, IntVect>{castro::max_dt/castro::cfl, idx}};
+                    return {ValLocPair<Real, IntVect>{castro::max_dt()/castro::cfl(), idx}};
                 }
             });
 
@@ -341,7 +341,7 @@ namespace timestep {
 #ifdef REACTIONS
         else if constexpr (T == burning) {
 
-            if (castro::dtnuc_e > 1.e199_rt && castro::dtnuc_X > 1.e199_rt) {
+            if (castro::dtnuc_e() > 1.e199_rt && castro::dtnuc_X() > 1.e199_rt) {
                 IntVect idx(AMREX_D_DECL(0,0,0));
                 return {ValLocPair<Real, IntVect>{1.e200_rt, idx}};
             }
@@ -428,15 +428,15 @@ namespace timestep {
 
                 // Don't consider zones that are outside our burning criteria.
 
-                if (burn_state.T < castro::react_T_min || burn_state.T > castro::react_T_max ||
-                    burn_state.rho < castro::react_rho_min || burn_state.rho > castro::react_rho_max) {
+                if (burn_state.T < castro::react_T_min() || burn_state.T > castro::react_T_max() ||
+                    burn_state.rho < castro::react_rho_min() || burn_state.rho > castro::react_rho_max()) {
                     return {ValLocPair<Real, IntVect>{dt_tmp, idx}};
                 }
 
                 // Don't consider zones with shocks if we disabled
                 // burning in shocks
 #ifdef SHOCK_VAR
-                if (S(i,j,k,USHK) > 0.0_rt && castro::disable_shock_burning == 1) {
+                if (S(i,j,k,USHK) > 0.0_rt && castro::disable_shock_burning() == 1) {
                     return {ValLocPair<Real, IntVect>{dt_tmp, idx}};
                 }
 #endif
@@ -467,7 +467,7 @@ namespace timestep {
                 dedt = amrex::max(std::abs(dedt), derivative_floor);
 
                 for (int n = 0; n < NumSpec; ++n) {
-                    if (X[n] >= castro::dtnuc_X_threshold) {
+                    if (X[n] >= castro::dtnuc_X_threshold()) {
                         dXdt[n] = amrex::max(std::abs(dXdt[n]), derivative_floor);
                     } else {
                         dXdt[n] = derivative_floor;
@@ -495,12 +495,12 @@ namespace timestep {
 
                 if (!in_nse(burn_state)) {
 #endif // NSE
-                    dt_tmp = castro::dtnuc_e * e / dedt;
+                    dt_tmp = castro::dtnuc_e() * e / dedt;
 #ifdef NSE
                 }
 #endif // NSE
                 for (int n = 0; n < NumSpec; ++n) {
-                    dt_tmp = amrex::min(dt_tmp, castro::dtnuc_X * (X[n] / dXdt[n]));
+                    dt_tmp = amrex::min(dt_tmp, castro::dtnuc_X() * (X[n] / dXdt[n]));
                 }
 
                 return {ValLocPair<Real, IntVect>{dt_tmp, idx}};

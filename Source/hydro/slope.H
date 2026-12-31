@@ -33,7 +33,7 @@ uslope(const Real* q, const Real flatn,
 
   Real dq;
 
-  if (plm_iorder == 1) {
+  if (castro::plm_iorder() == 1) {
 
     // first order -- piecewise constant slopes
     dq = 0.0;
@@ -41,7 +41,7 @@ uslope(const Real* q, const Real flatn,
   } else {
 
     // second-order -- piecewise linear slopes
-    if (plm_limiter == 1) {
+    if (castro::plm_limiter() == 1) {
       // the 2nd order MC limiter
 
       Real dlft = 2.0_rt*(q[i0] - q[im1]);
@@ -134,17 +134,17 @@ pslope(const Real* rho, const Real* p, const Real* src, const Real flatn,
   // and we overwrite it if needed
 
   // Keep the flattened pressure slope in cells flagged by the shock detector.
-  if (!castro::first_order_hydro && flatn == 0.0_rt) {
+  if (!castro::first_order_hydro() && flatn == 0.0_rt) {
     return;
   }
 
-  if (plm_iorder == 1) {
+  if (castro::plm_iorder() == 1) {
 
     dp = 0.0_rt;
 
   } else {
 
-    if (rho[i0] < pslope_cutoff_density) {
+    if (rho[i0] < castro::pslope_cutoff_density()) {
       return;
     }
 
