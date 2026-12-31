@@ -1,0 +1,4 @@
+File edge_state_thermo.H
+========================
+
+.. doxygenfile:: edge_state_thermo.H
