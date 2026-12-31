@@ -6,7 +6,7 @@
     and EOS limits. Requires Microphysics b1c42b08 or a compatible version.
 
   * Replace managed problem data with named getters and host setters
-    for problem parameters, ambient states, and initial models (PR number pending).
+    for problem parameters, ambient states, and initial models (#3535).
 
   * Use getters and host setters for all groups in `_cpp_parameters`. Numeric
     getters read device storage in GPU kernels. The compiler rejects bare getters
@@ -14,20 +14,20 @@
     names are unchanged (#2685, #3525).
 
   * Skip allocating the source predictor MultiFab when source term prediction
-    is disabled (PR number pending).
+    is disabled (#3535).
 
   * Preserve Cartesian momentum and avoid a singular centrifugal source
-    in hybrid momentum cells centered on the rotation axis (PR number pending).
+    in hybrid momentum cells centered on the rotation axis (#3535).
 
   * Compute hybrid momenta in physical ghost cells from the Cartesian
-    boundary conditions (PR number pending).
+    boundary conditions (#3535).
 
   * Use a single GPU stream and skip implicit synchronizations in the
     Poisson gravity solve by default. Set `gravity.mlmg_no_gpu_sync = 0`
     to restore the previous behavior (#3519).
 
   * Skip the hybrid radial momentum source when hydrodynamics is disabled
-    (PR number pending).
+    (#3535).
 
   * Avoid host reads of managed runtime parameters between GPU kernel
     launches in hydrodynamics and initialization (#2685, #3518).
@@ -36,7 +36,7 @@
     the final state of the step (#3400, PR number pending).
 
   * Combine mass, momentum, center-of-mass and energy sums in one pass
-    per level and batch species mass diagnostics (PR number pending).
+    per level and batch species mass diagnostics (#3535).
 
   * Skip redundant new-time source ghost fills during CTU and simplified
     SDC advances (follow-up to #3487, PR number pending).
