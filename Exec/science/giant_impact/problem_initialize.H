@@ -31,7 +31,7 @@ void problem_initialize ()
     amrex::Real pressure_floor{};
     amrex::ParmParse pp("castro");
     if (pp.query("small_pres", pressure_floor) && pressure_floor > 0.0_rt) {
-        castro::small_pres = pressure_floor;
+        castro::set_small_pres(pressure_floor);
     }
 
     // Center the gravity multipole expansion on the barycenter, including

@@ -41,7 +41,7 @@ AMREX_INLINE
 void solve_density (eos_t& state, Real pressure)
 {
     Real lo = 1.0_rt;
-    Real hi = EOSData::maxdens;
+    Real hi = EOSData::maxdens();
     for (int iter = 0; iter < 64; ++iter) {
         state.T = temperature;
         eos(eos_input_rt, state);
