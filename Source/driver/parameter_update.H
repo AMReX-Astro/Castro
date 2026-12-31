@@ -2,6 +2,7 @@
 #define CASTRO_PARAMETER_UPDATE_H
 
 #include <AMReX_Gpu.H>
+#include <type_traits>
 
 namespace parameter_update {
 
@@ -26,6 +27,39 @@ void publish (Device& device, Values const& host)
     amrex::ignore_unused(device, host);
 #endif
 }
+
+#ifdef AMREX_USE_GPU
+namespace detail {
+    template <typename T>
+    inline AMREX_DEVICE_GLOBAL_VARIABLE(T, device){};
+}
+#endif
+
+/// One instance per distinct data type. Populate host during setup, then
+/// publish once before any kernel reads the data through get().
+template <typename T>
+struct Storage {
+    static_assert(std::is_trivially_copyable_v<T>);
+    inline static T host{};
+
+    static void publish ()
+    {
+#ifdef AMREX_USE_GPU
+        parameter_update::publish(detail::device<T>, host);
+#endif
+    }
+
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    static T const& get () noexcept
+    {
+        AMREX_IF_ON_HOST((return host;))
+#ifdef AMREX_USE_SYCL
+        AMREX_IF_ON_DEVICE((return detail::device<T>.get();))
+#else
+        AMREX_IF_ON_DEVICE((return detail::device<T>;))
+#endif
+    }
+};
 
 }
 #endif
