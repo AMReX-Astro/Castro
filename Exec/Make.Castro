@@ -350,6 +350,7 @@ include $(TOP)/Exec/Make.auto_source
 #------------------------------------------------------------------------------
 
 include $(AMREX_HOME)/Tools/GNUMake/Make.rules
+include $(MICROPHYSICS_HOME)/util/build_scripts/check_microphysics_access.mk
 
 # A bare getter in a condition can silently test a function pointer.
 # Problem headers are not necessarily listed in Make.package.

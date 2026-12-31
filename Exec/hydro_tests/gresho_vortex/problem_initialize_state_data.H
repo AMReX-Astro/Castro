@@ -55,7 +55,7 @@ void problem_initialize_state_data (int i, int j, int k,
         p = problem::p0 - 2.0_rt + 4.0_rt * std::log(2.0_rt);
     }
 
-    reint = p / (eos_rp::eos_gamma - 1.0_rt);
+    reint = p / (eos_rp::eos_gamma() - 1.0_rt);
 
     state(i,j,k,URHO) = problem::rho0;
 

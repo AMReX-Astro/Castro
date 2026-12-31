@@ -258,13 +258,13 @@ Castro::variableSetUp ()
   // Ensure that Castro's small variables are consistent
   // with the minimum permitted by the EOS, and vice versa.
 
-  Real new_min_T = std::max(castro::small_temp(), EOSData::mintemp);
+  Real new_min_T = std::max(castro::small_temp(), EOSData::mintemp());
   castro::set_small_temp(new_min_T);
-  EOSData::mintemp = new_min_T;
+  EOSData::set_mintemp(new_min_T);
 
-  Real new_min_rho = std::max(castro::small_dens(), EOSData::mindens);
+  Real new_min_rho = std::max(castro::small_dens(), EOSData::mindens());
   castro::set_small_dens(new_min_rho);
-  EOSData::mindens = new_min_rho;
+  EOSData::set_mindens(new_min_rho);
 
   // Given small_temp and small_dens, compute small_pres
   // and small_ener, assuming a more restrictive value is

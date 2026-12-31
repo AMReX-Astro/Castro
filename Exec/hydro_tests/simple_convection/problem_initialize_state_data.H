@@ -64,7 +64,7 @@ void problem_initialize_state_data (int i, int j, int k,
 
     if (state(i,j,k,URHO) > 2.0_rt * problem::low_density_cutoff) {
 
-        amrex::Real cs = std::sqrt(eos_rp::eos_gamma * eos_state.p / state(i,j,k,URHO));
+        amrex::Real cs = std::sqrt(eos_rp::eos_gamma() * eos_state.p / state(i,j,k,URHO));
 
         state(i,j,k,UMX) = state(i,j,k,URHO) * 0.05_rt * cs * (2.0 * amrex::Random(engine) - 1.0_rt);
         state(i,j,k,UMY) = state(i,j,k,URHO) * 0.05_rt * cs * (2.0 * amrex::Random(engine) - 1.0_rt);

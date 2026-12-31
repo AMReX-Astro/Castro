@@ -32,7 +32,7 @@ normalize_species_sdc(const int i, const int j, const int k,
 
     for (int n = 0; n < NumSpec; ++n) {
         rho_xn[n] = u(i,j,k,UFS+n);
-        rho_xn[n] = amrex::Clamp(rho_xn[n], network_rp::small_x * u(i,j,k,URHO), u(i,j,k,URHO));
+        rho_xn[n] = amrex::Clamp(rho_xn[n], network_rp::small_x() * u(i,j,k,URHO), u(i,j,k,URHO));
         rho_xn_sum += rho_xn[n];
     }
 

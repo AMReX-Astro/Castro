@@ -36,7 +36,7 @@ void problem_initialize ()
     // p0 = rho q^2 / (gamma M^2) - 1/2
 
     problem::p0 = problem::rho0 * std::pow(problem::q_r, 2.0) /
-        (eos_rp::eos_gamma * std::pow(problem::M0, 2.0)) - 0.5_rt;
+        (eos_rp::eos_gamma() * std::pow(problem::M0, 2.0)) - 0.5_rt;
 
 }
 

@@ -82,10 +82,10 @@ void problem_initialize ()
     }
 
     for (auto& X : model_params.xn_core) {
-        X = network_rp::small_x;
+        X = network_rp::small_x();
     }
     for (auto& X : model_params.xn_he) {
-        X = network_rp::small_x;
+        X = network_rp::small_x();
     }
 
     int ncore = 0;
@@ -108,9 +108,9 @@ void problem_initialize ()
 
     int other_xn = NumSpec - ncore;
 
-    model_params.xn_core[ic12] = problem::core_XC12 - other_xn * network_rp::small_x / ncore;
-    model_params.xn_core[io16] = problem::core_XO16 - other_xn * network_rp::small_x / ncore;;
-    model_params.xn_core[ine20] = problem::core_XNe20 - other_xn * network_rp::small_x / ncore;;
+    model_params.xn_core[ic12] = problem::core_XC12 - other_xn * network_rp::small_x() / ncore;
+    model_params.xn_core[io16] = problem::core_XO16 - other_xn * network_rp::small_x() / ncore;;
+    model_params.xn_core[ine20] = problem::core_XNe20 - other_xn * network_rp::small_x() / ncore;;
 
     if (problem::X_N14 > 0.0_rt) {
         model_params.xn_he[in14] = problem::X_N14;
@@ -128,7 +128,7 @@ void problem_initialize ()
         model_params.xn_he[ic12] -
         model_params.xn_he[in14] -
         model_params.xn_he[io16] -
-        (NumSpec-4) * network_rp::small_x;
+        (NumSpec-4) * network_rp::small_x();
 
     model_params.ihe4 = ihe4;
     model_params.ic12 = ic12;
