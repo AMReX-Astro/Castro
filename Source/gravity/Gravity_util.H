@@ -113,9 +113,9 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
 
                 rho_r_L = rho * (std::pow(r, l));
 
-                dQL0 = legPolyL * rho_r_L * vol * multipole::volumeFactor;
+                dQL0 = legPolyL * rho_r_L * vol * multipole::volumeFactor();
                 if (parity) {
-                    dQL0 = dQL0 * multipole::parity_q0(l);
+                    dQL0 = dQL0 * multipole::parity_q0()(l);
                 }
 
             }
@@ -123,9 +123,9 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
 
                 rho_r_U = rho * (std::pow(r, -l-1));
 
-                dQU0 = legPolyL * rho_r_U * vol * multipole::volumeFactor;
+                dQU0 = legPolyL * rho_r_U * vol * multipole::volumeFactor();
                 if (parity) {
-                    dQU0 = dQU0 * multipole::parity_q0(l);
+                    dQU0 = dQU0 * multipole::parity_q0()(l);
                 }
 
             }
@@ -159,14 +159,14 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
 
                     rho_r_L = rho * (std::pow(r, l));
 
-                    dQLC = assocLegPolyLM * std::cos(m * phiAngle) * rho_r_L * vol * multipole::factArray(l,m);
+                    dQLC = assocLegPolyLM * std::cos(m * phiAngle) * rho_r_L * vol * multipole::factArray()(l,m);
                     if (parity) {
-                        dQLC = dQLC * multipole::parity_qC_qS(l,m);
+                        dQLC = dQLC * multipole::parity_qC_qS()(l,m);
                     }
 
-                    dQLS = assocLegPolyLM * std::sin(m * phiAngle) * rho_r_L * vol * multipole::factArray(l,m);
+                    dQLS = assocLegPolyLM * std::sin(m * phiAngle) * rho_r_L * vol * multipole::factArray()(l,m);
                     if (parity) {
-                        dQLS = dQLS * multipole::parity_qC_qS(l,m);
+                        dQLS = dQLS * multipole::parity_qC_qS()(l,m);
                     }
 
                 }
@@ -174,14 +174,14 @@ void multipole_add(Real cosTheta, Real phiAngle, Real r, Real rho, Real vol,
 
                     rho_r_U = rho * (std::pow(r, -l-1));
 
-                    dQUC = assocLegPolyLM * std::cos(m * phiAngle) * rho_r_U * vol * multipole::factArray(l,m);
+                    dQUC = assocLegPolyLM * std::cos(m * phiAngle) * rho_r_U * vol * multipole::factArray()(l,m);
                     if (parity) {
-                        dQUC = dQUC * multipole::parity_qC_qS(l,m);
+                        dQUC = dQUC * multipole::parity_qC_qS()(l,m);
                     }
 
-                    dQUS = assocLegPolyLM * std::sin(m * phiAngle) * rho_r_U * vol * multipole::factArray(l,m);
+                    dQUS = assocLegPolyLM * std::sin(m * phiAngle) * rho_r_U * vol * multipole::factArray()(l,m);
                     if (parity) {
-                        dQUS = dQUS * multipole::parity_qC_qS(l,m);
+                        dQUS = dQUS * multipole::parity_qC_qS()(l,m);
                     }
 
                 }
@@ -214,23 +214,23 @@ void multipole_symmetric_add(Real x, Real y, Real z,
 
     amrex::ignore_unused(probhi);
 
-    Real xLo = (2.0_rt * (problo[0] - problem::center[0])) / multipole::rmax - x;
+    Real xLo = (2.0_rt * (problo[0] - problem::center[0])) / multipole::rmax() - x;
 
 #if AMREX_SPACEDIM >= 2
-    Real yLo = (2.0_rt * (problo[1] - problem::center[1])) / multipole::rmax - y;
+    Real yLo = (2.0_rt * (problo[1] - problem::center[1])) / multipole::rmax() - y;
 #else
     Real yLo = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-    Real zLo = (2.0_rt * (problo[2] - problem::center[2]) ) / multipole::rmax - z;
+    Real zLo = (2.0_rt * (problo[2] - problem::center[2]) ) / multipole::rmax() - z;
 #else
     Real zLo = 0.0_rt;
 #endif
 
     Real r, phiAngle, cosTheta;
 
-    if (multipole::doSymmetricAddLo(0)) {
+    if (multipole::doSymmetricAddLo()(0)) {
 
         r        = std::sqrt(xLo * xLo + y * y + z * z);
         phiAngle = std::atan2(y, xLo);
@@ -238,7 +238,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
 
         multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
-        if (multipole::doSymmetricAddLo(1)) {
+        if (multipole::doSymmetricAddLo()(1)) {
 
             r        = std::sqrt(xLo * xLo + yLo * yLo + z * z);
             phiAngle = std::atan2(yLo, xLo);
@@ -248,7 +248,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
 
         }
 
-        if (multipole::doSymmetricAddLo(2)) {
+        if (multipole::doSymmetricAddLo()(2)) {
 
             r        = std::sqrt(xLo * xLo + y * y + zLo * zLo);
             phiAngle = std::atan2(y, xLo);
@@ -258,7 +258,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
 
         }
 
-        if (multipole::doSymmetricAddLo(1) && multipole::doSymmetricAddLo(2)) {
+        if (multipole::doSymmetricAddLo()(1) && multipole::doSymmetricAddLo()(2)) {
 
             r        = std::sqrt(xLo * xLo + yLo * yLo + zLo * zLo);
             phiAngle = std::atan2(yLo, xLo);
@@ -270,7 +270,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
 
     }
 
-    if (multipole::doSymmetricAddLo(1)) {
+    if (multipole::doSymmetricAddLo()(1)) {
 
         r        = std::sqrt(x * x + yLo * yLo + z * z);
         phiAngle = std::atan2(yLo, x);
@@ -278,7 +278,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
 
         multipole_add(cosTheta, phiAngle, r, rho, vol, qL0, qLC, qLS, qU0, qUC, qUS, npts, nlo, index, handler);
 
-        if (multipole::doSymmetricAddLo(2)) {
+        if (multipole::doSymmetricAddLo()(2)) {
 
             r        = std::sqrt(x * x + yLo * yLo + zLo * zLo);
             phiAngle = std::atan2(yLo, x);
@@ -290,7 +290,7 @@ void multipole_symmetric_add(Real x, Real y, Real z,
 
     }
 
-    if (multipole::doSymmetricAddLo(2)) {
+    if (multipole::doSymmetricAddLo()(2)) {
 
         r        = std::sqrt(x * x + y * y + zLo * zLo);
         phiAngle = std::atan2(y, x);

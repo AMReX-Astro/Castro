@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+  * Use device storage for gravity and the moving-center stencil and skip
+    managed arena preallocation by default (#3533).
+
   * Use Microphysics getters and host setters for runtime parameters
     and EOS limits. Requires Microphysics b1c42b08 or a compatible version.
 

@@ -42,24 +42,27 @@ Real Gravity::mass_offset    =  0.0;
 
 const Real Ggravity = 4.0 * std::numbers::pi * C::Gconst;
 
-///
-/// Multipole gravity data
-///
-AMREX_GPU_MANAGED Real multipole::volumeFactor;
-AMREX_GPU_MANAGED Real multipole::parityFactor;
-
-AMREX_GPU_MANAGED Real multipole::rmax;
-
-AMREX_GPU_MANAGED Array1D<bool, 0, 2> multipole::doSymmetricAddLo;
-AMREX_GPU_MANAGED Array1D<bool, 0, 2> multipole::doSymmetricAddHi;
-AMREX_GPU_MANAGED bool multipole::doSymmetricAdd;
-
-AMREX_GPU_MANAGED Array1D<bool, 0, 2> multipole::doReflectionLo;
-AMREX_GPU_MANAGED Array1D<bool, 0, 2> multipole::doReflectionHi;
-
-AMREX_GPU_MANAGED Array2D<Real, 0, multipole::lnum_max, 0, multipole::lnum_max> multipole::factArray;
-AMREX_GPU_MANAGED Array1D<Real, 0, multipole::lnum_max> multipole::parity_q0;
-AMREX_GPU_MANAGED Array2D<Real, 0, multipole::lnum_max, 0, multipole::lnum_max> multipole::parity_qC_qS;
+namespace {
+    // Sum device-resident gravity data across ranks. Only MPI without GPU
+    // support needs a host buffer.
+    void sum_across_ranks (Real* data, int count)
+    {
+        if (ParallelDescriptor::NProcs() == 1) {
+            return;
+        }
+#ifdef AMREX_USE_GPU
+        if (!ParallelDescriptor::UseGpuAwareMpi()) {
+            Gpu::PinnedVector<Real> host(count);
+            Gpu::copy(Gpu::deviceToHost, data, data + count, host.begin());
+            ParallelDescriptor::ReduceRealSum(host.dataPtr(), count);
+            Gpu::copy(Gpu::hostToDevice, host.begin(), host.end(), data);
+            return;
+        }
+        Gpu::streamSynchronize();
+#endif
+        ParallelDescriptor::ReduceRealSum(data, count);
+    }
+}
 
 Gravity::Gravity(Amr* Parent, int _finest_level, BCRec* _phys_bc, int _density)
   :
@@ -1474,28 +1477,6 @@ Gravity::compute_radial_mass(const Box& bx,
 
     AMREX_ALWAYS_ASSERT(coord_type >= 0 && coord_type <= 2);
 
-    Real octant_factor = 1.0_rt;
-
-    if (coord_type == 0) {
-
-        if ((std::abs(problem::center[0] - problo[0]) < 1.e-2_rt * dx[0]) &&
-            (std::abs(problem::center[1] - problo[1]) < 1.e-2_rt * dx[1]) &&
-            (std::abs(problem::center[2] - problo[2]) < 1.e-2_rt * dx[2])) {
-
-            octant_factor = 8.0_rt;
-
-        }
-
-    } else if (coord_type == 1) {
-
-        if (std::abs(problem::center[1] - problo[1]) < 1.e-2_rt * dx[1]) {
-
-            octant_factor = 2.0_rt;
-
-        }
-
-    }
-
     Real fac = static_cast<Real>(gravity::drdxfac());
 
     Real dx_frac = dx[0] / fac;
@@ -1511,6 +1492,19 @@ Gravity::compute_radial_mass(const Box& bx,
     amrex::ParallelFor(bx,
     [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
     {
+        // Read the managed problem center on the device while earlier
+        // radial mass kernels may still be running.
+        Real octant_factor = 1.0_rt;
+        if (coord_type == 0 &&
+            std::abs(problem::center[0] - problo[0]) < 1.e-2_rt * dx[0] &&
+            std::abs(problem::center[1] - problo[1]) < 1.e-2_rt * dx[1] &&
+            std::abs(problem::center[2] - problo[2]) < 1.e-2_rt * dx[2]) {
+            octant_factor = 8.0_rt;
+        } else if (coord_type == 1 &&
+                   std::abs(problem::center[1] - problo[1]) < 1.e-2_rt * dx[1]) {
+            octant_factor = 2.0_rt;
+        }
+
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
         Real lo_i = problo[0] + static_cast<Real>(i) * dx[0] - problem::center[0];
@@ -1652,17 +1646,16 @@ Gravity::init_multipole_grav() const
     // Otherwise, we need to do a more general solve. We include a logical that is set to true
     // if any boundary is symmetric, so that we can avoid unnecessary function calls.
 
-    multipole::volumeFactor = 1.0_rt;
-    multipole::parityFactor = 1.0_rt;
+    multipole::Values values{};
+    Array1D<bool, 0, 2> doReflectionLo{};
+    Array1D<bool, 0, 2> doReflectionHi{};
+    values.volumeFactor = 1.0_rt;
 
-    multipole::doSymmetricAdd = false;
+    values.doSymmetricAdd = false;
 
     for (int n = 0; n < 3; ++n) {
-        multipole::doSymmetricAddLo(n) = false;
-        multipole::doSymmetricAddHi(n) = false;
-
-        multipole::doReflectionLo(n) = false;
-        multipole::doReflectionHi(n) = false;
+        values.doSymmetricAddLo(n) = false;
+        values.doSymmetricAddHi(n) = false;
     }
 
     const Real edgeTolerance = 1.0e-2_rt;
@@ -1671,23 +1664,23 @@ Gravity::init_multipole_grav() const
 
         if ((lo_bc[b] == amrex::PhysBCType::symmetry) && (parent->Geom(0).Coord() == 0)) {
             if (std::abs(problem::center[b] - problo[b]) < edgeTolerance) {
-                multipole::volumeFactor *= 2.0_rt;
-                multipole::doReflectionLo(b) = true;
+                values.volumeFactor *= 2.0_rt;
+                doReflectionLo(b) = true;
             }
             else {
-                multipole::doSymmetricAddLo(b) = true;
-                multipole::doSymmetricAdd      = true;
+                values.doSymmetricAddLo(b) = true;
+                values.doSymmetricAdd      = true;
             }
         }
 
         if ((hi_bc[b] == amrex::PhysBCType::symmetry) && (parent->Geom(0).Coord() == 0)) {
             if (std::abs(problem::center[b] - probhi[b]) < edgeTolerance) {
-                multipole::volumeFactor *= 2.0_rt;
-                multipole::doReflectionHi(b) = true;
+                values.volumeFactor *= 2.0_rt;
+                doReflectionHi(b) = true;
             }
             else {
-                multipole::doSymmetricAddHi(b) = true;
-                multipole::doSymmetricAdd      = true;
+                values.doSymmetricAddHi(b) = true;
+                values.doSymmetricAdd      = true;
             }
         }
 
@@ -1696,10 +1689,10 @@ Gravity::init_multipole_grav() const
     // Compute pre-factors now to save computation time, for qC and qS
 
     for (int l = 0; l <= multipole::lnum_max; ++l) {
-        multipole::parity_q0(l) = 1.0_rt;
+        values.parity_q0(l) = 1.0_rt;
         for (int m = 0; m <= multipole::lnum_max; ++m) {
-            multipole::factArray(l,m) = 0.0_rt;
-            multipole::parity_qC_qS(l,m) = 1.0_rt;
+            values.factArray(l,m) = 0.0_rt;
+            values.parity_qC_qS(l,m) = 1.0_rt;
         }
     }
 
@@ -1708,17 +1701,17 @@ Gravity::init_multipole_grav() const
         // The odd l Legendre polynomials are odd in their argument, so
         // a symmetric reflection about the z axis leads to a total cancellation.
 
-        multipole::parity_q0(l) = 1.0_rt;
+        values.parity_q0(l) = 1.0_rt;
 
         if (l % 2 != 0) {
-            if (AMREX_SPACEDIM == 3 && (multipole::doReflectionLo(2) || multipole::doReflectionHi(2))) {  // NOLINT(bugprone-branch-clone)
-                multipole::parity_q0(l) = 0.0_rt;
+            if (AMREX_SPACEDIM == 3 && (doReflectionLo(2) || doReflectionHi(2))) {  // NOLINT(bugprone-branch-clone)
+                values.parity_q0(l) = 0.0_rt;
             }
             else if (AMREX_SPACEDIM == 2 && parent->Geom(0).Coord() == 1) {
-                multipole::parity_q0(l) = 0.0_rt;
+                values.parity_q0(l) = 0.0_rt;
             }
             else if (AMREX_SPACEDIM == 1 && parent->Geom(0).Coord() == 2) {
-                multipole::parity_q0(l) = 0.0_rt;
+                values.parity_q0(l) = 0.0_rt;
             }
         }
 
@@ -1727,7 +1720,7 @@ Gravity::init_multipole_grav() const
 
         if (l > 0) {
             if (AMREX_SPACEDIM == 1 && parent->Geom(0).Coord() == 2) {
-                multipole::parity_q0(l) = 0.0_rt;
+                values.parity_q0(l) = 0.0_rt;
             }
         }
 
@@ -1743,24 +1736,24 @@ Gravity::init_multipole_grav() const
             // then the terms have a complete cancellation.
 
             if (AMREX_SPACEDIM == 3) {
-                multipole::parity_qC_qS(l,m) = 1.0_rt;
+                values.parity_qC_qS(l,m) = 1.0_rt;
             }
             else if (AMREX_SPACEDIM == 2 && parent->Geom(0).Coord() == 1) {  // NOLINT(bugprone-branch-clone)
-                multipole::parity_qC_qS(l,m) = 0.0_rt;
+                values.parity_qC_qS(l,m) = 0.0_rt;
             }
             else if (AMREX_SPACEDIM == 1 && parent->Geom(0).Coord() == 2) {
-                multipole::parity_qC_qS(l,m) = 0.0_rt;
+                values.parity_qC_qS(l,m) = 0.0_rt;
             }
 
-            if ((l+m) % 2 != 0 && (multipole::doReflectionLo(2) || multipole::doReflectionHi(2))) {
-                multipole::parity_qC_qS(l,m) = 0.0_rt;
+            if ((l+m) % 2 != 0 && (doReflectionLo(2) || doReflectionHi(2))) {
+                values.parity_qC_qS(l,m) = 0.0_rt;
             }
 
-            if (multipole::doReflectionLo(0) || multipole::doReflectionLo(1) || multipole::doReflectionHi(0) || multipole::doReflectionHi(1)) {
-                multipole::parity_qC_qS(l,m) = 0.0_rt;
+            if (doReflectionLo(0) || doReflectionLo(1) || doReflectionHi(0) || doReflectionHi(1)) {
+                values.parity_qC_qS(l,m) = 0.0_rt;
             }
 
-            multipole::factArray(l,m) = 2.0_rt * factorial(l-m) / factorial(l+m) * multipole::volumeFactor;
+            values.factArray(l,m) = 2.0_rt * factorial(l-m) / factorial(l+m) * values.volumeFactor;
 
         }
 
@@ -1783,7 +1776,8 @@ Gravity::init_multipole_grav() const
         maxWidth = amrex::max(maxWidth, probhi[2] - problo[2]);
     }
 
-    multipole::rmax = 0.5_rt * maxWidth * std::sqrt(static_cast<Real>(AMREX_SPACEDIM));  // NOLINT(modernize-use-std-numbers)
+    values.rmax = 0.5_rt * maxWidth * std::sqrt(static_cast<Real>(AMREX_SPACEDIM));  // NOLINT(modernize-use-std-numbers)
+    multipole::set_values(values);
 }
 
 void
@@ -1876,7 +1870,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
         const auto probhi = parent->Geom(lev).ProbHiArray();
         int coord_type = parent->Geom(lev).Coord();
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
         int nthreads = omp_get_max_threads();
         Vector<std::unique_ptr<FArrayBox> > priv_qL0(nthreads);
         Vector<std::unique_ptr<FArrayBox> > priv_qLC(nthreads);
@@ -1895,7 +1889,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
 #pragma omp parallel
 #endif
         {
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
             int tid = omp_get_thread_num();
             priv_qL0[tid]->setVal<RunOn::Device>(0.0);
             priv_qLC[tid]->setVal<RunOn::Device>(0.0);
@@ -1908,7 +1902,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
             {
                 const Box& bx = mfi.tilebox();
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
                 auto qL0_arr = priv_qL0[tid]->array();
                 auto qLC_arr = priv_qLC[tid]->array();
                 auto qLS_arr = priv_qLS[tid]->array();
@@ -1940,20 +1934,21 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
 
                     // Note that we don't currently support dx != dy != dz, so this is acceptable.
 
-                    Real drInv = multipole::rmax / dx[0];
+                    Real const rmax = multipole::rmax();
+                    Real drInv = rmax / dx[0];
 
-                    Real rmax_cubed_inv = 1.0_rt / (multipole::rmax * multipole::rmax * multipole::rmax);
+                    Real rmax_cubed_inv = 1.0_rt / (rmax * rmax * rmax);
 
-                    Real x = (problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0]) / multipole::rmax;
+                    Real x = (problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0]) / rmax;
 
 #if AMREX_SPACEDIM >= 2
-                    Real y = (problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1]) / multipole::rmax;
+                    Real y = (problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1]) / rmax;
 #else
                     Real y = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-                    Real z = (problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2]) / multipole::rmax;
+                    Real z = (problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2]) / rmax;
 #else
                     Real z = 0.0_rt;
 #endif
@@ -1988,7 +1983,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
                     // Now add in contributions if we have any symmetric boundaries in 3D.
                     // The symmetric boundary in 2D axisymmetric is handled separately.
 
-                    if (multipole::doSymmetricAdd) {
+                    if (multipole::doSymmetricAdd()) {
 
                         multipole_symmetric_add(x, y, z, problo, probhi,
                                                 rho(i,j,k), vol(i,j,k) * rmax_cubed_inv,
@@ -1999,7 +1994,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
                 });
             }
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
             int np0 = boxq0.numPts();
             int npC = boxqC.numPts();
             int npS = boxqS.numPts();
@@ -2066,106 +2061,14 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
 
     // Now, do a global reduce over all processes.
 
-    Real* qL0_ptr = qL0.dataPtr();
-    Real* qLC_ptr = qLC.dataPtr();
-    Real* qLS_ptr = qLS.dataPtr();
-
-    // Create temporary pinned host containers in case we need them.
-
-    FArrayBox qL0_host(The_Pinned_Arena());
-    FArrayBox qLC_host(The_Pinned_Arena());
-    FArrayBox qLS_host(The_Pinned_Arena());
-
-    if (!ParallelDescriptor::UseGpuAwareMpi()) {
-        if (The_Arena() == The_Managed_Arena()) {
-            qL0.prefetchToHost();
-            qLC.prefetchToHost();
-            qLS.prefetchToHost();
-        }
-        else if (The_Arena() == The_Device_Arena()) {
-            qL0_host.resize(boxq0);
-            qLC_host.resize(boxqC);
-            qLS_host.resize(boxqS);
-
-            qL0_host.copy<RunOn::Device>(qL0, boxq0);
-            qLC_host.copy<RunOn::Device>(qLC, boxqC);
-            qLS_host.copy<RunOn::Device>(qLS, boxqS);
-
-            qL0_ptr = qL0_host.dataPtr();
-            qLC_ptr = qLC_host.dataPtr();
-            qLS_ptr = qLS_host.dataPtr();
-        }
-    }
-
-    Gpu::synchronize();
-
-    ParallelDescriptor::ReduceRealSum(qL0_ptr, static_cast<int>(boxq0.numPts()));
-    ParallelDescriptor::ReduceRealSum(qLC_ptr, static_cast<int>(boxqC.numPts()));
-    ParallelDescriptor::ReduceRealSum(qLS_ptr, static_cast<int>(boxqS.numPts()));
-
-    if (!ParallelDescriptor::UseGpuAwareMpi()) {
-        if (The_Arena() == The_Managed_Arena()) {
-            qL0.prefetchToDevice();
-            qLC.prefetchToDevice();
-            qLS.prefetchToDevice();
-        }
-        else if (The_Arena() == The_Device_Arena()) {
-            qL0.copy<RunOn::Device>(qL0_host, boxq0);
-            qLC.copy<RunOn::Device>(qLC_host, boxqC);
-            qLS.copy<RunOn::Device>(qLS_host, boxqS);
-        }
-    }
+    sum_across_ranks(qL0.dataPtr(), static_cast<int>(boxq0.numPts()));
+    sum_across_ranks(qLC.dataPtr(), static_cast<int>(boxqC.numPts()));
+    sum_across_ranks(qLS.dataPtr(), static_cast<int>(boxqS.numPts()));
 
     if (boundary_only != 1) {
-
-        Real* qU0_ptr = qU0.dataPtr();
-        Real* qUC_ptr = qUC.dataPtr();
-        Real* qUS_ptr = qUS.dataPtr();
-
-        FArrayBox qU0_host(The_Pinned_Arena());
-        FArrayBox qUC_host(The_Pinned_Arena());
-        FArrayBox qUS_host(The_Pinned_Arena());
-
-        if (!ParallelDescriptor::UseGpuAwareMpi()) {
-            if (The_Arena() == The_Managed_Arena()) {
-                qU0.prefetchToHost();
-                qUC.prefetchToHost();
-                qUS.prefetchToHost();
-            }
-            else if (The_Arena() == The_Device_Arena()) {
-                qU0_host.resize(boxq0);
-                qUC_host.resize(boxqC);
-                qUS_host.resize(boxqS);
-
-                qU0_host.copy<RunOn::Device>(qU0, boxq0);
-                qUC_host.copy<RunOn::Device>(qUC, boxqC);
-                qUS_host.copy<RunOn::Device>(qUS, boxqS);
-
-                qU0_ptr = qU0_host.dataPtr();
-                qUC_ptr = qUC_host.dataPtr();
-                qUS_ptr = qUS_host.dataPtr();
-            }
-        }
-
-        Gpu::synchronize();
-
-        ParallelDescriptor::ReduceRealSum(qU0_ptr, static_cast<int>(boxq0.numPts()));
-        ParallelDescriptor::ReduceRealSum(qUC_ptr, static_cast<int>(boxqC.numPts()));
-        ParallelDescriptor::ReduceRealSum(qUS_ptr, static_cast<int>(boxqS.numPts()));
-
-        if (!ParallelDescriptor::UseGpuAwareMpi()) {
-            if (The_Arena() == The_Managed_Arena()) {
-                qU0.prefetchToDevice();
-                qUC.prefetchToDevice();
-                qUS.prefetchToDevice();
-            }
-            else if (The_Arena() == The_Device_Arena()) {
-                qU0.copy<RunOn::Device>(qU0_host, boxq0);
-                qUC.copy<RunOn::Device>(qUC_host, boxqC);
-                qUS.copy<RunOn::Device>(qUS_host, boxqS);
-            }
-        }
-
+        sum_across_ranks(qU0.dataPtr(), static_cast<int>(boxq0.numPts()));
+        sum_across_ranks(qUC.dataPtr(), static_cast<int>(boxqC.numPts()));
+        sum_across_ranks(qUS.dataPtr(), static_cast<int>(boxqS.numPts()));
     }
 
     // Finally, construct the boundary conditions using the
@@ -2203,7 +2106,8 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
                 nlo = npts-1;
             }
 
-            Real rmax_cubed = multipole::rmax * multipole::rmax * multipole::rmax;
+            Real const rmax = multipole::rmax();
+            Real rmax_cubed = rmax * rmax * rmax;
 
             Real x;
             if (i > domhi[0]) {
@@ -2216,7 +2120,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
                 x = problo[0] + (static_cast<Real>(i  ) + 0.5_rt) * dx[0] - problem::center[0];
             }
 
-            x = x / multipole::rmax;
+            x = x / rmax;
 
 #if AMREX_SPACEDIM >= 2
             Real y;
@@ -2233,7 +2137,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
             Real y = 0.0_rt;
 #endif
 
-            y = y / multipole::rmax;
+            y = y / rmax;
 
 #if AMREX_SPACEDIM == 3
             Real z;
@@ -2250,7 +2154,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
             Real z = 0.0;
 #endif
 
-            z = z / multipole::rmax;
+            z = z / rmax;
 
             // Only adjust ghost zones here
 
@@ -2327,7 +2231,7 @@ Gravity::fill_multipole_BCs(int crse_level, int fine_level, const Vector<MultiFa
 
                 }
 
-                phi_arr(i,j,k) = -C::Gconst * phi_arr(i,j,k) / multipole::rmax;
+                phi_arr(i,j,k) = -C::Gconst * phi_arr(i,j,k) / rmax;
             }
         });
     }
@@ -2460,7 +2364,7 @@ Gravity::fill_direct_sum_BCs(int crse_level, int fine_level, const Vector<MultiF
 
         const auto dx = parent->Geom(lev).CellSizeArray();
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
         int nthreads = omp_get_max_threads();
         Vector<std::unique_ptr<FArrayBox> > priv_bcXYLo(nthreads);
         Vector<std::unique_ptr<FArrayBox> > priv_bcXYHi(nthreads);
@@ -2479,7 +2383,7 @@ Gravity::fill_direct_sum_BCs(int crse_level, int fine_level, const Vector<MultiF
 #pragma omp parallel
 #endif
         {
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
             int tid = omp_get_thread_num();
             priv_bcXYLo[tid]->setVal<RunOn::Gpu>(0.0);
             priv_bcXYHi[tid]->setVal<RunOn::Gpu>(0.0);
@@ -2513,7 +2417,7 @@ Gravity::fill_direct_sum_BCs(int crse_level, int fine_level, const Vector<MultiF
                     }
                 }
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
                 auto bcXYLo_arr = priv_bcXYLo[tid]->array();
                 auto bcXYHi_arr = priv_bcXYHi[tid]->array();
                 auto bcXZLo_arr = priv_bcXZLo[tid]->array();
@@ -2750,7 +2654,7 @@ Gravity::fill_direct_sum_BCs(int crse_level, int fine_level, const Vector<MultiF
 
             }
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
             Real* pXYLo = bcXYLo.dataPtr();
             Real* pXYHi = bcXYHi.dataPtr();
             Real* pXZLo = bcXZLo.dataPtr();
@@ -2795,14 +2699,14 @@ Gravity::fill_direct_sum_BCs(int crse_level, int fine_level, const Vector<MultiF
     BL_ASSERT(nPtsXZ <= std::numeric_limits<int>::max());
     BL_ASSERT(nPtsYZ <= std::numeric_limits<int>::max());
 
-    ParallelDescriptor::ReduceRealSum(bcXYLo.dataPtr(), static_cast<int>(nPtsXY));
-    ParallelDescriptor::ReduceRealSum(bcXYHi.dataPtr(), static_cast<int>(nPtsXY));
-    ParallelDescriptor::ReduceRealSum(bcXZLo.dataPtr(), static_cast<int>(nPtsXZ));
-    ParallelDescriptor::ReduceRealSum(bcXZHi.dataPtr(), static_cast<int>(nPtsXZ));
-    ParallelDescriptor::ReduceRealSum(bcYZLo.dataPtr(), static_cast<int>(nPtsYZ));
-    ParallelDescriptor::ReduceRealSum(bcYZHi.dataPtr(), static_cast<int>(nPtsYZ));
+    sum_across_ranks(bcXYLo.dataPtr(), static_cast<int>(nPtsXY));
+    sum_across_ranks(bcXYHi.dataPtr(), static_cast<int>(nPtsXY));
+    sum_across_ranks(bcXZLo.dataPtr(), static_cast<int>(nPtsXZ));
+    sum_across_ranks(bcXZHi.dataPtr(), static_cast<int>(nPtsXZ));
+    sum_across_ranks(bcYZLo.dataPtr(), static_cast<int>(nPtsYZ));
+    sum_across_ranks(bcYZHi.dataPtr(), static_cast<int>(nPtsYZ));
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
 #pragma omp parallel
 #endif
     for (MFIter mfi(phi, TilingIfNotGPU()); mfi.isValid(); ++mfi)
@@ -3145,7 +3049,7 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
             lev_mass[i] = 0.;
         });
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
         int nthreads = omp_get_max_threads();
         Vector< RealVector > priv_radial_mass(nthreads);
 #ifdef GR_GRAV
@@ -3162,7 +3066,7 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
 #pragma omp parallel
 #endif
         {
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
             int tid = omp_get_thread_num();
 #endif
             for (MFIter mfi(S, TilingIfNotGPU()); mfi.isValid(); ++mfi)
@@ -3172,7 +3076,7 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
 
                 compute_radial_mass(bx,
                                     fab.array(),
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
                                     priv_radial_mass[tid],
 #ifdef GR_GRAV
                                     priv_radial_vol[tid],
@@ -3188,7 +3092,7 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
                                     n1d, lev);
             }
 
-#ifdef _OPENMP
+#if defined(_OPENMP) && !defined(AMREX_USE_GPU)
 #pragma omp barrier
 #pragma omp for
             for (int i=0; i<n1d; i++) {
@@ -3203,27 +3107,11 @@ Gravity::make_radial_gravity(int level, Real time, RealVector& radial_grav)
 #endif
         }
 
-        if (!ParallelDescriptor::UseGpuAwareMpi()) {
-            Gpu::prefetchToHost(radial_mass[lev].begin(), radial_mass[lev].end());
+        sum_across_ranks(radial_mass[lev].dataPtr(), n1d);
 #ifdef GR_GRAV
-            Gpu::prefetchToHost(radial_vol[lev].begin(), radial_vol[lev].end());
-            Gpu::prefetchToHost(radial_pres[lev].begin(), radial_pres[lev].end());
+        sum_across_ranks(radial_vol[lev].dataPtr(), n1d);
+        sum_across_ranks(radial_pres[lev].dataPtr(), n1d);
 #endif
-        }
-
-        ParallelDescriptor::ReduceRealSum(radial_mass[lev].dataPtr() ,n1d);
-#ifdef GR_GRAV
-        ParallelDescriptor::ReduceRealSum(radial_vol[lev].dataPtr()  ,n1d);
-        ParallelDescriptor::ReduceRealSum(radial_pres[lev].dataPtr()  ,n1d);
-#endif
-
-        if (!ParallelDescriptor::UseGpuAwareMpi()) {
-            Gpu::prefetchToDevice(radial_mass[lev].begin(), radial_mass[lev].end());
-#ifdef GR_GRAV
-            Gpu::prefetchToDevice(radial_vol[lev].begin(), radial_vol[lev].end());
-            Gpu::prefetchToDevice(radial_pres[lev].begin(), radial_pres[lev].end());
-#endif
-        }
 
         if (do_diag > 0)
         {

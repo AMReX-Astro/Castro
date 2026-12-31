@@ -14,16 +14,11 @@ a pool of memory on the GPUs and all of the ``StateData`` will be stored there.
 As long as we then do all of the computation on the GPUs, then we don't need
 to manage any of the data movement manually.
 
-.. note::
-
-   We can tell AMReX to allocate the data using managed-memory by
-   setting:
-
-   ::
-
-      amrex.the_arena_is_managed = 1
-
-   This is generally not needed.
+Castro defaults to zero bytes of preallocation in AMReX's separate
+managed arena.  Set ``amrex.the_managed_arena_init_size`` in the inputs
+file to reserve a specific number of bytes.  The arena can still grow
+on demand.  The separate option ``amrex.the_arena_is_managed = 1``
+selects managed memory for the main arena.
 
 The programming model used throughout Castro is C++-lambda-capturing
 by value.  We access the ``FArrayBox`` stored in the ``StateData``
@@ -40,6 +35,8 @@ Most AMReX functions will work on the data directly on the GPU (like
 In rare instances where we might need to operate on the data on the
 host, we can force a copy to the host, do the work, and then copy
 back.  For an example, see the reduction done in  ``Gravity.cpp``.
+Gravity also copies multipole coefficients to the GPU after computing
+them on the host.
 
 .. note::
 

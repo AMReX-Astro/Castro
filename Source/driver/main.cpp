@@ -45,6 +45,10 @@ void override_parameters ()
             pp.add("the_arena_is_managed", false);
         }
 #endif
+        // Leave the managed arena empty until an allocation requests it.
+        if (!pp.contains("the_managed_arena_init_size")) {
+            pp.add("the_managed_arena_init_size", 0);
+        }
         if (!pp.contains("abort_on_out_of_gpu_memory")) {
             // Abort if we run out of GPU memory.
             pp.add("abort_on_out_of_gpu_memory", true);

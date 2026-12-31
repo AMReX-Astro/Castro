@@ -5,9 +5,7 @@
 #include <AMReX_MLLinOp.H>
 
 #include <gravity_params.H>
-
-// This vector can be accessed on the GPU.
-using RealVector = amrex::Gpu::ManagedVector<amrex::Real>;
+#include <parameter_update.H>
 
 ///
 /// Multipole gravity data
@@ -15,21 +13,58 @@ using RealVector = amrex::Gpu::ManagedVector<amrex::Real>;
 namespace multipole {
     const int lnum_max = 30;
 
-    extern AMREX_GPU_MANAGED amrex::Real volumeFactor;
-    extern AMREX_GPU_MANAGED amrex::Real parityFactor;
+    struct Values {
+        amrex::Real volumeFactor;
+        amrex::Real rmax;
+        amrex::Array2D<amrex::Real, 0, lnum_max, 0, lnum_max> factArray;
+        amrex::Array1D<amrex::Real, 0, lnum_max> parity_q0;
+        amrex::Array2D<amrex::Real, 0, lnum_max, 0, lnum_max> parity_qC_qS;
+        amrex::Array1D<bool, 0, 2> doSymmetricAddLo;
+        amrex::Array1D<bool, 0, 2> doSymmetricAddHi;
+        bool doSymmetricAdd;
+    };
+    namespace detail {
+        using Storage = parameter_update::Storage<Values>;
+    }
 
-    extern AMREX_GPU_MANAGED amrex::Real rmax;
+    inline void set_values (Values const& values)
+    {
+        detail::Storage::host = values;
+        detail::Storage::publish();
+    }
 
-    extern AMREX_GPU_MANAGED amrex::Array1D<bool, 0, 2> doSymmetricAddLo;
-    extern AMREX_GPU_MANAGED amrex::Array1D<bool, 0, 2> doSymmetricAddHi;
-    extern AMREX_GPU_MANAGED bool doSymmetricAdd;
+    AMREX_GPU_HOST_DEVICE void volumeFactor (int) = delete;
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    auto const& volumeFactor () noexcept { return detail::Storage::get().volumeFactor; }
 
-    extern AMREX_GPU_MANAGED amrex::Array1D<bool, 0, 2> doReflectionLo;
-    extern AMREX_GPU_MANAGED amrex::Array1D<bool, 0, 2> doReflectionHi;
+    AMREX_GPU_HOST_DEVICE void rmax (int) = delete;
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    auto const& rmax () noexcept { return detail::Storage::get().rmax; }
 
-    extern AMREX_GPU_MANAGED amrex::Array2D<amrex::Real, 0, lnum_max, 0, lnum_max> factArray;
-    extern AMREX_GPU_MANAGED amrex::Array1D<amrex::Real, 0, lnum_max> parity_q0;
-    extern AMREX_GPU_MANAGED amrex::Array2D<amrex::Real, 0, lnum_max, 0, lnum_max> parity_qC_qS;
+    AMREX_GPU_HOST_DEVICE void factArray (int) = delete;
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    auto const& factArray () noexcept { return detail::Storage::get().factArray; }
+
+    AMREX_GPU_HOST_DEVICE void parity_q0 (int) = delete;
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    auto const& parity_q0 () noexcept { return detail::Storage::get().parity_q0; }
+
+    AMREX_GPU_HOST_DEVICE void parity_qC_qS (int) = delete;
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    auto const& parity_qC_qS () noexcept { return detail::Storage::get().parity_qC_qS; }
+
+    AMREX_GPU_HOST_DEVICE void doSymmetricAddLo (int) = delete;
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    auto const& doSymmetricAddLo () noexcept { return detail::Storage::get().doSymmetricAddLo; }
+
+    AMREX_GPU_HOST_DEVICE void doSymmetricAddHi (int) = delete;
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    auto const& doSymmetricAddHi () noexcept { return detail::Storage::get().doSymmetricAddHi; }
+
+    AMREX_GPU_HOST_DEVICE void doSymmetricAdd (int) = delete;
+    AMREX_GPU_HOST_DEVICE AMREX_FORCE_INLINE
+    auto const& doSymmetricAdd () noexcept { return detail::Storage::get().doSymmetricAdd; }
+
 }
 
 ///
@@ -37,6 +72,8 @@ namespace multipole {
 /// @brief
 ///
 class Gravity {
+
+  using RealVector = amrex::Gpu::NonManagedDeviceVector<amrex::Real>;
 
 public:
 
