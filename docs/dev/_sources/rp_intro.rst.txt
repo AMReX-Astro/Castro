@@ -5,69 +5,54 @@ Runtime Parameters
 Introduction to Runtime Parameters
 ==================================
 
-Castro runtime parameters are set
-in the inputs file and managed by the AMReX ``ParmParse``
-class. For Castro-specific parameters, we list the runtime
-parameters in a file ``_cpp_parameters`` and generate the
-C++ code and headers at compile time.
-
-The behavior of the network, EOS, and other microphysics routines are
-controlled by a different set of runtime parameters. These parameters are defined
-in plain-text files ``_parameters`` located in the different
-directories that hold the microphysics code. At compile time, a
-a make function locates all
-of the ``_parameters`` files that are needed for the given choice
-of network, integrator, and EOS, and creates the ``extern_parameters.H`` and
-``extern_parameters.cpp`` files that manage the parameters.  These
-are set at runtime via the inputs file.
+Castro uses AMReX's ``ParmParse`` class to read runtime parameters
+from the inputs file.  At build time, Castro and Microphysics generate
+C++ code to read and access their parameters.  Problem-specific
+parameters are defined separately in ``_prob_params`` (see
+:doc:`creating_a_problem`).
 
 Castro-specific parameters
 --------------------------
 
-The Castro parameters that control the behavior of the code and
-physics modules are listed in ``_cpp_parameters`` and take the form of::
+``Source/driver/_cpp_parameters`` groups parameters by namespace.
+For example, this entry defines the inputs key ``castro.small_dens``::
 
-    # comment describing the parameter
-    name   type   default   ifdef
+    @namespace: castro
 
-Here,
+    # the small density cutoff
+    small_dens    Real    -1.e200
 
-  * `name` is the name of the parameter that will be looked for
-    in the inputs file.
+In C++, read the value with ``castro::small_dens()`` and change it
+on the host with ``castro::set_small_dens(value)``.  In GPU builds,
+setters keep the device copy up to date.  Strings are host-only.
 
-    The name can actually take the form of ``(a, b)``, where ``a`` is
-    the name to be used in the inputs file where the parameter is set
-    and ``b`` is the name used within the Castro C++ class.  It is not
-    recommended to name new parameters with this functionality—this
-    was implemented for backwards compatibility.
+Each entry has the following fields::
 
-  * `type` is one of int, Real, or string
+    name   type   default   [ifdef]
 
-  * `default` is the default value of the parameter.
+* ``name`` is the parameter name.  For backwards compatibility,
+  ``(v, verbose)`` maps the inputs key ``castro.v`` to the C++ getter
+  ``castro::verbose()``.
+* ``type`` is ``int``, ``bool``, ``Real``, or ``string``.
+* ``default`` is a single value or a pair ``(normal, debug)`` for
+  regular and ``AMREX_DEBUG`` builds.
+* The optional ``ifdef`` names a preprocessor macro that must be
+  defined to include the parameter.
 
-The next column is optional:
+Comments immediately preceding an entry supply its documentation.
 
-  * `ifdef` provides the name of a preprocessor name that should
-    wrap this parameter definition—it will only be compiled in if that
-    name is defined to the preprocessor.
+Microphysics parameters
+-----------------------
 
-Finally, any comment (starting with ``#``) immediately before the
-parameter definition will be used to generate the documentation
-describing the parameters.
+The build collects the ``_parameters`` files for the selected EOS,
+network, integrator, and other Microphysics modules.  These files
+also group parameters by namespace and use the following format::
 
-Microphysics/extern parameter format
-------------------------------------
+    name   data-type   default-value   [priority]
 
-The microphysics/extern parameter definitions take the form of::
-
-    # comment describing the parameter
-    name              data-type       default-value      priority
-
-Here, the `priority` is simply an integer. When two directories
-define the same parameter, but with different defaults, the version of
-the parameter with the highest priority takes precedence. This allows
-specific implementations to override the general parameter defaults.
-
+The optional integer ``priority`` defaults to zero.  If multiple files
+define the same parameter, the highest priority takes precedence.
+Microphysics also provides C++ getters and host setters.
 
 Parameters by Namespace
 =======================

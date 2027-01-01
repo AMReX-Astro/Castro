@@ -45,14 +45,3 @@ back.  For an example, see the reduction done in  ``Gravity.cpp``.
 
    For a thorough discussion of how the AMReX GPU offloading works
    see :cite:`amrex-ecp`.
-
-
-Runtime parameters
-------------------
-
-The main exception for all data being on the GPUs all the time are the
-runtime parameters.  At the moment, these are allocated as managed
-memory and stored in global memory.  This is simply to make it easier
-to read them in and initialize them on the CPU at runtime.
-
-

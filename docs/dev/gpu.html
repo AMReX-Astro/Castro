@@ -63,10 +63,7 @@
 <li class="toctree-l1"><a class="reference internal" href="mpi_plus_x.html">Running Options: CPUs and GPUs</a></li>
 <li class="toctree-l1"><a class="reference internal" href="FlowChart.html">Flowchart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="software.html">Software Design</a></li>
-<li class="toctree-l1 current"><a class="current reference internal" href="#">GPU Programming Model</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="#runtime-parameters">Runtime parameters</a></li>
-</ul>
-</li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">GPU Programming Model</a></li>
 <li class="toctree-l1"><a class="reference internal" href="problem_setups.html">Distributed Problem Setups</a></li>
 <li class="toctree-l1"><a class="reference internal" href="timestepping.html">Timestepping and Retries</a></li>
 <li class="toctree-l1"><a class="reference internal" href="creating_a_problem.html">Setting Up Your Own Problem</a></li>
@@ -172,13 +169,6 @@ back.  For an example, see the reduction done in  <code class="docutils literal 
 <p>For a thorough discussion of how the AMReX GPU offloading works
 see <span class="bibtex-citation" id="id1">[<a class="reference internal" href="zreferences.html#id79" title="Andrew Myers, Weiqun Zhang, Ann Almgren, Thierry Antoun, John Bell, Axel Huebl, and Alexander Sinn. AMReX and pyAMReX: Looking Beyond ECP. arXiv e-prints, pages arXiv:2403.12179, March 2024. arXiv:2403.12179, doi:10.48550/arXiv.2403.12179.">59</a>]</span>.</p>
 </div>
-<section id="runtime-parameters">
-<h2>Runtime parameters<a class="headerlink" href="#runtime-parameters" title="Link to this heading"></a></h2>
-<p>The main exception for all data being on the GPUs all the time are the
-runtime parameters.  At the moment, these are allocated as managed
-memory and stored in global memory.  This is simply to make it easier
-to read them in and initialize them on the CPU at runtime.</p>
-</section>
 </section>
 
 
