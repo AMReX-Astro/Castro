@@ -20,7 +20,7 @@ Castro::construct_old_hybrid_source(MultiFab& source, MultiFab& state_old, Real 
 
     fill_hybrid_hydro_source(source, state_old, mult_factor);
 
-    if (verbose > 1)
+    if (castro::verbose() > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -63,7 +63,7 @@ Castro::construct_new_hybrid_source(MultiFab& source, MultiFab& state_old, Multi
 
     fill_hybrid_hydro_source(source, state_new, mult_factor);
 
-    if (verbose > 1)
+    if (castro::verbose() > 1)
     {
         const int IOProc = ParallelDescriptor::IOProcessorNumber();
         amrex::Real run_time = ParallelDescriptor::second() - strt_time;
@@ -110,8 +110,12 @@ Castro::fill_hybrid_hydro_source(MultiFab& sources, const MultiFab& state_in, Re
             loc[0] -= problem::center[0];
             loc[1] -= problem::center[1];
 
-            Real R = amrex::max(std::sqrt(loc[0] * loc[0] + loc[1] * loc[1]),
-                                std::numeric_limits<Real>::min());
+            const Real R = std::sqrt(loc[0] * loc[0] + loc[1] * loc[1]);
+            if (R == 0.0_rt) {
+                // On the axis we evolve Cartesian momentum, which has no
+                // centrifugal source. Avoid forming 1/R^3 here.
+                return;
+            }
 
             Real rhoInv = 1.0_rt / u(i,j,k,URHO);
             Real RInv = 1.0_rt / R;
@@ -146,25 +150,7 @@ Castro::linear_to_hybrid_momentum(MultiFab& state_in, int ng)
         amrex::ParallelFor(bx,
         [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
-            GpuArray<Real, 3> loc;
-
-            position(i, j, k, geomdata, loc);
-
-            for (int dir = 0; dir < AMREX_SPACEDIM; ++dir)
-                loc[dir] -= problem::center[dir];
-
-            GpuArray<Real, 3> linear_mom;
-
-            for (int dir = 0; dir < 3; ++dir)
-                linear_mom[dir] = u(i,j,k,UMX+dir);
-
-            GpuArray<Real, 3> hybrid_mom;
-
-            linear_to_hybrid(loc, linear_mom, hybrid_mom);
-
-            for (int dir = 0; dir < 3; ++dir)
-                u(i,j,k,UMR+dir) = hybrid_mom[dir];
-
+            set_hybrid_momentum(i, j, k, u, geomdata);
         });
     }
 }
@@ -198,6 +184,13 @@ Castro::hybrid_to_linear_momentum(MultiFab& state_in, int ng)
 
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir)
                 loc[dir] -= problem::center[dir];
+
+            if (loc[0] == 0.0_rt && loc[1] == 0.0_rt) {
+                // The cylindrical basis is undefined on the axis. Keep the
+                // independently updated Cartesian momenta in the plane.
+                u(i,j,k,UMZ) = u(i,j,k,UMP);
+                return;
+            }
 
             GpuArray<Real, 3> hybrid_mom;
 

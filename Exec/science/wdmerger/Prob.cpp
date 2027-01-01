@@ -544,7 +544,7 @@ void Castro::problem_post_restart() {
           }
           log.close();
 
-          if (do_sums && (sum_interval > 0 || sum_per > 0))
+          if (do_sums && (castro::sum_interval() > 0 || castro::sum_per() > 0))
               sum_integrated_quantities();
 
       }
@@ -778,11 +778,11 @@ Castro::update_relaxation(Real time, Real dt) {
 
     if (amrex::ParallelDescriptor::IOProcessor()) {
         std::cout << "\n";
-        std::cout << "  Updating the rotational period from " << rotational_period << " s to " << period << " s." << "\n";
+        std::cout << "  Updating the rotational period from " << castro::rotational_period() << " s to " << period << " s." << "\n";
         std::cout << "\n";
     }
 
-    rotational_period = period;
+    castro::set_rotational_period(period);
 
     // Check to see whether the relaxation should be turned off.
     // Note that at present the following check is only done on the
@@ -1358,8 +1358,8 @@ Castro::problem_sums ()
 
               log << std::scientific;
 
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << rotational_period;
-              log << std::setw(datwidth) << std::setprecision(dataprecision) << (2.0 * M_PI / rotational_period);
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << castro::rotational_period();
+              log << std::setw(datwidth) << std::setprecision(dataprecision) << (2.0 * M_PI / castro::rotational_period());
 
               log << std::endl;
 

@@ -33,7 +33,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
     // compute the pressure scale height (for an isothermal, ideal-gas
     // atmosphere)
 
-    Real H = model_params.p_base / model_params.dens_base / std::abs(gravity::const_grav);
+    Real H = model_params.p_base / model_params.dens_base / std::abs(gravity::const_grav());
 
     // create the grid -- cell centers
 
@@ -78,7 +78,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         if (problem::do_isentropic == 1) {
             model::profile(0).state(j, model::idens) = model_params.dens_base *
-                std::pow(gravity::const_grav * model_params.dens_base * (gamma_const - 1.0) *
+                std::pow(gravity::const_grav() * model_params.dens_base * (gamma_const - 1.0) *
                          (model::profile(0).r(j) - model::profile(0).r(0)) /
                          (gamma_const * model_params.p_base) + 1.0_rt, 1.0_rt/(gamma_const - 1.e0_rt));
         } else {
@@ -88,7 +88,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         model::profile(0).state(j, model::ipres) = model::profile(0).state(j-1, model::ipres) -
             dx * 0.5_rt * (model::profile(0).state(j, model::idens) + model::profile(0).state(j-1, model::idens)) *
-            std::abs(gravity::const_grav);
+            std::abs(gravity::const_grav());
 
 
         eos_t eos_state;

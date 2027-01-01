@@ -9,31 +9,32 @@ ambient_denfill(const Box& bx, Array4<Real> const& state,
 
     // Make a copy of the BC that can be passed by value to the ParallelFor.
 
-    if (! castro::fill_ambient_bc) {
+    if (! castro::fill_ambient_bc()) {
         return;
     }
 
     const BCRec bc = bcr[URHO];
+    const int dir = castro::ambient_fill_dir();
 
     const auto domlo = geom.Domain().loVect3d();
     const auto domhi = geom.Domain().hiVect3d();
 
-    const bool ambient_x_lo = (castro::ambient_fill_dir == 0 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_x_lo = (dir == 0 || dir == -1) &&
                               (bc.lo(0) == amrex::BCType::foextrap || bc.lo(0) == amrex::BCType::hoextrap);
-    const bool ambient_x_hi = (castro::ambient_fill_dir == 0 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_x_hi = (dir == 0 || dir == -1) &&
                               (bc.hi(0) == amrex::BCType::foextrap || bc.hi(0) == amrex::BCType::hoextrap);
 
 #if AMREX_SPACEDIM >= 2
-    const bool ambient_y_lo = (castro::ambient_fill_dir == 1 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_y_lo = (dir == 1 || dir == -1) &&
                               (bc.lo(1) == amrex::BCType::foextrap || bc.lo(1) == amrex::BCType::hoextrap);
-    const bool ambient_y_hi = (castro::ambient_fill_dir == 1 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_y_hi = (dir == 1 || dir == -1) &&
                               (bc.hi(1) == amrex::BCType::foextrap || bc.hi(1) == amrex::BCType::hoextrap);
 #endif
 
 #if AMREX_SPACEDIM == 3
-    const bool ambient_z_lo = (castro::ambient_fill_dir == 2 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_z_lo = (dir == 2 || dir == -1) &&
                               (bc.lo(2) == amrex::BCType::foextrap || bc.lo(2) == amrex::BCType::hoextrap);
-    const bool ambient_z_hi = (castro::ambient_fill_dir == 2 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_z_hi = (dir == 2 || dir == -1) &&
                               (bc.hi(2) == amrex::BCType::foextrap || bc.hi(2) == amrex::BCType::hoextrap);
 #endif
 
@@ -68,31 +69,32 @@ ambient_fill(const Box& bx, Array4<Real> const& state,
     // Make a copy of the BC that can be passed by value to the ParallelFor.
     // even though this fills all components, we only check the density BCs
 
-    if (! castro::fill_ambient_bc) {
+    if (! castro::fill_ambient_bc()) {
         return;
     }
 
     const BCRec bc = bcr[URHO];
+    const int dir = castro::ambient_fill_dir();
 
     const auto domlo = geom.Domain().loVect3d();
     const auto domhi = geom.Domain().hiVect3d();
 
-    const bool ambient_x_lo = (castro::ambient_fill_dir == 0 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_x_lo = (dir == 0 || dir == -1) &&
                               (bc.lo(0) == amrex::BCType::foextrap || bc.lo(0) == amrex::BCType::hoextrap);
-    const bool ambient_x_hi = (castro::ambient_fill_dir == 0 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_x_hi = (dir == 0 || dir == -1) &&
                               (bc.hi(0) == amrex::BCType::foextrap || bc.hi(0) == amrex::BCType::hoextrap);
 
 #if AMREX_SPACEDIM >= 2
-    const bool ambient_y_lo = (castro::ambient_fill_dir == 1 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_y_lo = (dir == 1 || dir == -1) &&
                               (bc.lo(1) == amrex::BCType::foextrap || bc.lo(1) == amrex::BCType::hoextrap);
-    const bool ambient_y_hi = (castro::ambient_fill_dir == 1 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_y_hi = (dir == 1 || dir == -1) &&
                               (bc.hi(1) == amrex::BCType::foextrap || bc.hi(1) == amrex::BCType::hoextrap);
 #endif
 
 #if AMREX_SPACEDIM == 3
-    const bool ambient_z_lo = (castro::ambient_fill_dir == 2 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_z_lo = (dir == 2 || dir == -1) &&
                               (bc.lo(2) == amrex::BCType::foextrap || bc.lo(2) == amrex::BCType::hoextrap);
-    const bool ambient_z_hi = (castro::ambient_fill_dir == 2 || castro::ambient_fill_dir == -1) &&
+    const bool ambient_z_hi = (dir == 2 || dir == -1) &&
                               (bc.hi(2) == amrex::BCType::foextrap || bc.hi(2) == amrex::BCType::hoextrap);
 #endif
 
@@ -117,7 +119,7 @@ ambient_fill(const Box& bx, Array4<Real> const& state,
                 state(i,j,k,n) = ambient::ambient_state[n];
             }
 
-            if (castro::ambient_outflow_vel == 1) {
+            if (castro::ambient_outflow_vel() == 1) {
 
                 // extrapolate the normal velocity only if it is outgoing
                 if (i < domlo[0]) {

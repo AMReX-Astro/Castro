@@ -327,7 +327,7 @@ Castro::gwstrain (Real time,
 
     // We have nothing to do if the user did not request the gravitational wave
     // strain (inferred from whether the observation distance is positive).
-    if (castro::gw_dist <= 0.0_rt) {
+    if (castro::gw_dist() <= 0.0_rt) {
         return;
     }
 
@@ -537,7 +537,7 @@ Castro::gwstrain (Real time,
     for (int dir = 0; dir < 3; ++dir) {
 
         Real dist[3] = {0.0};
-        dist[dir] = castro::gw_dist;
+        dist[dir] = castro::gw_dist();
 
         Real r = std::sqrt(dist[0] * dist[0] + dist[1] * dist[1] + dist[2] * dist[2]);
 

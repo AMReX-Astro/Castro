@@ -48,8 +48,25 @@ void problem_initialize_state_data (int i, int j, int k,
     for (int n = 0; n < NumSpec; n++) {
         state(i,j,k,UFS+n) = 0.0_rt;
     }
-    state(i,j,k,UFS) = std::exp(-r2);
-    state(i,j,k,UFS+1)= 1.0_rt - std::exp(-r2);
+    const Real X = std::exp(-r2);
+    state(i,j,k,UFS) = problem::rho * X;
+    state(i,j,k,UFS+1) = problem::rho * (1.0_rt - X);
+
+    // The first tracer follows the first species. The others stay uniform.
+    for (int n = 0; n < NumAdv; ++n) {
+        state(i,j,k,UFA+n) = problem::rho * (n == 0 ? X : 0.25_rt);
+    }
+
+#ifdef AUX_THERMO
+    eos_t eos_state;
+    for (int n = 0; n < NumSpec; ++n) {
+        eos_state.xn[n] = state(i,j,k,UFS+n) / problem::rho;
+    }
+    set_aux_comp_from_X(eos_state);
+    for (int n = 0; n < NumAux; ++n) {
+        state(i,j,k,UFX+n) = problem::rho * eos_state.aux[n];
+    }
+#endif
 
 }
 #endif

@@ -1,4 +1,5 @@
 #include <Castro.H>
+#include <Castro_util.H>
 
 #include <ppm.H>
 
@@ -233,12 +234,12 @@ Castro::ppm_mhd(const Box& bx,
       }
     }
 
-    qright(i,j,k,QRHO) = amrex::max(small_dens,
+    qright(i,j,k,QRHO) = amrex::max(castro::small_dens(),
                                     q_ref_right[IEIGN_RHO] - summ_m[IEIGN_RHO] + 0.5_rt*dt*smhd[IEIGN_RHO]);
     qright(i,j,k,QU) = q_ref_right[IEIGN_U] - summ_m[IEIGN_U] + 0.5_rt*dt*smhd[IEIGN_U];
     qright(i,j,k,QV) = q_ref_right[IEIGN_V] - summ_m[IEIGN_V] + 0.5_rt*dt*smhd[IEIGN_V];
     qright(i,j,k,QW) = q_ref_right[IEIGN_W] - summ_m[IEIGN_W] + 0.5_rt*dt*smhd[IEIGN_W];
-    qright(i,j,k,QPRES) = amrex::max(small_pres,
+    qright(i,j,k,QPRES) = amrex::max(castro::small_pres(),
                                      q_ref_right[IEIGN_P] - summ_m[IEIGN_P] + 0.5_rt*dt*smhd[IEIGN_P]);
 
     if (idir == 0) {
@@ -287,12 +288,12 @@ Castro::ppm_mhd(const Box& bx,
     }
 
     if (idir == 0) {
-      qleft(i+1,j,k,QRHO) = amrex::max(small_dens,
+      qleft(i+1,j,k,QRHO) = amrex::max(castro::small_dens(),
                                        q_ref_left[IEIGN_RHO] - summ_p[IEIGN_RHO] + 0.5_rt*dt*smhd[IEIGN_RHO]);
       qleft(i+1,j,k,QU) = q_ref_left[IEIGN_U] - summ_p[IEIGN_U] + 0.5_rt*dt*smhd[IEIGN_U];
       qleft(i+1,j,k,QV) = q_ref_left[IEIGN_V] - summ_p[IEIGN_V] + 0.5_rt*dt*smhd[IEIGN_V];
       qleft(i+1,j,k,QW) = q_ref_left[IEIGN_W] - summ_p[IEIGN_W] + 0.5_rt*dt*smhd[IEIGN_W];
-      qleft(i+1,j,k,QPRES) = amrex::max(small_pres,
+      qleft(i+1,j,k,QPRES) = amrex::max(castro::small_pres(),
                                         q_ref_left[IEIGN_P] - summ_p[IEIGN_P] + 0.5_rt*dt*smhd[IEIGN_P]);
 
       qleft(i+1,j,k,QMAGX) = Bx(i+1,j,k); // Bx stuff
@@ -300,12 +301,12 @@ Castro::ppm_mhd(const Box& bx,
       qleft(i+1,j,k,QMAGZ) = q_ref_left[IEIGN_BTT] - summ_p[IEIGN_BTT] + 0.5_rt*dt*smhd[IEIGN_BTT];
 
     } else if (idir == 1) {
-      qleft(i,j+1,k,QRHO) = amrex::max(small_dens,
+      qleft(i,j+1,k,QRHO) = amrex::max(castro::small_dens(),
                                        q_ref_left[IEIGN_RHO] - summ_p[IEIGN_RHO] + 0.5_rt*dt*smhd[IEIGN_RHO]);
       qleft(i,j+1,k,QU) = q_ref_left[IEIGN_U] - summ_p[IEIGN_U] + 0.5_rt*dt*smhd[IEIGN_U];
       qleft(i,j+1,k,QV) = q_ref_left[IEIGN_V] - summ_p[IEIGN_V] + 0.5_rt*dt*smhd[IEIGN_V];
       qleft(i,j+1,k,QW) = q_ref_left[IEIGN_W] - summ_p[IEIGN_W] + 0.5_rt*dt*smhd[IEIGN_W];
-      qleft(i,j+1,k,QPRES) = amrex::max(small_pres,
+      qleft(i,j+1,k,QPRES) = amrex::max(castro::small_pres(),
                                         q_ref_left[IEIGN_P] - summ_p[IEIGN_P] + 0.5_rt*dt*smhd[IEIGN_P]);
 
       qleft(i,j+1,k,QMAGX) = q_ref_left[IEIGN_BT] - summ_p[IEIGN_BT] + 0.5_rt*dt*smhd[IEIGN_BT];
@@ -313,12 +314,12 @@ Castro::ppm_mhd(const Box& bx,
       qleft(i,j+1,k,QMAGZ) = q_ref_left[IEIGN_BTT] - summ_p[IEIGN_BTT] + 0.5_rt*dt*smhd[IEIGN_BTT];
 
     } else {
-      qleft(i,j,k+1,QRHO) = amrex::max(small_dens,
+      qleft(i,j,k+1,QRHO) = amrex::max(castro::small_dens(),
                                        q_ref_left[IEIGN_RHO] - summ_p[IEIGN_RHO] + 0.5_rt*dt*smhd[IEIGN_RHO]);
       qleft(i,j,k+1,QU) = q_ref_left[IEIGN_U] - summ_p[IEIGN_U] + 0.5_rt*dt*smhd[IEIGN_U];
       qleft(i,j,k+1,QV) = q_ref_left[IEIGN_V] - summ_p[IEIGN_V] + 0.5_rt*dt*smhd[IEIGN_V];
       qleft(i,j,k+1,QW) = q_ref_left[IEIGN_W] - summ_p[IEIGN_W] + 0.5_rt*dt*smhd[IEIGN_W];
-      qleft(i,j,k+1,QPRES) = amrex::max(small_pres,
+      qleft(i,j,k+1,QPRES) = amrex::max(castro::small_pres(),
                                         q_ref_left[IEIGN_P] - summ_p[IEIGN_P] + 0.5_rt*dt*smhd[IEIGN_P]);
 
       qleft(i,j,k+1,QMAGX) = q_ref_left[IEIGN_BT] - summ_p[IEIGN_BT] + 0.5_rt*dt*smhd[IEIGN_BT];
@@ -327,10 +328,10 @@ Castro::ppm_mhd(const Box& bx,
     }
 
 
-    // species
-    for (int n = 0; n < NumSpec; n++) {
+    // passive scalars
+    for (int n = 0; n < npassive; n++) {
 
-      int v = QFS+n;
+      const int iq = qpassmap(n);
 
       Real Ips;
       Real Ims;
@@ -347,18 +348,18 @@ Castro::ppm_mhd(const Box& bx,
         un = q_arr(i,j,k,QW);
       }
 
-      load_stencil(q_arr, idir, i, j, k, v, s);
+      load_stencil(q_arr, idir, i, j, k, iq, s);
       ppm_reconstruct(s, flat, sm, sp);
       ppm_int_profile_single(sm, sp, s[i0], un, dtdx, Ips, Ims);
 
       if (idir == 0) {
-        qleft(i+1,j,k,QFS+n) = Ips;
+        qleft(i+1,j,k,iq) = Ips;
       } else if (idir == 1) {
-        qleft(i,j+1,k,QFS+n) = Ips;
+        qleft(i,j+1,k,iq) = Ips;
       } else {
-        qleft(i,j,k+1,QFS+n) = Ips;
+        qleft(i,j,k+1,iq) = Ips;
       }
-      qright(i,j,k,QFS+n) = Ims;
+      qright(i,j,k,iq) = Ims;
     }
 
     // rho e
@@ -426,7 +427,7 @@ Castro::ppm_mhd(const Box& bx,
 
     // add source terms
     if (idir == 0) {
-      qleft(i+1,j,k,QRHO) = amrex::max(small_dens,
+      qleft(i+1,j,k,QRHO) = amrex::max(castro::small_dens(),
                                        qleft(i+1,j,k,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
       qleft(i+1,j,k,QU) = qleft(i+1,j,k,QU) + 0.5_rt*dt*srcQ(i,j,k,QU);
       qleft(i+1,j,k,QV) = qleft(i+1,j,k,QV) + 0.5_rt*dt*srcQ(i,j,k,QV);
@@ -435,7 +436,7 @@ Castro::ppm_mhd(const Box& bx,
       qleft(i+1,j,k,QREINT) = qleft(i+1,j,k,QREINT) + 0.5_rt*dt*srcQ(i,j,k,QREINT);
 
     } else if (idir == 1) {
-      qleft(i,j+1,k,QRHO) = amrex::max(small_dens,
+      qleft(i,j+1,k,QRHO) = amrex::max(castro::small_dens(),
                                        qleft(i,j+1,k,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
       qleft(i,j+1,k,QU) = qleft(i,j+1,k,QU) + 0.5_rt*dt*srcQ(i,j,k,QU);
       qleft(i,j+1,k,QV) = qleft(i,j+1,k,QV) + 0.5_rt*dt*srcQ(i,j,k,QV);
@@ -444,7 +445,7 @@ Castro::ppm_mhd(const Box& bx,
       qleft(i,j+1,k,QREINT) = qleft(i,j+1,k,QREINT) + 0.5_rt*dt*srcQ(i,j,k,QREINT);
 
     } else {
-      qleft(i,j,k+1,QRHO) = amrex::max(small_dens, qleft(i,j,k+1,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
+      qleft(i,j,k+1,QRHO) = amrex::max(castro::small_dens(), qleft(i,j,k+1,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
       qleft(i,j,k+1,QU) = qleft(i,j,k+1,QU) + 0.5_rt*dt*srcQ(i,j,k,QU);
       qleft(i,j,k+1,QV) = qleft(i,j,k+1,QV) + 0.5_rt*dt*srcQ(i,j,k,QV);
       qleft(i,j,k+1,QW) = qleft(i,j,k+1,QW) + 0.5_rt*dt*srcQ(i,j,k,QW);
@@ -452,7 +453,7 @@ Castro::ppm_mhd(const Box& bx,
       qleft(i,j,k+1,QREINT) = qleft(i,j,k+1,QREINT) + 0.5_rt*dt*srcQ(i,j,k,QREINT);
     }
 
-    qright(i,j,k,QRHO) = amrex::max(small_dens, qright(i,j,k,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
+    qright(i,j,k,QRHO) = amrex::max(castro::small_dens(), qright(i,j,k,QRHO) + 0.5_rt*dt*srcQ(i,j,k,QRHO));
     qright(i,j,k,QU) = qright(i,j,k,QU) + 0.5_rt*dt*srcQ(i,j,k,QU);
     qright(i,j,k,QV) = qright(i,j,k,QV) + 0.5_rt*dt*srcQ(i,j,k,QV);
     qright(i,j,k,QW) = qright(i,j,k,QW) + 0.5_rt*dt*srcQ(i,j,k,QW);

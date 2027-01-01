@@ -113,14 +113,14 @@ void problem_source (int i, int j, int k,
 
         // Determine the initial orbital velocity of the reduced mass system.
 
-        Real v_init = 2.0_rt * M_PI * problem::a / castro::rotational_period;
+        Real v_init = 2.0_rt * M_PI * problem::a / castro::rotational_period();
 
         if (stellar_mask(i, j, k, geomdata, state(i,j,k,URHO), true) > 0.0_rt) {
             GpuArray<Real, 3> v = {0.0_rt};
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
                 v[dir] = problem::vel_P[dir];
             }
-            if (castro::do_rotation == 1) {
+            if (castro::do_rotation() == 1) {
                 rotational_to_inertial_velocity(i, j, k, geomdata, time, v);
             }
 
@@ -133,7 +133,7 @@ void problem_source (int i, int j, int k,
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
                 v[dir] = problem::vel_S[dir];
             }
-            if (castro::do_rotation == 1) {
+            if (castro::do_rotation() == 1) {
                 rotational_to_inertial_velocity(i, j, k, geomdata, time, v);
             }
 

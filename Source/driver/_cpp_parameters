@@ -792,6 +792,9 @@ mlmg_consolidation           bool           1
 # Do N-Solve?
 mlmg_nsolve                  bool           0
 
+# Run the Poisson solve on one GPU stream and skip implicit synchronizations.
+mlmg_no_gpu_sync             bool           1
+
 @namespace: diffusion
 
 # the level of verbosity for the diffusion solve (higher number means

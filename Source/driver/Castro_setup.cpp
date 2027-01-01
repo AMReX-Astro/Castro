@@ -224,20 +224,20 @@ Castro::variableSetUp ()
 
   // set small positive values of the "small" quantities if they are
   // negative
-  if (small_dens < 0.0_rt) {
-    small_dens = 1.e-100_rt;
+  if (castro::small_dens() < 0.0_rt) {
+    castro::set_small_dens(1.e-100_rt);
   }
 
-  if (small_temp < 0.0_rt) {
-    small_temp = 1.e-100_rt;
+  if (castro::small_temp() < 0.0_rt) {
+    castro::set_small_temp(1.e-100_rt);
   }
 
-  if (small_pres < 0.0_rt) {
-    small_pres = 1.e-100_rt;
+  if (castro::small_pres() < 0.0_rt) {
+    castro::set_small_pres(1.e-100_rt);
   }
 
-  if (small_ener < 0.0_rt) {
-    small_ener = 1.e-100_rt;
+  if (castro::small_ener() < 0.0_rt) {
+    castro::set_small_ener(1.e-100_rt);
   }
 
   // now initialize the C++ Microphysics
@@ -245,7 +245,11 @@ Castro::variableSetUp ()
   network_init();
 #endif
 
-  eos_init(castro::small_temp, castro::small_dens);
+  amrex::Real min_temp = castro::small_temp();
+  amrex::Real min_dens = castro::small_dens();
+  eos_init(min_temp, min_dens);
+  castro::set_small_temp(min_temp);
+  castro::set_small_dens(min_dens);
 
 #ifdef RADIATION
   opacity_init();
@@ -254,13 +258,13 @@ Castro::variableSetUp ()
   // Ensure that Castro's small variables are consistent
   // with the minimum permitted by the EOS, and vice versa.
 
-  Real new_min_T = std::max(small_temp, EOSData::mintemp);
-  small_temp = new_min_T;
-  EOSData::mintemp = new_min_T;
+  Real new_min_T = std::max(castro::small_temp(), EOSData::mintemp());
+  castro::set_small_temp(new_min_T);
+  EOSData::set_mintemp(new_min_T);
 
-  Real new_min_rho = std::max(small_dens, EOSData::mindens);
-  small_dens = new_min_rho;
-  EOSData::mindens = new_min_rho;
+  Real new_min_rho = std::max(castro::small_dens(), EOSData::mindens());
+  castro::set_small_dens(new_min_rho);
+  EOSData::set_mindens(new_min_rho);
 
   // Given small_temp and small_dens, compute small_pres
   // and small_ener, assuming a more restrictive value is
@@ -271,8 +275,8 @@ Castro::variableSetUp ()
 
   eos_t eos_state;
 
-  eos_state.rho = castro::small_dens;
-  eos_state.T = castro::small_temp;
+  eos_state.rho = castro::small_dens();
+  eos_state.T = castro::small_temp();
   for (double& X : eos_state.xn) {
       X = 1.0_rt / NumSpec;
   }
@@ -282,16 +286,16 @@ Castro::variableSetUp ()
 
   eos(eos_input_rt, eos_state);
 
-  castro::small_pres = amrex::max(castro::small_pres, eos_state.p);
-  castro::small_ener = amrex::max(castro::small_ener, eos_state.e);
+  castro::set_small_pres(amrex::max(castro::small_pres(), eos_state.p));
+  castro::set_small_ener(amrex::max(castro::small_ener(), eos_state.e));
 
   // some consistency checks on the parameters
 #ifdef REACTIONS
 #ifdef TRUE_SDC
   // for TRUE_SDC, we don't support retry
-  if (use_retry) {
+  if (castro::use_retry()) {
     amrex::Warning("use_retry = 1 is not supported with true SDC.  Disabling");
-    use_retry = false;
+    castro::set_use_retry(false);
   }
 #endif
 #endif
@@ -306,10 +310,10 @@ Castro::variableSetUp ()
       s = 0.0;
   }
 
-  ambient::ambient_state[URHO]  = amrex::max(castro::ambient_density, castro::small_dens);
-  ambient::ambient_state[UTEMP] = amrex::max(castro::ambient_temp, castro::small_temp);
-  ambient::ambient_state[UEINT] = ambient::ambient_state[URHO] * amrex::max(castro::ambient_energy,
-                                                                            castro::small_ener);
+  ambient::ambient_state[URHO]  = amrex::max(castro::ambient_density(), castro::small_dens());
+  ambient::ambient_state[UTEMP] = amrex::max(castro::ambient_temp(), castro::small_temp());
+  ambient::ambient_state[UEINT] = ambient::ambient_state[URHO] * amrex::max(castro::ambient_energy(),
+                                                                            castro::small_ener());
   ambient::ambient_state[UEDEN] = ambient::ambient_state[UEINT];
   for (int n = 0; n < NumSpec; ++n) {
       ambient::ambient_state[UFS+n] = ambient::ambient_state[URHO] * (1.0_rt / NumSpec);
@@ -317,14 +321,14 @@ Castro::variableSetUp ()
 
   MFInterpolater* interp = nullptr;
 
-  if (state_interp_order == 0) {
+  if (castro::state_interp_order() == 0) {
     interp = &mf_pc_interp;
   }
   else {
-    if (lin_limit_state_interp == 2) {
+    if (castro::lin_limit_state_interp() == 2) {
       interp = &mf_linear_slope_minmax_interp;
     }
-    else if (lin_limit_state_interp == 1) {
+    else if (castro::lin_limit_state_interp() == 1) {
       interp = &mf_lincc_interp;
     }
     else {
@@ -387,14 +391,14 @@ Castro::variableSetUp ()
 
   store_in_checkpoint = true;
   int source_ng = 0;
-  if (time_integration_method == CornerTransportUpwind ||
-      time_integration_method == SimplifiedSpectralDeferredCorrections) {  // NOLINT(bugprone-branch-clone)
+  if (castro::time_integration_method() == CornerTransportUpwind ||
+      castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {  // NOLINT(bugprone-branch-clone)
       source_ng = NUM_GROW_SRC;
-  } else if (time_integration_method == SpectralDeferredCorrections) {
+  } else if (castro::time_integration_method() == SpectralDeferredCorrections) {
 #ifdef SHOCK_VAR
       source_ng = NUM_GROW_SRC;
 #else
-      if (sdc_order == 2 && use_pslope) {
+      if (castro::sdc_order() == 2 && castro::use_pslope()) {
           source_ng = NUM_GROW_SRC;
       } else {
           source_ng = 1;
@@ -417,7 +421,7 @@ Castro::variableSetUp ()
 
   int num_react = 1;
 
-  if (store_omegadot == 1) {
+  if (castro::store_omegadot() == 1) {
       num_react += NumSpec + NumAux;
   }
 #ifdef NSE
@@ -435,7 +439,7 @@ Castro::variableSetUp ()
   // note: this is of size NQ (and not NQSRC) because the species are
   // always included
 
-  if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+  if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
 
       store_in_checkpoint = true;
       desc_lst.addDescriptor(Simplified_SDC_React_Type, IndexType::TheCellType(),
@@ -474,8 +478,7 @@ Castro::variableSetUp ()
   bcs[UML] = bc;
   name[UML] = "lmom";
 
-  set_scalar_bc(bc, phys_bc);
-  bcs[UMP] = bc;
+  bcs[UMP] = bcs[UMZ];
   name[UMP] = "pmom";
 
 #endif
@@ -603,7 +606,7 @@ Castro::variableSetUp ()
 #ifdef REACTIONS
   desc_lst.setComponent(Reactions_Type, 0, "rho_enuc", bc, genericBndryFunc);
 
-  if (store_omegadot == 1) {
+  if (castro::store_omegadot() == 1) {
 
       // Reactions_Type includes the species -- we put those after rho_enuc
       std::string name_react;
@@ -627,7 +630,7 @@ Castro::variableSetUp ()
 #ifdef NSE
   set_scalar_bc(bc,phys_bc);
   replace_inflow_bc(bc);
-  if (store_omegadot == 1) {
+  if (castro::store_omegadot() == 1) {
     desc_lst.setComponent(Reactions_Type, NumSpec+NumAux+1, "in_nse", bc, genericBndryFunc);
   }
   else {
@@ -636,14 +639,14 @@ Castro::variableSetUp ()
 #endif
   // names for the burn_weights that are manually added to the plotfile
 
-  if (store_burn_weights) {
+  if (castro::store_burn_weights()) {
 
-      if (castro::time_integration_method == CornerTransportUpwind) {
+      if (castro::time_integration_method() == CornerTransportUpwind) {
           burn_weight_names.emplace_back("burn_weights_firsthalf");
           burn_weight_names.emplace_back("burn_weights_secondhalf");
       }
-      else if (castro::time_integration_method == SimplifiedSpectralDeferredCorrections) {
-          for (int n = 0; n < sdc_iters+1; n++) {
+      else if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
+          for (int n = 0; n < castro::sdc_iters()+1; n++) {
               burn_weight_names.emplace_back(std::format("burn_weights_iter_{}", n + 1));
           }
       }
@@ -651,7 +654,7 @@ Castro::variableSetUp ()
 #endif
 
 #ifdef REACTIONS
-  if (time_integration_method == SimplifiedSpectralDeferredCorrections) {
+  if (castro::time_integration_method() == SimplifiedSpectralDeferredCorrections) {
       for (int i = 0; i < NQ; ++i) {
           set_scalar_bc(bc,phys_bc);
           replace_inflow_bc(bc);
@@ -697,7 +700,7 @@ Castro::variableSetUp ()
   // add them to the count of State_Type's if we will use them
 
 #ifdef REACTIONS
-  if (time_integration_method == SpectralDeferredCorrections && sdc_order == 4) {
+  if (castro::time_integration_method() == SpectralDeferredCorrections && castro::sdc_order() == 4) {
 
     // we are doing 4th order reactive SDC.  We need 2 ghost cells here
     SDC_Source_Type = desc_lst.size();
@@ -790,7 +793,7 @@ Castro::variableSetUp ()
   derive_lst.addComponent("entropy",desc_lst,State_Type,URHO,NUM_STATE);
 
 #ifdef DIFFUSION
-  if (diffuse_temp) {
+  if (castro::diffuse_temp()) {
     //
     // thermal conductivity (k_th)
     //
@@ -1033,7 +1036,7 @@ Castro::variableSetUp ()
 #endif
 
 #ifdef RADIATION
-  if (do_radiation && !Radiation::do_multigroup) {
+  if (castro::do_radiation() && !Radiation::do_multigroup) {
       err_list_names.emplace_back("rad");
       err_list_ng.push_back(1);
   }
@@ -1081,10 +1084,10 @@ Castro::variableSetUp ()
 
 
 #ifdef TRUE_SDC
-  if (sdc_quadrature == 0) {
+  if (castro::sdc_quadrature() == 0) {
     // Gauss-Lobatto
 
-    if (sdc_order == 2) {
+    if (castro::sdc_order() == 2) {
       // trapezoid
       SDC_NODES = 2;
 
@@ -1094,7 +1097,7 @@ Castro::variableSetUp ()
       node_weights.resize(SDC_NODES);
       node_weights = {0.5, 0.5};
 
-    } else if (sdc_order == 4) {
+    } else if (castro::sdc_order() == 4) {
       // Simpsons
       SDC_NODES = 3;
 
@@ -1108,10 +1111,10 @@ Castro::variableSetUp ()
       amrex::Error("invalid value of sdc_order");
     }
 
-  } else if (sdc_quadrature == 1) {
+  } else if (castro::sdc_quadrature() == 1) {
     // Radau
 
-    if (sdc_order == 2) {
+    if (castro::sdc_order() == 2) {
       SDC_NODES = 3;
 
       dt_sdc.resize(SDC_NODES);
@@ -1120,7 +1123,7 @@ Castro::variableSetUp ()
       node_weights.resize(SDC_NODES);
       node_weights = {0.0, 3.0/4.0, 1.0/4.0};
 
-    } else if (sdc_order == 4) {
+    } else if (castro::sdc_order() == 4) {
       SDC_NODES = 4;
 
       dt_sdc.resize(SDC_NODES);

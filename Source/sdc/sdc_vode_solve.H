@@ -86,7 +86,7 @@ sdc_vode_solve(const Real dt_m,
 #endif
 
     burn_state.sdc_iter = sdc_iteration;
-    burn_state.num_sdc_iters = sdc_order + sdc_extra;
+    burn_state.num_sdc_iters = castro::sdc_order() + castro::sdc_extra();
 
     burner(burn_state, dt_m);
 

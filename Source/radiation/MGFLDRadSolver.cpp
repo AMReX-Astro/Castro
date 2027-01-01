@@ -41,7 +41,7 @@ void Radiation::MGFLD_implicit_update(int level, int iteration, int ncycle)
   MultiFab& S_new_border = fpi_new.get_mf();
 
   Array<MultiFab, AMREX_SPACEDIM> lambda;
-  if (radiation::limiter > 0) {
+  if (radiation::limiter() > 0) {
     for (int idim = 0; idim < AMREX_SPACEDIM; idim++) {
         lambda[idim].define(castro->getEdgeBoxArray(idim), dmap, nGroups, 0);
     }
@@ -172,10 +172,10 @@ void Radiation::MGFLD_implicit_update(int level, int iteration, int ncycle)
   std::unique_ptr<MultiFab> flxsave;
   MultiFab* flxcc;
   int icomp_flux = -1;
-  if (radiation::plot_com_flux) {
+  if (radiation::plot_com_flux()) {
       flxcc = plotvar[level].get();
       icomp_flux = icomp_com_Fr;
-  } else if (radiation::plot_lab_Er || radiation::plot_lab_flux) {
+  } else if (radiation::plot_lab_Er() || radiation::plot_lab_flux()) {
       flxsave.reset(new MultiFab(grids, dmap, nGroups*AMREX_SPACEDIM, 0));
       flxcc = flxsave.get();
       icomp_flux = 0;
@@ -211,7 +211,7 @@ void Radiation::MGFLD_implicit_update(int level, int iteration, int ncycle)
     MultiFab::Copy(temp_star, temp_new, 0, 0, 1, 0);
     MultiFab::Copy(Er_star, Er_new, 0, 0, nGroups, 0);
 
-    if (radiation::limiter>0 && inner_update_limiter==0) {
+    if (radiation::limiter()>0 && inner_update_limiter==0) {
       Er_star.FillBoundary(parent->Geom(level).periodicity());
 
       for (int igroup=0; igroup<nGroups; ++igroup) {
@@ -241,7 +241,7 @@ void Radiation::MGFLD_implicit_update(int level, int iteration, int ncycle)
 
       MultiFab::Copy(Er_pi, Er_new, 0, 0, nGroups, 0);
 
-      if (radiation::limiter>0 && inner_update_limiter>0) {
+      if (radiation::limiter()>0 && inner_update_limiter>0) {
         if (innerIteration <= inner_update_limiter) {
           Er_pi.FillBoundary(parent->Geom(level).periodicity());
 
@@ -267,7 +267,7 @@ void Radiation::MGFLD_implicit_update(int level, int iteration, int ncycle)
 
         solver->levelACoeffs(level, kappa_p, delta_t, c, igroup, ptc_tau);
 
-        int lamcomp = (radiation::limiter==0) ? 0 : igroup;
+        int lamcomp = (radiation::limiter()==0) ? 0 : igroup;
         solver->levelBCoeffs(level, lambda, kappa_r, igroup, c, lamcomp);
 
         if (have_Sanchez_Pomraning) {
@@ -542,19 +542,19 @@ void Radiation::MGFLD_implicit_update(int level, int iteration, int ncycle)
       amrex::Print() << "Delta T      Ratio = " << dTrat << std::endl;
   }
 
-  if (radiation::plot_lambda) {
+  if (radiation::plot_lambda()) {
       save_lambda_in_plotvar(level, lambda);
   }
 
-  if (radiation::plot_kappa_p) {
+  if (radiation::plot_kappa_p()) {
       MultiFab::Copy(*plotvar[level], kappa_p, 0, icomp_kp, nGroups, 0);
   }
 
-  if (radiation::plot_kappa_r) {
+  if (radiation::plot_kappa_r()) {
       MultiFab::Copy(*plotvar[level], kappa_r, 0, icomp_kr, nGroups, 0);
   }
 
-  if (radiation::plot_lab_Er) {
+  if (radiation::plot_lab_Er()) {
       save_lab_Er_in_plotvar(level, S_new, Er_new, *flxcc, icomp_flux);
   }
 
@@ -562,7 +562,7 @@ void Radiation::MGFLD_implicit_update(int level, int iteration, int ncycle)
   //     already done when calling solver->levelFluxFaceToCenter()
   // }
 
-  if (radiation::plot_lab_flux) {
+  if (radiation::plot_lab_flux()) {
       save_flux_in_plotvar(level, S_new, lambda, Er_new, *flxcc, icomp_flux);
   }
 

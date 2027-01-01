@@ -38,7 +38,7 @@ void problem_initialize ()
 
     // Set up Castro data logs for this problem
 
-    if (castro::sum_interval > 0 && amrex::ParallelDescriptor::IOProcessor()) {
+    if (castro::sum_interval() > 0 && amrex::ParallelDescriptor::IOProcessor()) {
 
         Castro::problem_data_logs.resize(1);
 

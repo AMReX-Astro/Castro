@@ -87,10 +87,10 @@ Castro::hlld(const Box& bx,
     }
 
     // check to not go lower than small_dens and small_press
-    qL(QRHO) = amrex::max(small_dens, qL(QRHO));
-    qR(QRHO) = amrex::max(small_dens, qR(QRHO));
-    qL(QPRES) = amrex::max(small_pres, qL(QPRES));
-    qR(QPRES) = amrex::max(small_pres, qR(QPRES));
+    qL(QRHO) = amrex::max(castro::small_dens(), qL(QRHO));
+    qR(QRHO) = amrex::max(castro::small_dens(), qR(QRHO));
+    qL(QPRES) = amrex::max(castro::small_pres(), qL(QPRES));
+    qR(QPRES) = amrex::max(castro::small_pres(), qR(QPRES));
 
     Array1D<Real, 0, NUM_STATE+2> uL;
     Real gam1_L;
@@ -111,8 +111,8 @@ Castro::hlld(const Box& bx,
     FL(UMAGN) = 0.0;
     FL(UMAGP1) = qL(QVELN) * qL(QMAGP1) - qL(QVELP1) * qL(QMAGN);
     FL(UMAGP2) = qL(QVELN) * qL(QMAGP2) - qL(QVELP2) * qL(QMAGN);
-    for (int n = 0; n < NumSpec; n++) {
-      FL(UFS+n) = qL(QVELN) * uL(UFS+n);
+    for (int n = 0; n < npassive; n++) {
+      FL(upassmap(n)) = qL(QVELN) * uL(upassmap(n));
     }
     FL(UEINT) = qL(QVELN) * uL(UEINT);
     FL(UTEMP) = 0.0_rt;
@@ -135,8 +135,8 @@ Castro::hlld(const Box& bx,
     FR(UMAGN) = 0.0;
     FR(UMAGP1) = qR(QVELN) * qR(QMAGP1) - qR(QVELP1) * qR(QMAGN);
     FR(UMAGP2) = qR(QVELN) * qR(QMAGP2) - qR(QVELP2) * qR(QMAGN);
-    for (int n = 0; n < NumSpec; n++) {
-      FR(UFS+n) = qR(QVELN) * uR(UFS+n);
+    for (int n = 0; n < npassive; n++) {
+      FR(upassmap(n)) = qR(QVELN) * uR(upassmap(n));
     }
     FR(UEINT) = qR(QVELN) * uR(UEINT);
     FR(UTEMP) = 0.0_rt;
@@ -192,14 +192,14 @@ Castro::hlld(const Box& bx,
 
     // Density eq.(43)
 
-    UsL(URHO) = amrex::max(small_dens, qL(QRHO) * ((sL - qL(QVELN)) / (sL - sM)));
-    UsR(URHO) = amrex::max(small_dens, qR(QRHO) * ((sR - qR(QVELN)) / (sR - sM)));
+    UsL(URHO) = amrex::max(castro::small_dens(), qL(QRHO) * ((sL - qL(QVELN)) / (sL - sM)));
+    UsR(URHO) = amrex::max(castro::small_dens(), qR(QRHO) * ((sR - qR(QVELN)) / (sR - sM)));
 
-    // Species * states
+    // passive scalars in the star states
 
-    for (int n = 0; n < NumSpec; n++) {
-      UsL(UFS+n) = qL(QFS+n) * UsL(URHO);
-      UsR(UFS+n) = qR(QFS+n) * UsR(URHO);
+    for (int n = 0; n < npassive; n++) {
+      UsL(upassmap(n)) = qL(qpassmap(n)) * UsL(URHO);
+      UsR(upassmap(n)) = qR(qpassmap(n)) * UsR(URHO);
     }
 
     // e
@@ -325,11 +325,11 @@ Castro::hlld(const Box& bx,
     UssL(URHO) = UsL(URHO);
     UssR(URHO) = UsR(URHO);
 
-    // species
+    // passive scalars
 
-    for (int n = 0; n < NumSpec; n++) {
-      UssL(UFS+n) = UsL(UFS+n);
-      UssR(UFS+n) = UsR(UFS+n);
+    for (int n = 0; n < npassive; n++) {
+      UssL(upassmap(n)) = UsL(upassmap(n));
+      UssR(upassmap(n)) = UsR(upassmap(n));
     }
 
     // e
@@ -411,7 +411,7 @@ Castro::hlld(const Box& bx,
       Real dpmag = 0.5_rt *
         ((q(QMAGP1) - U(UMAGP1)) * (q(QMAGP1) + U(UMAGP1)) +
          (q(QMAGP2) - U(UMAGP2)) * (q(QMAGP2) + U(UMAGP2)));
-      return amrex::max(small_pres, q(QPRES) + dp + dpmag);
+      return amrex::max(castro::small_pres(), q(QPRES) + dp + dpmag);
     };
 
     // Solve the RP

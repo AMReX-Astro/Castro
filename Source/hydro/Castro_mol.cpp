@@ -63,7 +63,7 @@ Castro::mol_plm_reconstruct(const Box& bx,
     dq(i,j,k,n) = uslope(s, flat, lo_bc_test && vtest, hi_bc_test && vtest);
   });
 
-  if (use_pslope == 1) {
+  if (castro::use_pslope() == 1) {
 
     amrex::ParallelFor(bx,
     [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
@@ -264,7 +264,7 @@ Castro::mol_consup(const Box& bx,  // NOLINT(readability-convert-member-function
 #endif
 
 #if AMREX_SPACEDIM <= 2
-    if (do_hydro == 1) {
+    if (castro::do_hydro() == 1) {
         if (n == UMX && !mom_flux_has_p(0, 0, coord)) {
             // Add gradp term to radial momentum equation -- only for axisymmetric
             // coords.

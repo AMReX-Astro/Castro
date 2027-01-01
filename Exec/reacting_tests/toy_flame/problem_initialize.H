@@ -15,8 +15,8 @@ void problem_initialize ()
     // output flame speed and width estimates
 
     eos_t eos_state;
-    eos_state.rho = rho_burn_ref;
-    eos_state.T = T_burn_ref;
+    eos_state.rho = network_rp::rho_burn_ref();
+    eos_state.T = network_rp::T_burn_ref();
     for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = 0.0_rt;
     }
@@ -24,18 +24,18 @@ void problem_initialize ()
 
     eos(eos_input_rt, eos_state);
 
-    Real lambda_f = std::sqrt(conductivity_rp::const_conductivity * T_burn_ref/
-                              (rho_burn_ref * specific_q_burn * nu * rtilde));
+    Real lambda_f = std::sqrt(conductivity_rp::const_conductivity() * network_rp::T_burn_ref()/
+                              (network_rp::rho_burn_ref() * network_rp::specific_q_burn() * network_rp::nu() * network_rp::rtilde()));
 
-    Real v_f = std::sqrt(conductivity_rp::const_conductivity * specific_q_burn * nu * rtilde/
-                         (rho_burn_ref * eos_state.cp * eos_state.cp * T_burn_ref));
+    Real v_f = std::sqrt(conductivity_rp::const_conductivity() * network_rp::specific_q_burn() * network_rp::nu() * network_rp::rtilde()/
+                         (network_rp::rho_burn_ref() * eos_state.cp * eos_state.cp * network_rp::T_burn_ref()));
 
     std::cout << "flame width = " << lambda_f << std::endl;
     std::cout << "flame speed = " << v_f << std::endl;
 
     // Set up Castro data logs for this problem
 
-    if (castro::sum_interval > 0 && amrex::ParallelDescriptor::IOProcessor()) {
+    if (castro::sum_interval() > 0 && amrex::ParallelDescriptor::IOProcessor()) {
 
         Castro::problem_data_logs.resize(1);
 

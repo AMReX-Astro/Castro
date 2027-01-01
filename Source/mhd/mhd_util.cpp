@@ -111,9 +111,9 @@ Castro::PrimToCons(const Box& bx,
     u_arr(i,j,k,UMAGY) = q_arr(i,j,k,QMAGY);
     u_arr(i,j,k,UMAGZ) = q_arr(i,j,k,QMAGZ);
 
-    // species
-    for (int n = 0; n < NumSpec; n++) {
-      u_arr(i,j,k,UFS+n) = q_arr(i,j,k,QRHO) * q_arr(i,j,k,QFS+n);
+    // passive scalars
+    for (int n = 0; n < npassive; n++) {
+      u_arr(i,j,k,upassmap(n)) = q_arr(i,j,k,QRHO) * q_arr(i,j,k,qpassmap(n));
     }
 
   });

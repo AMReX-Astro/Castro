@@ -180,6 +180,7 @@
     gravity.mlmg_agglomeration = 1
     gravity.mlmg_consolidation = 1
     gravity.mlmg_nsolve = 0
+    gravity.mlmg_no_gpu_sync = 1
     diffusion.verbose = 0
     diffusion.mlmg_maxorder = 4
 [*] problem.dtemp = 1.2e+09
