@@ -50,6 +50,7 @@ Exec/**/extern_parameters.*
 Exec/**/prob_params_auto.F90
 Exec/**/actual_network.F90
 Exec/**/helm_table.dat
+Exec/**/rocky_tables.dat
 Exec/**/state_sizes.f90
 Exec/**/set_indices.F90
 Exec/**/set_conserved.H

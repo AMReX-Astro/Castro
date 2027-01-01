@@ -1,0 +1,4 @@
+binary         integer   1             y
+separation     real      2.0_rt        y
+impact_angle   real      0.0_rt        y
+nsub           integer   4             y
