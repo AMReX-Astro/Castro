@@ -59,13 +59,16 @@ advantage of GPUs, so entire simulations can be run on the GPU.
    give good performance.
 
 
-.. index:: amrex.the_arena_is_managed, amrex.abort_on_out_of_gpu_memory
+.. index:: amrex.the_managed_arena_init_size, amrex.the_arena_is_managed, amrex.abort_on_out_of_gpu_memory
 
 Castro / AMReX have an option to use managed memory for the GPU --
 this means that the data will automatically be migrated from host to
 device (and vice versa) as needed, whenever a page fault is
 encountered.  This can be enabled via:
 ``amrex.the_arena_is_managed=1``.
+
+Castro sets ``amrex.the_managed_arena_init_size=0`` by default to skip
+preallocation in the separate managed arena.
 
 By default, Castro will abort if it runs out of GPU memory.  You can
 disable this via ``amrex.abort_on_out_of_gpu_memory=0`` -- together

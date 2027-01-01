@@ -4403,7 +4403,7 @@ Castro::define_new_center(const MultiFab& S, Real time)
     BoxArray ba(bx);
     int owner = ParallelDescriptor::IOProcessorNumber();
     DistributionMapping dm { Vector<int>(1,owner) };
-    MultiFab mf(ba, dm, 1, 0, MFInfo().SetArena(The_Managed_Arena()));
+    MultiFab mf(ba, dm, 1, 0);
 
     // Define a cube 3-on-a-side around the point with the maximum density
     FillPatch(*this,mf,0,time,State_Type,URHO,1);
@@ -4419,7 +4419,7 @@ Castro::define_new_center(const MultiFab& S, Real time)
     // cell centers We only define a single 3x3 (or 3x3x3) box around
     // max_index above, so this MultiFab should have a single local
     // FAB.
-    AMREX_ALWAYS_ASSERT(mf.local_size() == 1);
+    AMREX_ALWAYS_ASSERT(mf.local_size() == (ParallelDescriptor::IOProcessor() ? 1 : 0));
 
     for (MFIter mfi(mf); mfi.isValid(); ++mfi)
     {
@@ -4428,14 +4428,13 @@ Castro::define_new_center(const MultiFab& S, Real time)
         // it only makes sense for the center to move in 2- or 3-d
 
         const Box& box = mfi.validbox();
-        auto data = mf.array(mfi);
-
-        Real cen = data(mi[0], mi[1], mi[2]);
-
-        amrex::ParallelFor(box,
-        [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept {
-            data(i,j,k) -= cen;
-        });
+        // Only the owner needs this small stencil for the parabolic fit.
+        FArrayBox stencil(box, 1, The_Pinned_Arena());
+        auto const* src = mf[mfi].dataPtr();
+        Gpu::copy(Gpu::deviceToHost, src, src + box.numPts(), stencil.dataPtr());
+        auto const rho = stencil.const_array();
+        Real const cen = rho(mi[0], mi[1], mi[2]);
+        auto data = [&] (int i, int j, int k) { return rho(i,j,k) - cen; };
 
         // This puts the "center" at the cell center
         Real new_center[3];
