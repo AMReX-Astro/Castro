@@ -652,6 +652,13 @@ Castro::react_state(Real time, Real dt)
                 do_burn = false;
             }
 
+            if (!do_burn) {
+                for (int n = 0; n < NQ; ++n) {
+                    I(i,j,k,n) = 0.0_rt;
+                }
+                return;
+            }
+
             // Tell the integrator about the non-reacting source terms,
             // which are advective_source + 1/2 (old source + new source).
             //
@@ -685,17 +692,17 @@ Castro::react_state(Real time, Real dt)
             }
 #endif
 
-            // Convert the current state to primitive data.
-            // This state is U* = U_old + dt A where A = -div U + S_hydro.
-
-            Array1D<Real, 0, NQ-1> q_noreact;
-            Array1D<Real, 0, NQAUX-1> qaux_dummy;
-
-            hydro::conservative_to_primitive(i, j, k, U_new,
+            const bool add_source = castro::add_sdc_react_source_to_advection();
+            Array1D<Real, 0, NQTHERM-1> q_data;
+            auto q = [&] (int n) -> Real& { return q_data(n); };
+            auto get_thermo = [&] () {
+                Array1D<Real, 0, NQAUX-1> qaux_dummy;
+                hydro::conservative_to_primitive(i, j, k, U_new,
 #ifdef MHD
-                                             Bx, By, Bz,
+                                                 Bx, By, Bz,
 #endif
-                                             q_noreact, qaux_dummy, q_noreact.len() == NQ);
+                                                 q, qaux_dummy, false);
+            };
 
             // dual energy formalism: in doing EOS calls in the burn,
             // switch between e and (E - K) depending on (E - K) / E.
@@ -712,13 +719,28 @@ Castro::react_state(Real time, Real dt)
             burn_state.sdc_iter = lsdc_iteration;
             burn_state.num_sdc_iters = castro::sdc_iters();
 
-            if (do_burn) {
+            Real p_star{}, rhoe_star{}, T_star{};
+#ifdef MHD
+            Real ptot_star{};
+#endif
+            {
                 burner(burn_state, dt);
 
                 // If we were unsuccessful, update the failure count.
 
                 if (!burn_state.success) {
                     burn_failed = 1;
+                }
+
+                // U_new still holds the advected state U* until we copy back the burn.
+                if (add_source) {
+                    get_thermo();
+                    p_star = q(QPRES);
+                    rhoe_star = q(QREINT);
+                    T_star = q(QTEMP);
+#ifdef MHD
+                    ptot_star = q(QPTOT);
+#endif
                 }
 
                 // update the state data.
@@ -728,11 +750,18 @@ Castro::react_state(Real time, Real dt)
 #endif
                 U_new(i,j,k,UEDEN) = burn_state.y[SEDEN];
                 U_new(i,j,k,UEINT) = burn_state.y[SEINT];
+                const Real rhoinv = 1.0_rt / U_new(i,j,k,URHO);
                 for (int n = 0; n < NumSpec; n++) {
+                    if (add_source) {
+                        I(i,j,k,QFS+n) = (burn_state.y[SFS+n] * rhoinv - U_new(i,j,k,UFS+n) * rhoinv) * dtInv;
+                    }
                     U_new(i,j,k,UFS+n) = burn_state.y[SFS+n];
                 }
 #if NAUX_NET > 0
                 for (int n = 0; n < NumAux; n++) {
+                    if (add_source) {
+                        I(i,j,k,QFX+n) = (burn_state.y[SFX+n] * rhoinv - U_new(i,j,k,UFX+n) * rhoinv) * dtInv;
+                    }
                     U_new(i,j,k,UFX+n) = burn_state.y[SFX+n];
                 }
 #endif
@@ -782,16 +811,6 @@ Castro::react_state(Real time, Real dt)
 
             }
 
-            // Convert the updated state (with the contribution from burning) to primitive data.
-
-            Array1D<Real, 0, NQ-1> q_new;
-
-            hydro::conservative_to_primitive(i, j, k, U_new,
-#ifdef MHD
-                                             Bx, By, Bz,
-#endif
-                                             q_new, qaux_dummy, q_new.len() == NQ);
-
             // Compute the reaction source term.
 
             // I_q = (q^{n+1} - q^n) / dt - A(q)
@@ -800,10 +819,17 @@ Castro::react_state(Real time, Real dt)
             //
             // so I_q = (q^{n+1} - q*) / dt
 
-            if (castro::add_sdc_react_source_to_advection()) {
-                for (int n = 0; n < NQ; ++n) {
-                    I(i,j,k,n) = (q_new(n) - q_noreact(n)) * dtInv;
+            if (add_source) {
+                get_thermo();
+                for (int n = 0; n < QFS; ++n) {
+                    I(i,j,k,n) = 0.0_rt;
                 }
+                I(i,j,k,QPRES) = (q(QPRES) - p_star) * dtInv;
+                I(i,j,k,QREINT) = (q(QREINT) - rhoe_star) * dtInv;
+                I(i,j,k,QTEMP) = (q(QTEMP) - T_star) * dtInv;
+#ifdef MHD
+                I(i,j,k,QPTOT) = (q(QPTOT) - ptot_star) * dtInv;
+#endif
             }
             else {
                 for (int n = 0; n < NQ; ++n) {
