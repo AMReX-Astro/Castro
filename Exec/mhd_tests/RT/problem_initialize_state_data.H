@@ -24,15 +24,15 @@ void problem_initialize_state_data (int i, int j, int k,
     r[2] = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
 #endif
 
-    Real presmid  = problem::p0_base - problem::rho_1 * problem::split[AMREX_SPACEDIM-1];
+    Real presmid  = problem::p0_base() - problem::rho_1() * problem::split()[AMREX_SPACEDIM-1];
 
     Real pres;
-    if (r[AMREX_SPACEDIM-1] < problem::split[AMREX_SPACEDIM-1]) {
-        pres = problem::p0_base - problem::rho_1 * r[AMREX_SPACEDIM-1];
+    if (r[AMREX_SPACEDIM-1] < problem::split()[AMREX_SPACEDIM-1]) {
+        pres = problem::p0_base() - problem::rho_1() * r[AMREX_SPACEDIM-1];
         state(i,j,k,UEDEN) = pres / (eos_rp::eos_gamma() - 1.0_rt);
         state(i,j,k,UEINT) = pres / (eos_rp::eos_gamma() - 1.0_rt);
     } else {
-        pres = presmid - problem::rho_2 * (r[AMREX_SPACEDIM-1] - problem::split[AMREX_SPACEDIM-1]);
+        pres = presmid - problem::rho_2() * (r[AMREX_SPACEDIM-1] - problem::split()[AMREX_SPACEDIM-1]);
         state(i,j,k,UEDEN) = pres / (eos_rp::eos_gamma() - 1.0_rt);
         state(i,j,k,UEINT) = pres / (eos_rp::eos_gamma() - 1.0_rt);
     }
@@ -43,10 +43,10 @@ void problem_initialize_state_data (int i, int j, int k,
     // This prevents the RT from bending.
 
     Real pertheight = 0.01_rt * 0.5_rt *
-        (std::cos(2.0_rt * M_PI * r[0] / problem::L_x) +
-         std::cos(2.0_rt * M_PI * (problem::L_x - r[0]) / problem::L_x)) + problem::split[AMREX_SPACEDIM-1];
+        (std::cos(2.0_rt * M_PI * r[0] / problem::L_x()) +
+         std::cos(2.0_rt * M_PI * (problem::L_x() - r[0]) / problem::L_x())) + problem::split()[AMREX_SPACEDIM-1];
 
-    state(i,j,k,URHO) = problem::rho_1 + ((problem::rho_2 - problem::rho_1) / 2.0_rt) *
+    state(i,j,k,URHO) = problem::rho_1() + ((problem::rho_2() - problem::rho_1()) / 2.0_rt) *
         (1 + std::tanh((r[AMREX_SPACEDIM-1] - pertheight) / 0.005_rt));
 
     for (int n = 0; n < NumSpec; n++) {

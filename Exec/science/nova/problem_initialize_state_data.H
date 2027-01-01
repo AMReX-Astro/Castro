@@ -74,27 +74,27 @@ void problem_initialize_state_data (int i, int j, int k,
 
 
     //  Now add the velocity perturbation
-    if (problem::apply_vel_field) {
+    if (problem::apply_vel_field()) {
 
         Real zdist = 0.0_rt;
-        Real ydist = y - problem::y_h1 - problem::velpert_scale_ratio * problem::velpert_scale;
+        Real ydist = y - problem::y_h1() - problem::velpert_scale_ratio() * problem::velpert_scale();
 
         Real upert[3] = {0.0_rt};
 
         // loop over each vortex
 
-        for (int vortex = 0; vortex < problem::num_vortices; vortex++) {
+        for (int vortex = 0; vortex < problem::num_vortices(); vortex++) {
 
-            Real xdist = x - problem::xloc_vortices[vortex];
+            Real xdist = x - problem::xloc_vortices()[vortex];
 
             Real r = std::sqrt(xdist * xdist + ydist * ydist + zdist * zdist);
 
-            upert[0] += -(ydist / problem::velpert_scale) * problem::velpert_amplitude *
-                std::exp(-r * r / (2.0_rt * problem::velpert_scale * problem::velpert_scale)) *
+            upert[0] += -(ydist / problem::velpert_scale()) * problem::velpert_amplitude() *
+                std::exp(-r * r / (2.0_rt * problem::velpert_scale() * problem::velpert_scale())) *
                 std::pow(-1.0_rt, vortex+1);
 
-            upert[1] += (xdist / problem::velpert_scale) * problem::velpert_amplitude *
-                std::exp(-r * r / (2.0_rt * problem::velpert_scale * problem::velpert_scale)) *
+            upert[1] += (xdist / problem::velpert_scale()) * problem::velpert_amplitude() *
+                std::exp(-r * r / (2.0_rt * problem::velpert_scale() * problem::velpert_scale())) *
                 std::pow(-1.0_rt, vortex+1);
 
             upert[2] = 0.0_rt;
@@ -113,38 +113,38 @@ void problem_initialize_state_data (int i, int j, int k,
     }
 
     // Now we add the temperature perturbation
-    if (problem::apply_temp_field){
+    if (problem::apply_temp_field()){
 
 #if AMREX_SPACEDIM == 2
 
-        Real ydist = y - problem::y_h1 - problem::width_ratio*problem::width;
-        Real delta = problem::amplitude;
+        Real ydist = y - problem::y_h1() - problem::width_ratio()*problem::width();
+        Real delta = problem::amplitude();
         Real temp_pert = 0.0_rt;
 
-        if (problem::num_vortices % 2 == 0){
-            temp_pert = delta * (1.0_rt + std::sin(static_cast<Real>(problem::num_vortices)*M_PI*x/problem::L_x) ) *
-                std::exp(-std::pow(ydist / problem::width, 2));
+        if (problem::num_vortices() % 2 == 0){
+            temp_pert = delta * (1.0_rt + std::sin(static_cast<Real>(problem::num_vortices())*M_PI*x/problem::L_x()) ) *
+                std::exp(-std::pow(ydist / problem::width(), 2));
         } else {
-            temp_pert = delta * (1.0_rt + std::cos(static_cast<Real>(problem::num_vortices)*M_PI*x/problem::L_x) ) *
-                std::exp(-std::pow(ydist / problem::width, 2));
+            temp_pert = delta * (1.0_rt + std::cos(static_cast<Real>(problem::num_vortices())*M_PI*x/problem::L_x()) ) *
+                std::exp(-std::pow(ydist / problem::width(), 2));
         }
 
         state(i,j,k,UTEMP) = state(i,j,k, UTEMP)*(1.0_rt + temp_pert);
 
 #elif AMREX_SPACEDIM == 3
 
-        Real zdist = z - problem::y_h1 - problem::width_ratio*problem::width;
-        Real delta = problem::amplitude;
+        Real zdist = z - problem::y_h1() - problem::width_ratio()*problem::width();
+        Real delta = problem::amplitude();
         Real temp_pert = 0.0_rt;
 
-        if (problem::num_vortices % 2 == 0){
-            temp_pert = delta * (1.0_rt + std::sin(static_cast<Real>(problem::num_vortices_x)*M_PI*x/problem::L_x) *
-                                 std::cos(static_cast<Real>(problem::num_vortices_y)*M_PI*y/problem::L_y)) *
-                std::exp(-std::pow(zdist / problem::width, 2));
+        if (problem::num_vortices() % 2 == 0){
+            temp_pert = delta * (1.0_rt + std::sin(static_cast<Real>(problem::num_vortices_x())*M_PI*x/problem::L_x()) *
+                                 std::cos(static_cast<Real>(problem::num_vortices_y())*M_PI*y/problem::L_y())) *
+                std::exp(-std::pow(zdist / problem::width(), 2));
         } else {
-            temp_pert = delta * (1.0_rt + std::cos(static_cast<Real>(problem::num_vortices)*M_PI*x/problem::L_x)*
-                                    std::sin(static_cast<Real>(problem::num_vortices_y)*M_PI*y/problem::L_y)) *
-                std::exp(-std::pow(zdist / problem::width, 2));
+            temp_pert = delta * (1.0_rt + std::cos(static_cast<Real>(problem::num_vortices())*M_PI*x/problem::L_x())*
+                                    std::sin(static_cast<Real>(problem::num_vortices_y())*M_PI*y/problem::L_y())) *
+                std::exp(-std::pow(zdist / problem::width(), 2));
         }
         state(i,j,k,UTEMP) = state(i,j,k, UTEMP)*(1.0_rt + temp_pert);
 #endif

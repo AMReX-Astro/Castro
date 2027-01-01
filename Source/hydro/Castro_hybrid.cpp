@@ -107,8 +107,8 @@ Castro::fill_hybrid_hydro_source(MultiFab& sources, const MultiFab& state_in, Re
 
             position(i, j, k, geomdata, loc);
 
-            loc[0] -= problem::center[0];
-            loc[1] -= problem::center[1];
+            loc[0] -= problem::center()[0];
+            loc[1] -= problem::center()[1];
 
             const Real R = std::sqrt(loc[0] * loc[0] + loc[1] * loc[1]);
             if (R == 0.0_rt) {
@@ -183,7 +183,7 @@ Castro::hybrid_to_linear_momentum(MultiFab& state_in, int ng)
             position(i, j, k, geomdata, loc);
 
             for (int dir = 0; dir < AMREX_SPACEDIM; ++dir)
-                loc[dir] -= problem::center[dir];
+                loc[dir] -= problem::center()[dir];
 
             if (loc[0] == 0.0_rt && loc[1] == 0.0_rt) {
                 // The cylindrical basis is undefined on the axis. Keep the

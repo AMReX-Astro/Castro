@@ -9,7 +9,7 @@ void problem_initialize_mhd_data (int i, int j, int k,
 
 
     if (ibdir == 0) {
-        B(i,j,k) = problem::B_0;
+        B(i,j,k) = problem::B_0();
     } else {
         B(i,j,k) = 0.0_rt;
     }

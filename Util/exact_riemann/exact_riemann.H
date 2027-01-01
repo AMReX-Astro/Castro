@@ -26,25 +26,25 @@ exact_riemann() {
 
     // if we are using T as the independent variable (rather than p), then
     // get p now
-    if (problem::use_Tinit) {
+    if (problem::use_Tinit()) {
 
         eos_t eos_state;
-        eos_state.rho = problem::rho_l;
-        eos_state.T = problem::T_l;
+        eos_state.rho = problem::rho_l();
+        eos_state.T = problem::T_l();
         for (int n = 0; n < NumSpec; ++n) {
             eos_state.xn[n] = xn[n];
         }
 
         eos(eos_input_rt, eos_state);
 
-        problem::p_l = eos_state.p;
+        problem::set_p_l(eos_state.p);
 
-        eos_state.rho = problem::rho_r;
-        eos_state.T = problem::T_r;
+        eos_state.rho = problem::rho_r();
+        eos_state.T = problem::T_r();
 
         eos(eos_input_rt, eos_state);
 
-        problem::p_r = eos_state.p;
+        problem::set_p_r(eos_state.p);
 
     }
 
@@ -52,8 +52,8 @@ exact_riemann() {
 
     std::cout << "solving for star state: " << std::endl;
 
-    auto niter = riemann_star_state(problem::rho_l, problem::u_l, problem::p_l, xn,
-                                    problem::rho_r, problem::u_r, problem::p_r, xn,
+    auto niter = riemann_star_state(problem::rho_l(), problem::u_l(), problem::p_l(), xn,
+                                    problem::rho_r(), problem::u_r(), problem::p_r(), xn,
                                     ustar, pstar, W_l, W_r);
 
     std::cout << "found star state, niter = " << niter << "; pstar, ustar = " << pstar << " " << ustar << std::endl;
@@ -64,24 +64,24 @@ exact_riemann() {
 
     // This follows from the discussion around C&G Eq. 15
 
-    amrex::Real dx = (problem::xmax - problem::xmin) / static_cast<amrex::Real>(problem::npts);
+    amrex::Real dx = (problem::xmax() - problem::xmin()) / static_cast<amrex::Real>(problem::npts());
 
     // loop over xi space
 
-    std::cout << "evaluating at t = " << problem::t << std::endl;
+    std::cout << "evaluating at t = " << problem::t() << std::endl;
 
-    for (int i = 1; i <= problem::npts; i++) {
+    for (int i = 1; i <= problem::npts(); i++) {
 
         // compute xi = x/t -- this is the similarity variable for the
         // solution
-        amrex::Real x  = problem::xmin + (static_cast<amrex::Real>(i) - 0.5_rt) * dx;
+        amrex::Real x  = problem::xmin() + (static_cast<amrex::Real>(i) - 0.5_rt) * dx;
 
         amrex::Real rho, u, p, xn_s[NumSpec];
 
-        riemann_sample(problem::rho_l, problem::u_l, problem::p_l, xn,
-                       problem::rho_r, problem::u_r, problem::p_r, xn,
+        riemann_sample(problem::rho_l(), problem::u_l(), problem::p_l(), xn,
+                       problem::rho_r(), problem::u_r(), problem::p_r(), xn,
                        ustar, pstar, W_l, W_r,
-                       x, problem::xjump, problem::t,
+                       x, problem::xjump(), problem::t(),
                        rho, u, p, xn_s);
 
         // get the thermodynamics for this state for output

@@ -10,7 +10,7 @@ void problem_initialize ()
 {
 #ifdef NSE_NET
     // Apply the tolerance before launching the zone initialization kernel.
-    nse_rp::set_ase_tol(problem::nse_tol);
+    nse_rp::set_ase_tol(problem::nse_tol());
 #endif
 
     const Geometry& dgeom = DefaultGeometry();
@@ -19,11 +19,11 @@ void problem_initialize ()
     const Real* probhi = dgeom.ProbHi();
 
     for (int idir = 0; idir < AMREX_SPACEDIM; idir++) {
-        problem::center[idir] = 0.5_rt * (problo[idir] + probhi[idir]);
+        problem::set_center(idir, 0.5_rt * (problo[idir] + probhi[idir]));
     }
 
     for (int idir = AMREX_SPACEDIM; idir < 3; idir++) {
-        problem::center[idir] = 0.0_rt;
+        problem::set_center(idir, 0.0_rt);
     }
 
     // we only work in NSE mode, so the mass fractions are not used by

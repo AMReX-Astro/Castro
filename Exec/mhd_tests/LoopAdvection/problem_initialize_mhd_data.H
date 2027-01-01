@@ -26,7 +26,7 @@ Real A_z (int i, int j, int k,
     Real A;
 
     if (r <= 0.3_rt ) {
-        A = problem::B_0 * (0.3_rt - r);
+        A = problem::B_0() * (0.3_rt - r);
     } else {
         A = 0.0_rt;
     }

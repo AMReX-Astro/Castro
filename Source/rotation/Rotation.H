@@ -179,7 +179,7 @@ inertial_to_rotational_velocity (const int i, const int j, const int k,
   position(i, j, k, geomdata, loc);
 
   for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-    loc[dir] -= problem::center[dir];
+    loc[dir] -= problem::center()[dir];
   }
 
   if (geomdata.Coord() == 2) {
@@ -214,7 +214,7 @@ rotational_to_inertial_velocity (const int i, const int j, const int k,
   position(i, j, k, geomdata, loc);
 
   for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-    loc[dir] -= problem::center[dir];
+    loc[dir] -= problem::center()[dir];
   }
 
   if (geomdata.Coord() == 2) {

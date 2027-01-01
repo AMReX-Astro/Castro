@@ -28,17 +28,17 @@ void problem_initialize_state_data (int i, int j, int k,
 #endif
 
     Real dist = 0;
-    dist = std::sqrt((problem::center[0] - xx) * (problem::center[0] - xx) +
-                     (problem::center[1] - yy) * (problem::center[1] - yy) +
-                     (problem::center[2] - zz) * (problem::center[2] - zz));
+    dist = std::sqrt((problem::center()[0] - xx) * (problem::center()[0] - xx) +
+                     (problem::center()[1] - yy) * (problem::center()[1] - yy) +
+                     (problem::center()[2] - zz) * (problem::center()[2] - zz));
 
     Real p;
-    if (dist <= problem::center[0]) {
-        p = problem::p0 * (1.0_rt + problem::dp_fact *
-                           std::exp(-(dist/problem::L_pert)*(dist/problem::L_pert)) *
+    if (dist <= problem::center()[0]) {
+        p = problem::p0() * (1.0_rt + problem::dp_fact() *
+                           std::exp(-(dist/problem::L_pert())*(dist/problem::L_pert())) *
                            std::pow(std::cos(M_PI*(dist/(probhi[0]-problo[0]))), 6));
     } else {
-        p = problem::p0;
+        p = problem::p0();
     }
 
     state(i,j,k,UMX) = 0.0_rt;
@@ -49,8 +49,8 @@ void problem_initialize_state_data (int i, int j, int k,
     eos_t eos_state;
     eos_state.p =  p;
     eos_state.T = 1.e4_rt;  // initial guess
-    eos_state.rho = problem::rho0;  // initial guess
-    eos_state.s = problem::s0;
+    eos_state.rho = problem::rho0();  // initial guess
+    eos_state.s = problem::s0();
 
     Real xn[NumSpec] = {0.0};
     xn[0] = 1.0;

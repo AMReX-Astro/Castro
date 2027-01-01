@@ -10,8 +10,8 @@ void problem_initialize ()
 
     // Force a different pressure choice for problem 5
 
-    if (problem::problem == 5) {
-        problem::pressure = 10.0;
+    if (problem::problem() == 5) {
+        problem::set_pressure(10.0);
     }
 }
 #endif

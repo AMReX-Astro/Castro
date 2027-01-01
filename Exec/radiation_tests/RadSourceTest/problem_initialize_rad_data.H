@@ -13,11 +13,11 @@ void problem_initialize_rad_data (int i, int j, int k,
 {
 
     if (NGROUPS == 1) {
-        rad(i,j,k,0) = problem::E_rad;
+        rad(i,j,k,0) = problem::E_rad();
 
     } else {
 
-        Real trad = std::pow(problem::E_rad * C::c_light * 0.25_rt / C::sigma_SB, 0.25_rt);
+        Real trad = std::pow(problem::E_rad() * C::c_light * 0.25_rt / C::sigma_SB, 0.25_rt);
 
         Real mgfac = 8.0_rt * M_PI * C::hplanck / std::pow(C::c_light, 3);
 

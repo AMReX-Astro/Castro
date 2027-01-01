@@ -1,8 +1,10 @@
 #ifndef problem_initialize_H
 #define problem_initialize_H
 
+#include <prob_parameters.H>
+
 AMREX_INLINE
-void problem_initialize()
+void problem_initialize ()
 {
     const Geometry& dgeom = DefaultGeometry();
 
@@ -11,7 +13,7 @@ void problem_initialize()
 
     for (int n=0; n < AMREX_SPACEDIM; ++n)
     {
-        problem::center[n] = 0.5_rt * (problo[n] + probhi[n]);
+        problem::set_center(n, 0.5_rt * (problo[n] + probhi[n]));
     }
 
 

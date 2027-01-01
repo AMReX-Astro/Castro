@@ -22,13 +22,9 @@ AMREX_INLINE
 void
 generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
                        const model_t model_params) {
+    static model::initial_model_t initial_model{};
 
-    model::npts = npts_model;
-    model::initialized = true;
-
-    if (npts_model > NPTS_MODEL) {
-        amrex::Error("Error: model has more than NPTS_MODEL points,  Increase MAX_NPTS_MODEL");
-    }
+    initial_model.reset(npts_model);
 
     // compute the pressure scale height (for an isothermal, ideal-gas
     // atmosphere)
@@ -40,7 +36,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
     Real dx = (xmax - xmin) / npts_model;
 
     for (int i = 0; i < npts_model; i++) {
-        model::profile(0).r(i) = xmin + (static_cast<Real>(i) + 0.5_rt) * dx;
+        initial_model.r(i) = xmin + (static_cast<Real>(i) + 0.5_rt) * dx;
     }
 
     for (int i = 0; i < npts_model; i++) {
@@ -53,7 +49,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         // get the zone-center density
 
-        if (problem::do_isentropic == 1) {
+        if (problem::do_isentropic() == 1) {
 
             // We integrate dp/dz = rho g with p = K rho**gamma
             // (isentropic).  Take the zero-point of our integration
@@ -84,8 +80,8 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
             pressure = model_params.p_base;
 
         } else {
-            pressure = model::profile(0).state(i-1, model::ipres) -
-                dx * 0.5_rt * (density + model::profile(0).state(i-1, model::idens)) * std::abs(gravity::const_grav());
+            pressure = initial_model.state(i-1, model::ipres) -
+                dx * 0.5_rt * (density + initial_model.state(i-1, model::idens)) * std::abs(gravity::const_grav());
         }
 
         eos_t eos_state;
@@ -98,15 +94,16 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         eos(eos_input_rp, eos_state);
 
-        model::profile(0).state(i, model::idens) = density;
-        model::profile(0).state(i, model::ipres) = pressure;
-        model::profile(0).state(i, model::itemp) = eos_state.T;
+        initial_model.state(i, model::idens) = density;
+        initial_model.state(i, model::ipres) = pressure;
+        initial_model.state(i, model::itemp) = eos_state.T;
         for (int n = 0; n < NumSpec; n++) {
-            model::profile(0).state(i, model::ispec+n) = model_params.xn[n];
+            initial_model.state(i, model::ispec+n) = model_params.xn[n];
         }
 
     }
 
+    model::set_profile(0, initial_model);
 }
 
 #endif

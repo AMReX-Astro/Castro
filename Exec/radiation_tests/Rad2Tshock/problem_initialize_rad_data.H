@@ -22,11 +22,11 @@ void problem_initialize_rad_data (int i, int j, int k,
     // where length direction is the length side in a square prism
 
     Real length_cell;
-    if (problem::idir == 1) {
+    if (problem::idir() == 1) {
         length_cell = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt);
-    } else if (problem::idir == 2) {
+    } else if (problem::idir() == 2) {
         length_cell = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt);
-    } else if (problem::idir == 3) {
+    } else if (problem::idir() == 3) {
         length_cell = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
     } else {
 #ifndef AMREX_USE_GPU
@@ -36,9 +36,9 @@ void problem_initialize_rad_data (int i, int j, int k,
 
     Real T;
     if (length_cell < 0.0_rt) {
-        T = problem::T0;
+        T = problem::T0();
     } else {
-        T = problem::T1;
+        T = problem::T1();
     }
 
     if (NGROUPS == 1) {

@@ -26,7 +26,7 @@ void problem_initialize_state_data (int i, int j, int k,
 #endif
     if (coord_type <= 1) {
         for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-            r[n] -= problem::center[n];
+            r[n] -= problem::center()[n];
         }
     }
 
@@ -35,7 +35,7 @@ void problem_initialize_state_data (int i, int j, int k,
     Real X[NumSpec] = {0.0_rt};
     X[0] = 1.0_rt;
 
-    state(i,j,k,URHO) = problem::rho0;
+    state(i,j,k,URHO) = problem::rho0();
 
     Real temp = analytic(r, 0.0_rt, coord_type);
 
@@ -56,11 +56,11 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
 
-    state(i,j,k,UEDEN) = problem::rho0 * eos_state.e;
-    state(i,j,k,UEINT) = problem::rho0 * eos_state.e;
+    state(i,j,k,UEDEN) = problem::rho0() * eos_state.e;
+    state(i,j,k,UEINT) = problem::rho0() * eos_state.e;
 
     for (int n = 0; n < NumSpec; n++) {
-        state(i,j,k,UFS+n) = problem::rho0 * X[n];
+        state(i,j,k,UFS+n) = problem::rho0() * X[n];
     }
 
 }

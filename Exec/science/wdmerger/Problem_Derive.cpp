@@ -30,16 +30,16 @@ void ca_derinertialmomentumx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -72,16 +72,16 @@ void ca_derinertialmomentumy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -114,16 +114,16 @@ void ca_derinertialmomentumz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, in
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -156,16 +156,16 @@ void ca_derinertialangmomx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -202,16 +202,16 @@ void ca_derinertialangmomy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -248,16 +248,16 @@ void ca_derinertialangmomz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -294,16 +294,16 @@ void ca_derinertialradmomx(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -338,16 +338,16 @@ void ca_derinertialradmomy(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -382,16 +382,16 @@ void ca_derinertialradmomz(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int 
     [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
     {
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -427,16 +427,16 @@ void ca_derphieff(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncomp*/
     {
 
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif
@@ -472,7 +472,7 @@ void ca_derphieffpm_p(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
         // Don't do anything here if the star no longer exists,
         // or if it never existed.
 
-        if (problem::mass_P <= 0.0_rt) return;
+        if (problem::mass_P() <= 0.0_rt) return;
 
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0];
@@ -489,17 +489,17 @@ void ca_derphieffpm_p(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
         loc[2] = 0.0_rt;
 #endif
 
-        Real r = std::sqrt((loc[0] - problem::com_P[0]) * (loc[0] - problem::com_P[0]) +
-                           (loc[1] - problem::com_P[1]) * (loc[1] - problem::com_P[1]) +
-                           (loc[2] - problem::com_P[2]) * (loc[2] - problem::com_P[2]));
+        Real r = std::sqrt((loc[0] - problem::com_P()[0]) * (loc[0] - problem::com_P()[0]) +
+                           (loc[1] - problem::com_P()[1]) * (loc[1] - problem::com_P()[1]) +
+                           (loc[2] - problem::com_P()[2]) * (loc[2] - problem::com_P()[2]));
 
         for (int iloc = 0; iloc < AMREX_SPACEDIM; ++iloc) {
-            loc[iloc] -= problem::center[iloc];
+            loc[iloc] -= problem::center()[iloc];
         }
 
         auto omega = get_omega_vec(geomdata, j);
 
-        der(i,j,k,0) = -C::Gconst * problem::mass_P / r + rotational_potential(loc, omega, coord);
+        der(i,j,k,0) = -C::Gconst * problem::mass_P() / r + rotational_potential(loc, omega, coord);
     });
 }
 
@@ -526,7 +526,7 @@ void ca_derphieffpm_s(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
         // Don't do anything here if the star no longer exists,
         // or if it never existed.
 
-        if (problem::mass_S <= 0.0_rt) return;
+        if (problem::mass_S() <= 0.0_rt) return;
 
         GpuArray<Real, 3> loc;
         loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0];
@@ -543,17 +543,17 @@ void ca_derphieffpm_s(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*nco
         loc[2] = 0.0_rt;
 #endif
 
-        Real r = std::sqrt((loc[0] - problem::com_S[0]) * (loc[0] - problem::com_S[0]) +
-                           (loc[1] - problem::com_S[1]) * (loc[1] - problem::com_S[1]) +
-                           (loc[2] - problem::com_S[2]) * (loc[2] - problem::com_S[2]));
+        Real r = std::sqrt((loc[0] - problem::com_S()[0]) * (loc[0] - problem::com_S()[0]) +
+                           (loc[1] - problem::com_S()[1]) * (loc[1] - problem::com_S()[1]) +
+                           (loc[2] - problem::com_S()[2]) * (loc[2] - problem::com_S()[2]));
 
         for (int iloc = 0; iloc < AMREX_SPACEDIM; ++iloc) {
-            loc[iloc] -= problem::center[iloc];
+            loc[iloc] -= problem::center()[iloc];
         }
 
         auto omega = get_omega_vec(geomdata, j);
 
-        der(i,j,k,0) = -C::Gconst * problem::mass_S / r + rotational_potential(loc, omega, coord);
+        der(i,j,k,0) = -C::Gconst * problem::mass_S() / r + rotational_potential(loc, omega, coord);
     });
 }
 
@@ -591,16 +591,16 @@ void ca_derrhophiRot(const Box& bx, FArrayBox& derfab, int /*dcomp*/, int /*ncom
     {
 
         GpuArray<Real, 3> loc;
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #else
         loc[1] = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #else
         loc[2] = 0.0_rt;
 #endif

@@ -76,12 +76,21 @@ class GeneratedAccessorTest(unittest.TestCase):
 #define AMREX_IF_ON_HOST(x) EXPAND_HOST_CODE x
 #define AMREX_IF_ON_DEVICE(x)
 """)
+            (root / "AMReX_Vector.H").touch()
+            (root / "network_properties.H").write_text("constexpr int NumSpec = 2;")
+            inputs = root / "_prob_params"
+            inputs.write_text('center real 0.0 y 3\ntoggle integer 0 y\n'
+                              'model_name string "" y\ncomposition real 0.0 n nspec\n')
+            generator = DRIVER.parents[1] / "Util/scripts/write_probdata.py"
+            subprocess.run([sys.executable, str(generator), "-p", str(inputs),
+                            "--cxx_prefix", str(root / "prob")], check=True)
             compiler = shlex.split(os.environ.get("CXX", "c++"))
 
             def compile_body(body):
                 """Use the same declarations for the positive and negative cases."""
                 source = """
 #include <castro_params.H>
+#include <prob_parameters.H>
 using castro::do_hydro;
 using castro::set_do_hydro;
 namespace params = castro;
@@ -101,6 +110,10 @@ auto name = params::job_name();
 set_do_hydro(do_hydro());
 params::set_small_dens(floor);
 PARAM(set_job_name)(name);
+problem::set_toggle(problem::toggle());
+problem::set_center(0, problem::center()[1]);
+problem::set_composition(1, problem::composition()[0]);
+problem::set_model_name(problem::model_name());
 """)
             self.assertEqual(result.returncode, 0, result.stderr)
             for body in ("if (do_hydro) {}",
@@ -110,7 +123,14 @@ PARAM(set_job_name)(name);
                          "auto ptr = &do_hydro;",
                          "if (set_do_hydro) {}",
                          "params::set_do_reflux(params::set_do_hydro);",
-                         "auto setter = PARAM(set_job_name);"):
+                         "auto setter = PARAM(set_job_name);",
+                         "if (problem::toggle) {}",
+                         "using problem::center; if (center) {}",
+                         "if (problem::set_center) {}",
+                         "if (problem::set_toggle) {}",
+                         "if (problem::model_name) {}",
+                         "problem::center()[0] = 1;",
+                         "problem::toggle() = 1;"):
                 with self.subTest(body=body):
                     self.assertNotEqual(compile_body(body).returncode, 0)
 

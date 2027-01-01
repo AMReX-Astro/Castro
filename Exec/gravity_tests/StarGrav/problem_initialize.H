@@ -17,21 +17,21 @@ void problem_initialize ()
 
     // Read initial model
 
-    read_model_file(problem::model_name);
+    read_model_file(problem::model_name());
 
 
 #if AMREX_SPACEDIM == 1
-    problem::center[0] = 0.0_rt;
+    problem::set_center(0, 0.0_rt);
 
 #elif AMREX_SPACEDIM == 2
     //  assume axisymmetric
-    problem::center[0] = 0.0_rt;
-    problem::center[1] = 0.5_rt * (problo[1] + probhi[1]);
+    problem::set_center(0, 0.0_rt);
+    problem::set_center(1, 0.5_rt * (problo[1] + probhi[1]));
 
 #else
-    problem::center[0] = 0.5_rt * (problo[0] + probhi[0]);
-    problem::center[1] = 0.5_rt * (problo[1] + probhi[1]);
-    problem::center[2] = 0.5_rt * (problo[2] + probhi[2]);
+    problem::set_center(0, 0.5_rt * (problo[0] + probhi[0]));
+    problem::set_center(1, 0.5_rt * (problo[1] + probhi[1]));
+    problem::set_center(2, 0.5_rt * (problo[2] + probhi[2]));
 #endif
 
 }

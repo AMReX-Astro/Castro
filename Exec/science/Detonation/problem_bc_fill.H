@@ -15,23 +15,23 @@ void problem_fill_ambient(int i, int j, int k,
     const Real* problo = geomdata.ProbLo();
     const Real* probhi = geomdata.ProbHi();
 
-    Real c_T = problo[0] + problem::center_T * (probhi[0] - problo[0]);
+    Real c_T = problo[0] + problem::center_T() * (probhi[0] - problo[0]);
 
-    state(i,j,k,URHO) = problem::ambient_dens;
+    state(i,j,k,URHO) = problem::ambient_dens();
 
     for (int n = 0; n < NumSpec; ++n) {
-        state(i,j,k,UFS+n) = problem::ambient_dens * problem::ambient_comp[n];
+        state(i,j,k,UFS+n) = problem::ambient_dens() * problem::ambient_comp()[n];
     }
 
     if (x < c_T) {
-        state(i,j,k,UTEMP) = problem::T_l;
-        state(i,j,k,UEINT) = state(i,j,k,URHO) * problem::ambient_e_l;
-        state(i,j,k,UMX  ) = state(i,j,k,URHO) * (problem::vel + problem::grav_acceleration * time);
+        state(i,j,k,UTEMP) = problem::T_l();
+        state(i,j,k,UEINT) = state(i,j,k,URHO) * problem::ambient_e_l();
+        state(i,j,k,UMX  ) = state(i,j,k,URHO) * (problem::vel() + problem::grav_acceleration() * time);
     }
     else {
-        state(i,j,k,UTEMP) = problem::T_r;
-        state(i,j,k,UEINT) = state(i,j,k,URHO) * problem::ambient_e_r;
-        state(i,j,k,UMX  ) = -state(i,j,k,URHO) * (problem::vel + problem::grav_acceleration * time);
+        state(i,j,k,UTEMP) = problem::T_r();
+        state(i,j,k,UEINT) = state(i,j,k,URHO) * problem::ambient_e_r();
+        state(i,j,k,UMX  ) = -state(i,j,k,URHO) * (problem::vel() + problem::grav_acceleration() * time);
     }
 
     state(i,j,k,UMY) = 0.0;

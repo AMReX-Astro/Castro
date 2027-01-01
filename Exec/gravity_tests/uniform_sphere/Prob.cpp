@@ -33,7 +33,7 @@ void Castro::problem_post_init()
     // The correct amount of mass is the mass of a sphere
     // with the given diameter and density.
 
-    Real target_mass = problem::density * (1.0e0 / 6.0e0) * M_PI * std::pow(problem::diameter, 3);
+    Real target_mass = problem::density() * (1.0e0 / 6.0e0) * M_PI * std::pow(problem::diameter(), 3);
 
     Real update_factor = target_mass / actual_mass;
 
@@ -43,7 +43,7 @@ void Castro::problem_post_init()
     amrex::Print() << "  Updating density by the factor " << update_factor << " to ensure total mass matches target mass.\n";
     amrex::Print() << "\n";
 
-    problem::density = problem::density * update_factor;
+    problem::set_density(problem::density() * update_factor);
 
     for (int lev = 0; lev <= parent->finestLevel(); lev++)
     {
@@ -67,21 +67,21 @@ void Castro::problem_post_init()
             amrex::ParallelFor(box,
             [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k)
             {
-                Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+                Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-                Real yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+                Real yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #else
                 Real yy = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-                Real zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+                Real zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #else
                 Real zz = 0.0_rt;
 #endif
 
-                if (std::sqrt(xx * xx + yy * yy + zz * zz) < problem::diameter / 2) {
+                if (std::sqrt(xx * xx + yy * yy + zz * zz) < problem::diameter() / 2) {
                     u(i,j,k,URHO) *= update_factor;
                     for (int n = 0; n < NumSpec; ++n) {
                         u(i,j,k,UFS+n) *= update_factor;
@@ -149,19 +149,19 @@ void Castro::problem_post_init()
             reduce_op.eval(box, reduce_data,
             [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
             {
-                Real radius = 0.5_rt * problem::diameter;
-                Real mass = (4.0_rt / 3.0_rt) * M_PI * radius * radius * radius * problem::density;
+                Real radius = 0.5_rt * problem::diameter();
+                Real mass = (4.0_rt / 3.0_rt) * M_PI * radius * radius * radius * problem::density();
 
-                Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+                Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-                Real yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+                Real yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #else
                 Real yy = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-                Real zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+                Real zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #else
                 Real zz = 0.0_rt;
 #endif

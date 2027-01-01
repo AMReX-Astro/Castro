@@ -55,19 +55,19 @@ void Castro::problem_post_init()
             reduce_op.eval(box, reduce_data,
             [=] AMREX_GPU_HOST_DEVICE (int i, int j, int k) -> ReduceTuple
             {
-                Real radius = 0.5_rt * problem::diameter;
-                Real mass = (4.0_rt / 3.0_rt) * M_PI * radius * radius * radius * problem::density;
+                Real radius = 0.5_rt * problem::diameter();
+                Real mass = (4.0_rt / 3.0_rt) * M_PI * radius * radius * radius * problem::density();
 
-                Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+                Real xx = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
 #if AMREX_SPACEDIM >= 2
-                Real yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+                Real yy = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #else
                 Real yy = 0.0_rt;
 #endif
 
 #if AMREX_SPACEDIM == 3
-                Real zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+                Real zz = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #else
                 Real zz = 0.0_rt;
 #endif
@@ -103,29 +103,29 @@ void Castro::problem_post_init()
                             if (r / radius > 1.e-6_rt) {
 
                                 if (std::abs(x[ii]) / radius > 1.e-6_rt && std::abs(y[jj]) / radius > 1.e-6_rt) {
-                                    phiExact -= C::Gconst * problem::density * (x[ii] * y[jj] * std::atanh(z[kk] / r));
+                                    phiExact -= C::Gconst * problem::density() * (x[ii] * y[jj] * std::atanh(z[kk] / r));
                                 }
 
                                 if (std::abs(y[jj]) / radius > 1.e-6_rt && std::abs(z[kk]) / radius > 1.e-6_rt) {
-                                    phiExact -= C::Gconst * problem::density * (y[jj] * z[kk] * std::atanh(x[ii] / r));
+                                    phiExact -= C::Gconst * problem::density() * (y[jj] * z[kk] * std::atanh(x[ii] / r));
                                 }
 
                                 if (std::abs(z[kk]) / radius > 1.e-6_rt && std::abs(x[ii]) / radius > 1.e-6_rt) {
-                                    phiExact -= C::Gconst * problem::density * (z[kk] * x[ii] * std::atanh(y[jj] / r));
+                                    phiExact -= C::Gconst * problem::density() * (z[kk] * x[ii] * std::atanh(y[jj] / r));
                                 }
 
                                 // Also, avoid a divide-by-zero for the atan terms.
 
                                 if (std::abs(x[ii]) / radius > 1.e-6_rt) {
-                                    phiExact += C::Gconst * problem::density * (x[ii] * x[ii] / 2.0_rt * std::atan(y[jj] * z[kk] / (x[ii] * r)));
+                                    phiExact += C::Gconst * problem::density() * (x[ii] * x[ii] / 2.0_rt * std::atan(y[jj] * z[kk] / (x[ii] * r)));
                                 }
 
                                 if (std::abs(y[jj]) / radius > 1.e-6_rt) {
-                                    phiExact += C::Gconst * problem::density * (y[jj] * y[jj] / 2.0_rt * std::atan(z[kk] * x[ii] / (y[jj] * r)));
+                                    phiExact += C::Gconst * problem::density() * (y[jj] * y[jj] / 2.0_rt * std::atan(z[kk] * x[ii] / (y[jj] * r)));
                                 }
 
                                 if (std::abs(z[kk]) / radius > 1.e-6_rt) {
-                                    phiExact += C::Gconst * problem::density * (z[kk] * z[kk] / 2.0_rt * std::atan(x[ii] * y[jj] / (z[kk] * r)));
+                                    phiExact += C::Gconst * problem::density() * (z[kk] * z[kk] / 2.0_rt * std::atan(x[ii] * y[jj] / (z[kk] * r)));
                                 }
 
                             }

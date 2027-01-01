@@ -23,19 +23,19 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
 
     Real radius = 0.0;
     for (int d = 0; d < AMREX_SPACEDIM; d++) {
-        radius += (loc[d] - problem::center[d]) * (loc[d] - problem::center[d]);
+        radius += (loc[d] - problem::center()[d]) * (loc[d] - problem::center()[d]);
     }
     radius = std::pow(radius, 0.5_rt);
 
     eos_t eos_state;
-    if (radius <= problem::sphere_radius) {
-        eos_state.rho = (problem::sphere_mass * C::M_solar) /
-            (2.0_rt * M_PI * (problem::sphere_radius * problem::sphere_radius) * radius);
+    if (radius <= problem::sphere_radius()) {
+        eos_state.rho = (problem::sphere_mass() * C::M_solar) /
+            (2.0_rt * M_PI * (problem::sphere_radius() * problem::sphere_radius()) * radius);
     } else {
-        eos_state.rho = problem::ambient_density;
+        eos_state.rho = problem::ambient_density();
     }
 
-    eos_state.e = 0.05_rt * C::Gconst * problem::sphere_mass * C::M_solar / radius;
+    eos_state.e = 0.05_rt * C::Gconst * problem::sphere_mass() * C::M_solar / radius;
     for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = 1.0_rt / static_cast<Real>(NumSpec);
     }
@@ -49,9 +49,9 @@ void problem_initialize_state_data (int i, int j, int k, Array4<Real> const& sta
         state(i,j,k,UFS+n) = eos_state.xn[n] * eos_state.rho;
     }
 
-    state(i,j,k,UMX) = state(i,j,k,URHO) * problem::smallu;
-    state(i,j,k,UMY) = state(i,j,k,URHO) * problem::smallu;
-    state(i,j,k,UMZ) = state(i,j,k,URHO) * problem::smallu;
+    state(i,j,k,UMX) = state(i,j,k,URHO) * problem::smallu();
+    state(i,j,k,UMY) = state(i,j,k,URHO) * problem::smallu();
+    state(i,j,k,UMZ) = state(i,j,k,URHO) * problem::smallu();
 
     state(i,j,k,UEDEN) = state(i,j,k,UEINT) +
         (state(i,j,k,UMX) * state(i,j,k,UMX) +

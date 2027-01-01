@@ -19,16 +19,16 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* dx = geomdata.CellSize();
     const Real* problo = geomdata.ProbLo();
 
-    Real x = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+    Real x = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
     Real y = 0.0;
 #if AMREX_SPACEDIM >= 2
-    y = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+    y = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #endif
 
     Real z = 0.0;
 #if AMREX_SPACEDIM == 3
-    z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+    z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #endif
 
     Real dist = std::sqrt(x * x + y * y + z * z);
@@ -128,7 +128,7 @@ void problem_initialize_state_data (int i, int j, int k,
         eos_state.aux[n] = state(i,j,k,UFX+n);
     }
 
-    if (problem::interpolate_pres == 1) {
+    if (problem::interpolate_pres() == 1) {
 
         // we need to get T from P, rho, but consistent with NSE (if
         // we are in NSE)
@@ -178,7 +178,7 @@ void problem_initialize_state_data (int i, int j, int k,
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
 
-    if (problem::perturb_model) {
+    if (problem::perturb_model()) {
         // random numbers between -1 and 1
         GpuArray<Real, 27> alpha{};
         GpuArray<Real, 27> beta{};
@@ -224,24 +224,24 @@ void problem_initialize_state_data (int i, int j, int k,
                     const int n = ii - 1 + 3 * (jj - 1 + 3 * (kk - 1));
                     // compute cosines and sines
                     Real cx = std::cos(2.0_rt * M_PI * Real(ii) *
-                                        (x + problem::center[0]) /
-                                        problem::velpert_scale + phix[n]);
+                                        (x + problem::center()[0]) /
+                                        problem::velpert_scale() + phix[n]);
                     Real cy = std::cos(2.0_rt * M_PI * Real(jj) *
-                                        (y + problem::center[1]) /
-                                        problem::velpert_scale + phiy[n]);
+                                        (y + problem::center()[1]) /
+                                        problem::velpert_scale() + phiy[n]);
                     Real cz = std::cos(2.0_rt * M_PI * Real(kk) *
-                                        (z + problem::center[2]) /
-                                        problem::velpert_scale + phiz[n]);
+                                        (z + problem::center()[2]) /
+                                        problem::velpert_scale() + phiz[n]);
 
                     Real sx = std::sin(2.0_rt * M_PI * Real(ii) *
-                                        (x + problem::center[0]) /
-                                        problem::velpert_scale + phix[n]);
+                                        (x + problem::center()[0]) /
+                                        problem::velpert_scale() + phix[n]);
                     Real sy = std::sin(2.0_rt * M_PI * Real(jj) *
-                                        (y + problem::center[1]) /
-                                        problem::velpert_scale + phiy[n]);
+                                        (y + problem::center()[1]) /
+                                        problem::velpert_scale() + phiy[n]);
                     Real sz = std::sin(2.0_rt * M_PI * Real(kk) *
-                                        (z + problem::center[2]) /
-                                        problem::velpert_scale + phiz[n]);
+                                        (z + problem::center()[2]) /
+                                        problem::velpert_scale() + phiz[n]);
 
                     // compute contribution from perturbation velocity from each mode
                     vpert[0] += (-gamma[n] * Real(jj) * cx * cz * sy +
@@ -261,7 +261,7 @@ void problem_initialize_state_data (int i, int j, int k,
         // apply the cutoff function to the perturbational velocity
         // add perturbational velocity to background velocity
         for (auto n = 0; n < 3; ++n) {
-            vpert[n] *= problem::velpert_amplitude * state(i, j, k, UFS + problem::isi28);
+            vpert[n] *= problem::velpert_amplitude() * state(i, j, k, UFS + problem::isi28());
 
             state(i, j, k, UMX + n) += vpert[n];
         }

@@ -49,7 +49,8 @@ struct model_t {
 AMREX_INLINE
 std::tuple<amrex::Real, amrex::Real, amrex::Real>
 build_star(const model_t& model_params, const Real dx,
-           const amrex::Real rho_c, const amrex::Real rho_he) {
+           const amrex::Real rho_c, const amrex::Real rho_he,
+           model::initial_model_t& initial_model) {
 
     bool fluff = false;
 
@@ -57,7 +58,7 @@ build_star(const model_t& model_params, const Real dx,
     amrex::Array1D<amrex::Real, 0, NPTS_MODEL-1> rl;
     amrex::Array1D<amrex::Real, 0, NPTS_MODEL-1> rr;
 
-    for (int i = 0; i < model::npts; i++) {
+    for (int i = 0; i < initial_model.npts; i++) {
         rl(i) = static_cast<Real>(i) * dx;
         rr(i) = (static_cast<Real>(i) + 1.0) * dx;
     }
@@ -80,13 +81,13 @@ build_star(const model_t& model_params, const Real dx,
 
     // make the initial guess be completely uniform
 
-    for (int i = 0; i < model::npts; ++i) {
-        model::profile(0).state(i, model::idens) = eos_state.rho;
-        model::profile(0).state(i, model::itemp) = eos_state.T;
-        model::profile(0).state(i, model::ipres) = eos_state.p;
+    for (int i = 0; i < initial_model.npts; ++i) {
+        initial_model.state(i, model::idens) = eos_state.rho;
+        initial_model.state(i, model::itemp) = eos_state.T;
+        initial_model.state(i, model::ipres) = eos_state.p;
 
         for (int n = 0; n < NumSpec; ++n) {
-            model::profile(0).state(i, model::ispec+n) = eos_state.xn[n];
+            initial_model.state(i, model::ispec+n) = eos_state.xn[n];
         }
     }
 
@@ -95,7 +96,7 @@ build_star(const model_t& model_params, const Real dx,
 
     M_enclosed(0) = (4.0_rt / 3.0_rt) * M_PI *
         (amrex::Math::powi<3>(rr(0)) - amrex::Math::powi<3>(rl(0))) *
-        model::profile(0).state(0, model::idens);
+        initial_model.state(0, model::idens);
 
     // this is the zone where we switch composition to He
 
@@ -122,12 +123,12 @@ build_star(const model_t& model_params, const Real dx,
     amrex::Real entropy;
     amrex::Real xn[NumSpec];
 
-    for (int i = 1; i < model::npts; ++i) {
+    for (int i = 1; i < initial_model.npts; ++i) {
 
         // as the initial guess for the density, use the previous
         // zone
 
-        dens_zone = model::profile(0).state(i-1, model::idens);
+        dens_zone = initial_model.state(i-1, model::idens);
 
         if (dens_zone > rho_he) {
             temp_zone = model_params.T_core;
@@ -153,8 +154,8 @@ build_star(const model_t& model_params, const Real dx,
             // shifting the profile by FOUR*delta doesn't affect
             // the overall mass.
 
-            Real test = 0.5_rt * (1.0_rt + std::tanh((model::profile(0).r(i) -
-                                                      model::profile(0).r(ihe_layer) -
+            Real test = 0.5_rt * (1.0_rt + std::tanh((initial_model.r(i) -
+                                                      initial_model.r(ihe_layer) -
                                                       4.0_rt * model_params.delta) /
                                                      model_params.delta));
 
@@ -184,7 +185,7 @@ build_star(const model_t& model_params, const Real dx,
                         temp_zone = model_params.T_base;
                         isentropic = false;
                     } else {
-                        temp_zone = model::profile(0).state(i-1, model::itemp);
+                        temp_zone = initial_model.state(i-1, model::itemp);
                         isentropic = true;
                     }
                 }
@@ -215,8 +216,8 @@ build_star(const model_t& model_params, const Real dx,
 
                 if (isentropic) {
 
-                    p_want = model::profile(0).state(i-1, model::ipres) +
-                        dx * 0.5_rt * (dens_zone + model::profile(0).state(i-1, model::idens)) * g_zone;
+                    p_want = initial_model.state(i-1, model::ipres) +
+                        dx * 0.5_rt * (dens_zone + initial_model.state(i-1, model::idens)) * g_zone;
 
                     // now we have two functions to zero:
                     //   A = p_want - p(rho,T)
@@ -288,8 +289,8 @@ build_star(const model_t& model_params, const Real dx,
                     // between the current zone and the one just
                     // inside.
 
-                    p_want = model::profile(0).state(i-1, model::ipres) +
-                        dx * 0.5_rt * (dens_zone + model::profile(0).state(i-1, model::idens)) * g_zone;
+                    p_want = initial_model.state(i-1, model::ipres) +
+                        dx * 0.5_rt * (dens_zone + initial_model.state(i-1, model::idens)) * g_zone;
 
                     eos_state.T = temp_zone;
                     eos_state.rho = dens_zone;
@@ -374,17 +375,17 @@ build_star(const model_t& model_params, const Real dx,
 
         // update the thermodynamics in this zone
 
-        model::profile(0).state(i, model::idens) = dens_zone;
-        model::profile(0).state(i, model::itemp) = temp_zone;
-        model::profile(0).state(i, model::ipres) = pres_zone;
+        initial_model.state(i, model::idens) = dens_zone;
+        initial_model.state(i, model::itemp) = temp_zone;
+        initial_model.state(i, model::ipres) = pres_zone;
 
         for (int n = 0; n < NumSpec; ++n) {
-            model::profile(0).state(i, model::ispec+n) = xn[n];
+            initial_model.state(i, model::ispec+n) = xn[n];
         }
 
         M_enclosed(i) = M_enclosed(i-1) +
             (4.0_rt / 3.0_rt) * M_PI * (rr(i) - rl(i)) *
-            (amrex::Math::powi<2>(rr(i)) + rl(i) * rr(i) + amrex::Math::powi<2>(rl(i))) * model::profile(0).state(i, model::idens);
+            (amrex::Math::powi<2>(rr(i)) + rl(i) * rr(i) + amrex::Math::powi<2>(rl(i))) * initial_model.state(i, model::idens);
 
     } // end loop over zones
 
@@ -395,7 +396,7 @@ build_star(const model_t& model_params, const Real dx,
     // domain.  This is especially the case if we do an isothermal
     // model.  Make sure we integrate over everything in that
     // case.
-    int max_index = icutoff == -1 ? model::npts : icutoff;
+    int max_index = icutoff == -1 ? initial_model.npts : icutoff;
 
     for (int i = 0; i < max_index; ++i) {
 
@@ -412,45 +413,45 @@ build_star(const model_t& model_params, const Real dx,
         // note: some He layers can optionally be enriched with C/O, so
         // only count that C and O if we are in the He layer
 
-        amrex::Real layer_X = model::profile(0).state(i, model::ispec+model_params.ihe4);
+        amrex::Real layer_X = initial_model.state(i, model::ispec+model_params.ihe4);
         if (model_params.X_N14 > 0.0) {
-            layer_X += model::profile(0).state(i, model::ispec+model_params.in14);
+            layer_X += initial_model.state(i, model::ispec+model_params.in14);
         }
 
         if (model_params.X_C12 > 0.0 && layer_X > 10.0 * network_rp::small_x()) {
-            layer_X += model::profile(0).state(i, model::ispec+model_params.ic12);
+            layer_X += initial_model.state(i, model::ispec+model_params.ic12);
         }
 
         if (model_params.X_O16 > 0.0 && layer_X > 10.0 * network_rp::small_x()) {
-            layer_X += model::profile(0).state(i, model::ispec+model_params.io16);
+            layer_X += initial_model.state(i, model::ispec+model_params.io16);
         }
 
         Real core_X{0.0};
         if ((model_params.X_C12 == 0.0 && model_params.X_O16 == 0.0) ||
-            (model::profile(0).state(i, model::ispec+model_params.ihe4) <=
+            (initial_model.state(i, model::ispec+model_params.ihe4) <=
              network_rp::small_x())) {
-            core_X += model::profile(0).state(i, model::ispec+model_params.ic12) +
-                      model::profile(0).state(i, model::ispec+model_params.io16) +
-                      model::profile(0).state(i, model::ispec+model_params.ine20);
+            core_X += initial_model.state(i, model::ispec+model_params.ic12) +
+                      initial_model.state(i, model::ispec+model_params.io16) +
+                      initial_model.state(i, model::ispec+model_params.ine20);
         }
 
-        mass_he += vol * model::profile(0).state(i, model::idens) * layer_X;
-        mass_wd += vol * model::profile(0).state(i, model::idens) * core_X;
+        mass_he += vol * initial_model.state(i, model::idens) * layer_X;
+        mass_wd += vol * initial_model.state(i, model::idens) * core_X;
     }
 
     // compute the maximum HSE error
 
     amrex::Real max_hse_error = -1.e30_rt;
 
-    for (int i = 1; i < model::npts-1; ++i) {
+    for (int i = 1; i < initial_model.npts-1; ++i) {
         amrex::Real g_zone = -C::Gconst * M_enclosed(i-1) / (rr(i-1) * rr(i-1));
-        amrex::Real dpdr = (model::profile(0).state(i, model::ipres) -
-                            model::profile(0).state(i-1, model::ipres)) / dx;
-        amrex::Real rhog = 0.5_rt * (model::profile(0).state(i, model::idens) +
-                                      model::profile(0).state(i-1, model::idens)) * g_zone;
+        amrex::Real dpdr = (initial_model.state(i, model::ipres) -
+                            initial_model.state(i-1, model::ipres)) / dx;
+        amrex::Real rhog = 0.5_rt * (initial_model.state(i, model::idens) +
+                                      initial_model.state(i-1, model::idens)) * g_zone;
 
         if (dpdr != 0.0_rt &&
-            model::profile(0).state(i+1, model::idens) >
+            initial_model.state(i+1, model::idens) >
             model_params.low_density_cutoff) {
             max_hse_error = std::max(max_hse_error, std::abs(dpdr - rhog) / std::abs(dpdr));
         }
@@ -468,17 +469,13 @@ void
 generate_initial_model(const int npts_model, const Real xmax,
                        const model_t& model_params)
 {
+    static model::initial_model_t initial_model{};
 
     // Create a 1-d uniform grid that is identical to the mesh that we
     // are mapping onto, and then we want to force it into HSE on that
     // mesh.
 
-    model::npts = npts_model;
-    model::initialized = true;
-
-    if (npts_model > NPTS_MODEL) {
-        amrex::Error("too many zones requested -- increase NPTS_MODEL");
-    }
+    initial_model.reset(npts_model);
 
     amrex::Real dx = xmax / static_cast<amrex::Real>(npts_model);
 
@@ -489,7 +486,7 @@ generate_initial_model(const int npts_model, const Real xmax,
     // compute the coordinates of the new gridded function
 
     for (int i = 0; i < npts_model; i++) {
-        model::profile(0).r(i) = (static_cast<Real>(i) + 0.5_rt) * dx;
+        initial_model.r(i) = (static_cast<Real>(i) + 0.5_rt) * dx;
     }
 
 
@@ -522,7 +519,7 @@ generate_initial_model(const int npts_model, const Real xmax,
 
         amrex::Real tmp;
 
-        std::tie(mass_wd, mass_he, max_hse_error) = build_star(model_params, dx, rho_c, rho_he);
+        std::tie(mass_wd, mass_he, max_hse_error) = build_star(model_params, dx, rho_c, rho_he, initial_model);
 
         // have we converged?
 
@@ -543,7 +540,7 @@ generate_initial_model(const int npts_model, const Real xmax,
         const amrex::Real rho_c_pert = (1.0 + 1.e-3) * rho_c;
         amrex::Real mass_wd_rc;
         amrex::Real mass_he_rc;
-        std::tie(mass_wd_rc, mass_he_rc, tmp) = build_star(model_params, dx, rho_c_pert, rho_he);
+        std::tie(mass_wd_rc, mass_he_rc, tmp) = build_star(model_params, dx, rho_c_pert, rho_he, initial_model);
 
         // perturb rho_he and see how things change -- we can't make
         // the perturbation too small, since the He density doesn't
@@ -552,7 +549,7 @@ generate_initial_model(const int npts_model, const Real xmax,
         const amrex::Real rho_he_pert = (1.0 + 5.e-2) * rho_he;
         amrex::Real mass_wd_rhe;
         amrex::Real mass_he_rhe;
-        std::tie(mass_wd_rhe, mass_he_rhe, tmp) = build_star(model_params, dx, rho_c, rho_he_pert);
+        std::tie(mass_wd_rhe, mass_he_rhe, tmp) = build_star(model_params, dx, rho_c, rho_he_pert, initial_model);
 
 
         // we'll define 2 expressions:
@@ -609,6 +606,7 @@ generate_initial_model(const int npts_model, const Real xmax,
     amrex::Print() << "maximum HSE error = " << max_hse_error << std::endl;
     amrex::Print() << ResetDisplay << std::endl;
 
+    model::set_profile(0, initial_model);
 }
 
 

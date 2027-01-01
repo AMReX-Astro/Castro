@@ -12,7 +12,7 @@ Real alfven_face_field (int i, int j, int k, int ibdir,
     const Real* problo = geomdata.ProbLo();
 
     const int index[3] = {i, j, k};
-    const Real wave_number[3] = {problem::k_x, problem::k_y, problem::k_z};
+    const Real wave_number[3] = {problem::k_x(), problem::k_y(), problem::k_z()};
 
     // At t = 0 the magnetic field is
     //
@@ -34,7 +34,7 @@ Real alfven_face_field (int i, int j, int k, int ibdir,
     // amplitude A sinc(π k_y Δy) sinc(π k_z Δz), where sinc(0) = 1.
     // These exact face averages preserve zero divergence to roundoff.
     Real phase = 0.0_rt;
-    Real amplitude = problem::amplitude;
+    Real amplitude = problem::amplitude();
     for (int d = 0; d < 3; ++d) {
         const Real offset = d == ibdir ? 0.0_rt : 0.5_rt;
         const Real x = problo[d] + dx[d] * (static_cast<Real>(index[d]) + offset);
@@ -48,9 +48,9 @@ Real alfven_face_field (int i, int j, int k, int ibdir,
     }
     phase = 2.0_rt * std::numbers::pi_v<Real> * (phase - phase_shift);
 
-    return problem::B_0 * problem::normal[ibdir] +
-        amplitude * (problem::t1[ibdir] * std::cos(phase) +
-                     problem::t2[ibdir] * std::sin(phase));
+    return problem::B_0() * problem::normal()[ibdir] +
+        amplitude * (problem::t1()[ibdir] * std::cos(phase) +
+                     problem::t2()[ibdir] * std::sin(phase));
 }
 
 AMREX_GPU_HOST_DEVICE AMREX_INLINE

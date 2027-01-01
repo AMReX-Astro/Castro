@@ -273,12 +273,12 @@ Castro::react_state(MultiFab& s, MultiFab& r, Real time, Real dt, const int stra
             if (castro::drive_initial_convection()) {
                 GpuArray<Real, 3> rr = {0.0_rt};
 
-                rr[0] = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+                rr[0] = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 #if AMREX_SPACEDIM >= 2
-                rr[1] = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+                rr[1] = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #endif
 #if AMREX_SPACEDIM == 3
-                rr[2] = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+                rr[2] = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #endif
 
                 Real dist;
@@ -624,12 +624,12 @@ Castro::react_state(Real time, Real dt)
             if (castro::drive_initial_convection()) {
                 GpuArray<Real, 3> rr = {0.0_rt};
 
-                rr[0] = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+                rr[0] = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 #if AMREX_SPACEDIM >= 2
-                rr[1] = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+                rr[1] = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #endif
 #if AMREX_SPACEDIM == 3
-                rr[2] = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+                rr[2] = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #endif
 
                 Real dist;

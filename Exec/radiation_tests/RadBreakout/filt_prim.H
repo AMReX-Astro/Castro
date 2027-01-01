@@ -21,7 +21,7 @@ void filt_prim (int i, int j, int k,
 
     bool filtered = false;
 
-    if (time < problem::filter_timemax || Snew(i,j,k,URHO) < problem::filter_rhomax) {
+    if (time < problem::filter_timemax() || Snew(i,j,k,URHO) < problem::filter_rhomax()) {
         if (filt_T == 1) {
             filtered = true;
             Snew(i,j,k,URHO ) = ff1(0) *  Stmp(i  ,j,k,URHO ) +

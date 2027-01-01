@@ -22,13 +22,9 @@ AMREX_INLINE
 void
 generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
                        const model_t model_params) {
+    static model::initial_model_t initial_model{};
 
-    model::npts = npts_model;
-    model::initialized = true;
-
-    if (npts_model > NPTS_MODEL) {
-        amrex::Error("Error: model has more than NPTS_MODEL points,  Increase MAX_NPTS_MODEL");
-    }
+    initial_model.reset(npts_model);
 
     // compute the pressure scale height (for an isothermal, ideal-gas
     // atmosphere)
@@ -40,7 +36,7 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
     Real dx = (xmax - xmin) / npts_model;
 
     for (int i = 0; i < npts_model; i++) {
-        model::profile(0).r(i) = xmin + (static_cast<Real>(i) + 0.5_rt) * dx;
+        initial_model.r(i) = xmin + (static_cast<Real>(i) + 0.5_rt) * dx;
     }
 
     for (int i = 0; i < npts_model; i++) {
@@ -48,19 +44,19 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
         amrex::Real density;
         amrex::Real pressure;
 
-        amrex::Real profile = 1.0 - (eos_rp::eos_gamma() - 1.0) / eos_rp::eos_gamma() * model::profile(0).r(i) / model_params.scale_height;
+        amrex::Real profile = 1.0 - (eos_rp::eos_gamma() - 1.0) / eos_rp::eos_gamma() * initial_model.r(i) / model_params.scale_height;
 
         if (profile > 0.0) {
             density = std::max(model_params.dens_base * std::pow(profile, 1.0/(eos_rp::eos_gamma() - 1.0)),
-                               problem::low_density_cutoff);
+                               problem::low_density_cutoff());
         } else {
-            density = problem::low_density_cutoff;
+            density = problem::low_density_cutoff();
         }
 
         if (i == 0) {
             pressure = pres_base;
-        } else if (density <= problem::low_density_cutoff + 1.e-30_rt) {
-            pressure = model::profile(0).state(i-1, model::ipres);
+        } else if (density <= problem::low_density_cutoff() + 1.e-30_rt) {
+            pressure = initial_model.state(i-1, model::ipres);
         } else {
             pressure = pres_base *
                 std::pow(density / model_params.dens_base, eos_rp::eos_gamma());
@@ -80,15 +76,16 @@ generate_initial_model(const int npts_model, const Real xmin, const Real xmax,
 
         eos(eos_input_rp, eos_state);
 
-        model::profile(0).state(i, model::idens) = density;
-        model::profile(0).state(i, model::ipres) = pressure;
-        model::profile(0).state(i, model::itemp) = eos_state.T;
+        initial_model.state(i, model::idens) = density;
+        initial_model.state(i, model::ipres) = pressure;
+        initial_model.state(i, model::itemp) = eos_state.T;
         for (int n = 0; n < NumSpec; n++) {
-            model::profile(0).state(i, model::ispec+n) = model_params.xn[n];
+            initial_model.state(i, model::ispec+n) = model_params.xn[n];
         }
 
     }
 
+    model::set_profile(0, initial_model);
 }
 
 #endif

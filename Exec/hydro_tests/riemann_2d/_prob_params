@@ -1,0 +1,17 @@
+# Quadrant states default to the configuration in inputs_c3.
+rho_1      real    1.5        y
+rho_2      real    0.5323     y
+rho_3      real    0.138      y
+rho_4      real    0.5323     y
+ux_1       real    0.0        y
+ux_2       real    1.206      y
+ux_3       real    1.206      y
+ux_4       real    0.0        y
+uy_1       real    0.0        y
+uy_2       real    0.0        y
+uy_3       real    1.206      y
+uy_4       real    1.206      y
+p_1        real    1.5        y
+p_2        real    0.3        y
+p_3        real    0.029      y
+p_4        real    0.3        y

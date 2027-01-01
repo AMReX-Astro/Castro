@@ -23,17 +23,17 @@ void problem_initialize_mhd_data (int i, int j, int k,
     z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
 #endif
 
-    Real pert = 1.0e-5_rt * std::sin(2.0_rt * M_PI * (problem::k_x * x + problem::k_y * y));
+    Real pert = 1.0e-5_rt * std::sin(2.0_rt * M_PI * (problem::k_x() * x + problem::k_y() * y));
 
     if (ibdir == 0) {
-        B(i,j,k) = (problem::B_0 * problem::u_bx) -
-            std::sqrt(2.0_rt) * problem::B_0 * (problem::cw * problem::cw -
-                                                problem::c_s) * problem::u_ky * pert;
+        B(i,j,k) = (problem::B_0() * problem::u_bx()) -
+            std::sqrt(2.0_rt) * problem::B_0() * (problem::cw() * problem::cw() -
+                                                problem::c_s()) * problem::u_ky() * pert;
 
     } else if (ibdir == 1) {
-        B(i,j,k) = (problem::B_0 * problem::u_by) +
-            std::sqrt(2.0_rt) * problem::B_0 * (problem::cw * problem::cw -
-                                                problem::c_s) * problem::u_kx * pert;
+        B(i,j,k) = (problem::B_0() * problem::u_by()) +
+            std::sqrt(2.0_rt) * problem::B_0() * (problem::cw() * problem::cw() -
+                                                problem::c_s()) * problem::u_kx() * pert;
 
     } else {
         B(i,j,k) = 0.0_rt;

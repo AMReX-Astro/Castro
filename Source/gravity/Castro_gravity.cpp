@@ -390,7 +390,7 @@ void Castro::construct_old_gravity_source(MultiFab& source, MultiFab& state_in, 
             GpuArray<Real, 3> loc;
             position(i, j, k, geomdata, loc);
             for (int n = 0; n < 3; ++n) {
-                loc[n] -= problem::center[n];
+                loc[n] -= problem::center()[n];
             }
 
             GpuArray<Real, 3> hybrid_src;
@@ -588,7 +588,7 @@ void Castro::construct_new_gravity_source(MultiFab& source, MultiFab& state_old,
                 GpuArray<Real, 3> loc;
                 position(i, j, k, geomdata, loc);
                 for (int n = 0; n < 3; ++n) {
-                    loc[n] -= problem::center[n];
+                    loc[n] -= problem::center()[n];
                 }
 
                 GpuArray<Real, 3> hybrid_src;

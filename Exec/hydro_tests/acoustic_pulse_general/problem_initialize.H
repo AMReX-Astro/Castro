@@ -13,7 +13,7 @@ void problem_initialize ()
     const Real* probhi = dgeom.ProbHi();
 
     for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-        problem::center[n] = 0.5_rt * (problo[n] + probhi[n]);
+        problem::set_center(n, 0.5_rt * (problo[n] + probhi[n]));
     }
 
     Real xn[NumSpec] = {0.0};
@@ -22,16 +22,16 @@ void problem_initialize ()
 
     eos_t eos_state;
 
-    eos_state.rho = problem::rho0;
-    eos_state.T = problem::T0;
+    eos_state.rho = problem::rho0();
+    eos_state.T = problem::T0();
     for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = xn[n];
     }
 
     eos(eos_input_rt, eos_state);
 
-    problem::p0 = eos_state.p;
-    problem::s0 = eos_state.s;
+    problem::set_p0(eos_state.p);
+    problem::set_s0(eos_state.s);
 }
 
 #endif

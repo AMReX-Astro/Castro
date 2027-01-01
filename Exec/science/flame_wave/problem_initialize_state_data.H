@@ -17,11 +17,11 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* dx = geomdata.CellSize();
     const Real* problo = geomdata.ProbLo();
 
-    Real x = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+    Real x = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
     Real y = 0.0;
 #if AMREX_SPACEDIM >= 2
-    y = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+    y = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #endif
 
     Real z = 0.0;
@@ -51,14 +51,14 @@ void problem_initialize_state_data (int i, int j, int k,
 
     Real f;
 
-    if (r < problem::x_half_max) {
+    if (r < problem::x_half_max()) {
         f = 1.0_rt;
 
-    } else if (r > problem::x_half_max + problem::x_half_width) {
+    } else if (r > problem::x_half_max() + problem::x_half_width()) {
         f = 0.0_rt;
 
     } else {
-        f = -(r - problem::x_half_max) / problem::x_half_width + 1.0_rt;
+        f = -(r - problem::x_half_max()) / problem::x_half_width() + 1.0_rt;
     }
 
     state(i,j,k,URHO) = f * interpolate(height, model::idens, 1) +

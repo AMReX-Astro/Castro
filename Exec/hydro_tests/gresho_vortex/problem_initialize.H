@@ -20,12 +20,12 @@ void problem_initialize ()
 
 
     for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-        problem::center[n] = 0.5_rt * (problo[n] + probhi[n]);
+        problem::set_center(n, 0.5_rt * (problo[n] + probhi[n]));
     }
 
     // characteristic scales
-    problem::x_r = probhi[0] - problo[0];
-    problem::q_r = 0.4_rt * M_PI * problem::x_r / problem::t_r;
+    problem::set_x_r(probhi[0] - problo[0]);
+    problem::set_q_r(0.4_rt * M_PI * problem::x_r() / problem::t_r());
 
     // pressure peaks at r = 1/5 from the center
     // where p = p0 + 25/2 r^2, so peak pressure is p = p0 + 1/2
@@ -35,8 +35,8 @@ void problem_initialize ()
     //
     // p0 = rho q^2 / (gamma M^2) - 1/2
 
-    problem::p0 = problem::rho0 * std::pow(problem::q_r, 2.0) /
-        (eos_rp::eos_gamma() * std::pow(problem::M0, 2.0)) - 0.5_rt;
+    problem::set_p0(problem::rho0() * std::pow(problem::q_r(), 2.0) /
+        (eos_rp::eos_gamma() * std::pow(problem::M0(), 2.0)) - 0.5_rt);
 
 }
 

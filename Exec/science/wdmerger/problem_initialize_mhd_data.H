@@ -14,13 +14,13 @@ Real A_x (int i, int j, int k,
     bool ccz = true;
     position(i, j, k, geomdata, loc, ccx, ccy, ccz);
 
-    Real x_P = loc[0] - problem::center_P_initial[0];
-    Real y_P = loc[0] - problem::center_P_initial[1];
-    Real z_P = loc[0] - problem::center_P_initial[2];
+    Real x_P = loc[0] - problem::center_P_initial()[0];
+    Real y_P = loc[0] - problem::center_P_initial()[1];
+    Real z_P = loc[0] - problem::center_P_initial()[2];
 
-    Real x_S = loc[0] - problem::center_S_initial[0];
-    Real y_S = loc[0] - problem::center_S_initial[1];
-    Real z_S = loc[0] - problem::center_S_initial[2];
+    Real x_S = loc[0] - problem::center_S_initial()[0];
+    Real y_S = loc[0] - problem::center_S_initial()[1];
+    Real z_S = loc[0] - problem::center_S_initial()[2];
 
     Real dist_P = std::sqrt(std::pow(x_P, 2) + std::pow(y_P, 2) + std::pow(z_P, 2));
     Real dist_S = std::sqrt(std::pow(x_S, 2) + std::pow(y_S, 2) + std::pow(z_S, 2));
@@ -33,29 +33,29 @@ Real A_x (int i, int j, int k,
 
     Real A;
 
-    if (problem::mass_P > 0.0_rt && (dist_P < problem::radius_P)) {
+    if (problem::mass_P() > 0.0_rt && (dist_P < problem::radius_P())) {
 
         // Vector potential inside the primary star
 
-        A = -problem::m_0 * dist_P * std::sin(theta_P) * std::sin(phi_P) / std::pow(problem::radius_P, 3);
+        A = -problem::m_0() * dist_P * std::sin(theta_P) * std::sin(phi_P) / std::pow(problem::radius_P(), 3);
 
     }
-    else if (problem::mass_S > 0.0_rt && (dist_S < problem::radius_S)) {
+    else if (problem::mass_S() > 0.0_rt && (dist_S < problem::radius_S())) {
 
         // Vector potential inside the secondary star
 
-        A = -problem::m_0 * dist_S * std::sin(theta_S) * std::sin(phi_S) / std::pow(problem::radius_S, 3);
+        A = -problem::m_0() * dist_S * std::sin(theta_S) * std::sin(phi_S) / std::pow(problem::radius_S(), 3);
 
     }
     else  {
 
         // Dipole outside the primary star
 
-        A = -problem::m_0 * std::sin(theta_P) * std::sin(phi_P) / (dist_P * dist_P);
+        A = -problem::m_0() * std::sin(theta_P) * std::sin(phi_P) / (dist_P * dist_P);
 
         // Add contribution of dipole outside the secondary star
 
-        A += -problem::m_0 * std::sin(theta_S) * std::sin(phi_S) / (dist_S * dist_S);
+        A += -problem::m_0() * std::sin(theta_S) * std::sin(phi_S) / (dist_S * dist_S);
 
     }
 
@@ -73,13 +73,13 @@ Real A_y (int i, int j, int k,
     bool ccz = true;
     position(i, j, k, geomdata, loc, ccx, ccy, ccz);
 
-    Real x_P = loc[0] - problem::center_P_initial[0];
-    Real y_P = loc[0] - problem::center_P_initial[1];
-    Real z_P = loc[0] - problem::center_P_initial[2];
+    Real x_P = loc[0] - problem::center_P_initial()[0];
+    Real y_P = loc[0] - problem::center_P_initial()[1];
+    Real z_P = loc[0] - problem::center_P_initial()[2];
 
-    Real x_S = loc[0] - problem::center_S_initial[0];
-    Real y_S = loc[0] - problem::center_S_initial[1];
-    Real z_S = loc[0] - problem::center_S_initial[2];
+    Real x_S = loc[0] - problem::center_S_initial()[0];
+    Real y_S = loc[0] - problem::center_S_initial()[1];
+    Real z_S = loc[0] - problem::center_S_initial()[2];
 
     Real dist_P = std::sqrt(std::pow(x_P, 2) + std::pow(y_P, 2) + std::pow(z_P, 2));
     Real dist_S = std::sqrt(std::pow(x_S, 2) + std::pow(y_S, 2) + std::pow(z_S, 2));
@@ -92,29 +92,29 @@ Real A_y (int i, int j, int k,
 
     Real A;
 
-    if (problem::mass_P > 0.0_rt && (dist_P < problem::radius_P)) {
+    if (problem::mass_P() > 0.0_rt && (dist_P < problem::radius_P())) {
 
         // Vector potential inside the primary star
 
-        A = -problem::m_0 * dist_P * std::sin(theta_P) * std::cos(phi_P) / std::pow(problem::radius_P, 3);
+        A = -problem::m_0() * dist_P * std::sin(theta_P) * std::cos(phi_P) / std::pow(problem::radius_P(), 3);
 
     }
-    else if (problem::mass_S > 0.0_rt && (dist_S < problem::radius_S)) {
+    else if (problem::mass_S() > 0.0_rt && (dist_S < problem::radius_S())) {
 
         // Vector potential inside the secondary star
 
-        A = -problem::m_0 * dist_S * std::sin(theta_S) * std::cos(phi_S) / std::pow(problem::radius_S, 3);
+        A = -problem::m_0() * dist_S * std::sin(theta_S) * std::cos(phi_S) / std::pow(problem::radius_S(), 3);
 
     }
     else  {
 
         // Dipole outside the primary star
 
-        A = -problem::m_0 * std::sin(theta_P) * std::cos(phi_P) / (dist_P * dist_P);
+        A = -problem::m_0() * std::sin(theta_P) * std::cos(phi_P) / (dist_P * dist_P);
 
         // Add contribution of dipole outside the secondary star
 
-        A += -problem::m_0 * std::sin(theta_P) * std::cos(phi_P) / (dist_S * dist_S);
+        A += -problem::m_0() * std::sin(theta_P) * std::cos(phi_P) / (dist_S * dist_S);
 
     }
 

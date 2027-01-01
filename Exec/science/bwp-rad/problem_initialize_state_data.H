@@ -16,14 +16,14 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* problo = geomdata.ProbLo();
 
 #if AMREX_SPACEDIM == 3
-    Real zcen = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+    Real zcen = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #else
     Real zcen = 0.0_rt;
 #endif
 
-    Real ycen = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+    Real ycen = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 
-    Real xcen = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+    Real xcen = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
 #if AMREX_SPACEDIM == 2
     Real dist = std::sqrt(xcen * xcen + ycen * ycen);

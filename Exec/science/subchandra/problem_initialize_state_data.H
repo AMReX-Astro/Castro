@@ -17,16 +17,16 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* dx = geomdata.CellSize();
     const Real* problo = geomdata.ProbLo();
 
-    Real x = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
+    Real x = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
 
     Real y = 0.0;
 #if AMREX_SPACEDIM >= 2
-    y = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+    y = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 #endif
 
     Real z = 0.0;
 #if AMREX_SPACEDIM == 3
-    z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center[2];
+    z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt) - problem::center()[2];
 #endif
 
     Real dist = sqrt(x*x + y*y + z*z);
@@ -71,8 +71,8 @@ void problem_initialize_state_data (int i, int j, int k,
     }
 
 #ifdef NSE_NET
-    state(i,j,k,UMUP) = problem::mu_p;
-    state(i,j,k,UMUN) = problem::mu_n;
+    state(i,j,k,UMUP) = problem::mu_p();
+    state(i,j,k,UMUN) = problem::mu_n();
 #endif
 
     // initial velocities = 0
@@ -86,23 +86,23 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // perturbation is on the vertical-axis
 
-    Real pert_center = problem::R_pert + problem::R_He_base;
+    Real pert_center = problem::R_pert() + problem::R_He_base();
 
 #if AMREX_SPACEDIM == 1
     Real r1 = std::sqrt((x - pert_center) * (x - pert_center)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
 #elif AMREX_SPACEDIM == 2
     Real r1 = std::sqrt(x * x + (y - pert_center) * (y - pert_center)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
 #else
     Real r1 = std::sqrt(x * x + y * y + (z - pert_center) * (z - pert_center)) /
-        (2.5e6_rt * problem::pert_rad_factor);
+        (2.5e6_rt * problem::pert_rad_factor());
 #endif
 
     // convolve the temperature perturbation with the amount of He
-    Real X_he = burn_state.xn[problem::ihe4];
+    Real X_he = burn_state.xn[problem::ihe4()];
 
-    Real Tpert = T0 * (1.0_rt + X_he * problem::pert_temp_factor *
+    Real Tpert = T0 * (1.0_rt + X_he * problem::pert_temp_factor() *
                        (0.150e0_rt * (1.0_rt + std::tanh(2.0_rt - r1))));
 
     Real dT = Tpert - T0;
@@ -111,11 +111,11 @@ void problem_initialize_state_data (int i, int j, int k,
 #if AMREX_SPACEDIM == 3
     // optional second perturbation
 
-    if (problem::second_pert_angle > 0) {
+    if (problem::second_pert_angle() > 0) {
 
-        Real angle_rad = problem::second_pert_angle * M_PI / 180.0_rt;
+        Real angle_rad = problem::second_pert_angle() * M_PI / 180.0_rt;
 
-        Real second_pert_center = problem::second_R_pert + problem::R_He_base;
+        Real second_pert_center = problem::second_R_pert() + problem::R_He_base();
 
         // these are measured with respect to the center
 
@@ -128,11 +128,11 @@ void problem_initialize_state_data (int i, int j, int k,
         Real dz_pert = z - z_pert;
 
         Real r2 = std::sqrt(dx_pert * dx_pert + dy_pert * dy_pert + dz_pert * dz_pert) /
-            (2.5e6_rt * problem::second_pert_rad_factor);
+            (2.5e6_rt * problem::second_pert_rad_factor());
 
         // we are assuming here that the 2 perturbations don't overlap
 
-        Tpert = T0 * (1.0_rt + X_he * problem::second_pert_temp_factor *
+        Tpert = T0 * (1.0_rt + X_he * problem::second_pert_temp_factor() *
                       (0.150e0_rt * (1.0_rt + std::tanh(2.0_rt - r2))));
 
         dT += (Tpert - T0);

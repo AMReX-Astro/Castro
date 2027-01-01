@@ -18,9 +18,9 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* probhi = geomdata.ProbHi();
 
     Real L = probhi[0] - problo[0];
-    Real x_int = problo[0] + problem::pert_frac * L;
+    Real x_int = problo[0] + problem::pert_frac() * L;
 
-    Real pert_width = problem::pert_delta * L;
+    Real pert_width = problem::pert_delta() * L;
 
     // fuel state
 
@@ -28,11 +28,11 @@ void problem_initialize_state_data (int i, int j, int k,
     for (int n = 0; n < NumSpec; n++) {
         xn_fuel[n] = 0.0_rt;
     }
-    xn_fuel[problem::ifuel] = 1.0_rt;
+    xn_fuel[problem::ifuel()] = 1.0_rt;
 
     eos_t eos_state;
-    eos_state.rho = problem::rho_fuel;
-    eos_state.T = problem::T_fuel;
+    eos_state.rho = problem::rho_fuel();
+    eos_state.T = problem::T_fuel();
     for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = xn_fuel[n];
     }
@@ -44,13 +44,13 @@ void problem_initialize_state_data (int i, int j, int k,
 
     // compute the ash state
 
-    Real rho_ash = problem::rho_fuel / (1.0_rt + 0.6_rt * network_rp::specific_q_burn() / e_fuel);
-    Real e_ash = e_fuel - p_fuel*(1.0_rt/rho_ash - 1.0_rt / problem::rho_fuel) + network_rp::specific_q_burn();
+    Real rho_ash = problem::rho_fuel() / (1.0_rt + 0.6_rt * network_rp::specific_q_burn() / e_fuel);
+    Real e_ash = e_fuel - p_fuel*(1.0_rt/rho_ash - 1.0_rt / problem::rho_fuel()) + network_rp::specific_q_burn();
     Real xn_ash[NumSpec];
     for (int n = 0; n < NumSpec; n++) {
         xn_ash[n] = 0.0_rt;
     }
-    xn_ash[problem::iash] = 1.0_rt;
+    xn_ash[problem::iash()] = 1.0_rt;
 
     eos_state.rho = rho_ash;
     eos_state.e = e_ash;
@@ -82,7 +82,7 @@ void problem_initialize_state_data (int i, int j, int k,
 
         Real f = (xx - x_int) / pert_width;
         eos_state.e = (1.0_rt - f) * e_ash + f * e_fuel;
-        eos_state.rho = (1.0_rt - f) * rho_ash + f * problem::rho_fuel;
+        eos_state.rho = (1.0_rt - f) * rho_ash + f * problem::rho_fuel();
         for (int n = 0; n < NumSpec; n++) {
             eos_state.xn[n] = (1.0_rt - f) * xn_ash[n] + f * xn_fuel[n];
         }
@@ -101,12 +101,12 @@ void problem_initialize_state_data (int i, int j, int k,
 
         // fuel
 
-        state(i,j,k,URHO ) = problem::rho_fuel;
-        state(i,j,k,UEDEN) = problem::rho_fuel * e_fuel;
-        state(i,j,k,UEINT) = problem::rho_fuel * e_fuel;
-        state(i,j,k,UTEMP) = problem::T_fuel;
+        state(i,j,k,URHO ) = problem::rho_fuel();
+        state(i,j,k,UEDEN) = problem::rho_fuel() * e_fuel;
+        state(i,j,k,UEINT) = problem::rho_fuel() * e_fuel;
+        state(i,j,k,UTEMP) = problem::T_fuel();
         for (int n = 0; n < NumSpec; n++) {
-            state(i,j,k,UFS+n) = problem::rho_fuel * xn_fuel[n];
+            state(i,j,k,UFS+n) = problem::rho_fuel() * xn_fuel[n];
         }
 
     }

@@ -22,7 +22,7 @@ namespace scf {
         GpuArray<Real, 3> r = {0.0};
         position(i, j, k, geomdata, r);
         for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-            r[n] -= problem::center[n];
+            r[n] -= problem::center()[n];
         }
 
         // Do a trilinear interpolation to find the contribution from
@@ -108,8 +108,8 @@ Castro::do_hscf_solve()
     // rotating star. We are provided the distance from the center,
     // and the axis we're measuring on.
 
-    GpuArray<Real, 3> scf_r_A = {problem::center[0], problem::center[1], problem::center[2]};
-    GpuArray<Real, 3> scf_r_B = {problem::center[0], problem::center[1], problem::center[2]};
+    GpuArray<Real, 3> scf_r_A = {problem::center()[0], problem::center()[1], problem::center()[2]};
+    GpuArray<Real, 3> scf_r_B = {problem::center()[0], problem::center()[1], problem::center()[2]};
 
     // Note that the sign is somewhat arbitrary here.
 
@@ -372,7 +372,7 @@ Castro::do_hscf_solve()
                     GpuArray<Real, 3> r = {0.0};
                     position(i, j, k, geomdata, r);
                     for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-                        r[n] -= problem::center[n];
+                        r[n] -= problem::center()[n];
                     }
 
                     Real scale = scf::scale_factor(i, j, k, geomdata, scf_r_A);
@@ -425,7 +425,7 @@ Castro::do_hscf_solve()
                     GpuArray<Real, 3> r = {0.0};
                     position(i, j, k, geomdata, r);
                     for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-                        r[n] -= problem::center[n];
+                        r[n] -= problem::center()[n];
                     }
 
                     auto omega = get_omega_vec(geomdata, j);
@@ -601,7 +601,7 @@ Castro::do_hscf_solve()
                         GpuArray<Real, 3> r = {0.0};
                         position(i, j, k, geomdata, r);
                         for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-                            r[n] -= problem::center[n];
+                            r[n] -= problem::center()[n];
                         }
 
                         Real dV = geometry_util::volume(i, j, k, geomdata);

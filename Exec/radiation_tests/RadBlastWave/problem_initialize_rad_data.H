@@ -31,7 +31,7 @@ void problem_initialize_rad_data (int i, int j, int k,
     Real dz_sub = 0.0_rt;
 #endif
 
-    Real r2init = (problem::r1 * probhi[0]) * (problem::r1 * probhi[0]);
+    Real r2init = (problem::r1() * probhi[0]) * (problem::r1() * probhi[0]);
 
     Real xcl = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt);
 
@@ -99,8 +99,8 @@ void problem_initialize_rad_data (int i, int j, int k,
         }
     }
 
-    Real T_zone = std::pow((vol_pert * std::pow(problem::T1, 4) +
-                            vol_ambient * std::pow(problem::T0, 4)) /
+    Real T_zone = std::pow((vol_pert * std::pow(problem::T1(), 4) +
+                            vol_ambient * std::pow(problem::T0(), 4)) /
                            (vol_pert + vol_ambient), 0.25_rt);
 
     // set radiation energy density to a T**4

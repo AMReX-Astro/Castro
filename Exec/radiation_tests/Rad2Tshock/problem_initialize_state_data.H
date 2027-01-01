@@ -17,11 +17,11 @@ void problem_initialize_state_data (int i, int j, int k,
     // where length direction is the length side in a square prism
 
     Real length_cell{};
-    if (problem::idir == 1) {
+    if (problem::idir() == 1) {
         length_cell = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt);
-    } else if (problem::idir == 2) {
+    } else if (problem::idir() == 2) {
         length_cell = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt);
-    } else if (problem::idir == 3) {
+    } else if (problem::idir() == 3) {
         length_cell = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
     } else {
 #ifndef AMREX_USE_GPU
@@ -30,7 +30,7 @@ void problem_initialize_state_data (int i, int j, int k,
     }
 
     if (length_cell < 0.e0_rt) {
-        state(i,j,k,URHO) = problem::rho0;
+        state(i,j,k,URHO) = problem::rho0();
 
         // set the composition to be all in the first species
 
@@ -39,25 +39,25 @@ void problem_initialize_state_data (int i, int j, int k,
         }
         state(i,j,k,UFS) = state(i,j,k,URHO);
 
-        state(i,j,k,UTEMP) = problem::T0;
+        state(i,j,k,UTEMP) = problem::T0();
 
-        if (problem::idir == 1) {
-            state(i,j,k,UMX) = problem::rho0 * problem::v0;
+        if (problem::idir() == 1) {
+            state(i,j,k,UMX) = problem::rho0() * problem::v0();
             state(i,j,k,UMY) = 0.0_rt;
             state(i,j,k,UMZ) = 0.0_rt;
 
-        } else if (problem::idir == 2) {
+        } else if (problem::idir() == 2) {
             state(i,j,k,UMX) = 0.0_rt;
-            state(i,j,k,UMY) = problem::rho0 * problem::v0;
+            state(i,j,k,UMY) = problem::rho0() * problem::v0();
             state(i,j,k,UMZ) = 0.0_rt;
 
-        } else if (problem::idir == 3) {
+        } else if (problem::idir() == 3) {
             state(i,j,k,UMX) = 0.0_rt;
             state(i,j,k,UMY) = 0.0_rt;
-            state(i,j,k,UMZ) = problem::rho0 * problem::v0;
+            state(i,j,k,UMZ) = problem::rho0() * problem::v0();
         }
     } else {
-         state(i,j,k,URHO) = problem::rho1;
+         state(i,j,k,URHO) = problem::rho1();
 
          //  set the composition to be all in the first species
 
@@ -66,22 +66,22 @@ void problem_initialize_state_data (int i, int j, int k,
          }
          state(i,j,k,UFS) = state(i,j,k,URHO);
 
-         state(i,j,k,UTEMP) = problem::T1;
+         state(i,j,k,UTEMP) = problem::T1();
 
-         if (problem::idir == 1) {
-             state(i,j,k,UMX) = problem::rho1 * problem::v1;
+         if (problem::idir() == 1) {
+             state(i,j,k,UMX) = problem::rho1() * problem::v1();
              state(i,j,k,UMY) = 0.0_rt;
              state(i,j,k,UMZ) = 0.0_rt;
 
-         } else if (problem::idir == 2) {
+         } else if (problem::idir() == 2) {
              state(i,j,k,UMX) = 0.0_rt;
-             state(i,j,k,UMY) = problem::rho1 * problem::v1;
+             state(i,j,k,UMY) = problem::rho1() * problem::v1();
              state(i,j,k,UMZ) = 0.0_rt;
 
-         } else if (problem::idir == 3) {
+         } else if (problem::idir() == 3) {
              state(i,j,k,UMX) = 0.0_rt;
              state(i,j,k,UMY) = 0.0_rt;
-             state(i,j,k,UMZ) = problem::rho1 * problem::v1;
+             state(i,j,k,UMZ) = problem::rho1() * problem::v1();
          }
 
     }

@@ -19,7 +19,7 @@ void problem_initialize_rad_data (int i, int j, int k,
 
     for (int igroup = 0; igroup < NGROUPS; igroup++) {
 
-        Real xx = C::hplanck * nugroup[igroup] / (C::k_B * problem::T_0);
+        Real xx = C::hplanck * nugroup[igroup] / (C::k_B * problem::T_0());
         if (xx > 708.e0_rt) {
             // exp(708+eps) will give 1.e308 -- the limits of IEEE floating point,
             // and generate an overflow exception

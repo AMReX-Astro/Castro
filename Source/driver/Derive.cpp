@@ -589,12 +589,12 @@ extern "C"
       [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
       {
         GpuArray<Real, 3> loc = {0.0};
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #endif
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #endif
 
         if (castro::domain_is_plane_parallel()) {
@@ -642,12 +642,12 @@ extern "C"
       {
 
         GpuArray<Real, 3> loc = {0.0};
-        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+        loc[0] = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 #if AMREX_SPACEDIM >= 2
-        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+        loc[1] = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #endif
 #if AMREX_SPACEDIM == 3
-        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+        loc[2] = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #endif
 
         if (castro::domain_is_plane_parallel()) {
@@ -739,7 +739,7 @@ extern "C"
 #endif
 
                          for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-                           loc[dir] -= problem::center[dir];
+                           loc[dir] -= problem::center()[dir];
                          }
 
                          // Explicitly computing only the required cross-product as in inertial_to_rotational_velocity
@@ -788,7 +788,7 @@ extern "C"
                          loc[2] = 0.0_rt;
 #endif
                          for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-                           loc[dir] -= problem::center[dir];
+                           loc[dir] -= problem::center()[dir];
                          }
 
                          if (idir == 0) { // cross_product(loc, mom): ang_mom(1)->x)
@@ -837,7 +837,7 @@ extern "C"
 #endif
 
                          for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
-                           loc[dir] -= problem::center[dir];
+                           loc[dir] -= problem::center()[dir];
                          }
 
                          if (idir == 0) { // cross_product(loc, mom): ang_mom(1)->x)

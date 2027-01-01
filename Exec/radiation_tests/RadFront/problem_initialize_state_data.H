@@ -13,14 +13,14 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* dx = geomdata.CellSize();
     const Real* problo = geomdata.ProbLo();
 
-    state(i,j,k,URHO) = problem::rho_0;
+    state(i,j,k,URHO) = problem::rho_0();
 
     state(i,j,k,UMX) = 0.0_rt;
     state(i,j,k,UMY) = 0.0_rt;
     state(i,j,k,UMZ) = 0.0_rt;
 
-    state(i,j,k,UEDEN) = problem::rhoe_0;
-    state(i,j,k,UEINT) = problem::rhoe_0;
+    state(i,j,k,UEDEN) = problem::rhoe_0();
+    state(i,j,k,UEINT) = problem::rhoe_0();
 
     // set the composition to be all in the first species
 
@@ -29,6 +29,6 @@ void problem_initialize_state_data (int i, int j, int k,
     }
     state(i,j,k,UFS) = state(i,j,k,URHO);
 
-    state(i,j,k,UTEMP) = problem::T_0;
+    state(i,j,k,UTEMP) = problem::T_0();
 }
 #endif

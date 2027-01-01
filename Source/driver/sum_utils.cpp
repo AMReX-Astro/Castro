@@ -389,7 +389,7 @@ Castro::gwstrain (Real time,
             position(i, j, k, geomdata, r);
 
             for (int n = 0; n < 3; ++n) {
-                r[n] -= problem::center[n];
+                r[n] -= problem::center()[n];
             }
 
             Real rhoInv;

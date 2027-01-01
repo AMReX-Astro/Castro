@@ -24,12 +24,12 @@ void problem_initialize ()
 
     // Figure out R_0, the maximum pressure radius.
 
-    problem::density_maximum_radius = std::pow(C::Gconst * castro::point_mass() / (omega * omega), 1.0_rt/3.0_rt);
+    problem::set_density_maximum_radius(std::pow(C::Gconst * castro::point_mass() / (omega * omega), 1.0_rt/3.0_rt));
 
     // Maximum and minimum vertical extent of the torus is the same as the radial extent
 
-    problem::torus_width = 0.5_rt * (problem::outer_radius - problem::inner_radius);
-    problem::torus_center = problem::inner_radius + problem::torus_width;
+    problem::set_torus_width(0.5_rt * (problem::outer_radius() - problem::inner_radius()));
+    problem::set_torus_center(problem::inner_radius() + problem::torus_width());
 
 }
 

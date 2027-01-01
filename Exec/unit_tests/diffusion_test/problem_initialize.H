@@ -18,18 +18,18 @@ void problem_initialize ()
 
     // set center variable
 
-    // Note problem::center = 0 by default for 2d spherical geometry.
-    if ((problem::center[0] == 0.0_rt) && (coord_type == 0)) {
-        problem::center[0] = 0.5_rt * (problo[0] + probhi[0]);
+    // Note center is zero by default for 2d spherical geometry.
+    if ((problem::center()[0] == 0.0_rt) && (coord_type == 0)) {
+        problem::set_center(0, 0.5_rt * (problo[0] + probhi[0]));
     }
 #if AMREX_SPACEDIM >= 2
-    if ((problem::center[1] == 0.0_rt) && (coord_type <= 1)) {
-        problem::center[1] = 0.5_rt * (problo[1] + probhi[1]);
+    if ((problem::center()[1] == 0.0_rt) && (coord_type <= 1)) {
+        problem::set_center(1, 0.5_rt * (problo[1] + probhi[1]));
     }
 #endif
 #if AMREX_SPACEDIM == 3
-    if (problem::center[2] == 0.0_rt) {
-        problem::center[2] = 0.5_rt * (problo[2] + probhi[2]);
+    if (problem::center()[2] == 0.0_rt) {
+        problem::set_center(2, 0.5_rt * (problo[2] + probhi[2]));
     }
 #endif
 
@@ -43,7 +43,7 @@ void problem_initialize ()
     X[0] = 1.0_rt;
 
     eos_t eos_state;
-    eos_state.T = problem::T1;
+    eos_state.T = problem::T1();
     eos_state.rho = 1.0_rt;
     for (int n = 0; n < NumSpec; n++) {
         eos_state.xn[n] = X[n];
@@ -58,9 +58,9 @@ void problem_initialize ()
     // diffusion coefficient is D = k/(rho c_v). we are doing an ideal
     // gas, so c_v is constant, so find the rho that combines with
     // the conductivity
-    problem::rho0 = eos_state.conductivity / (problem::diff_coeff * eos_state.cv);
+    problem::set_rho0(eos_state.conductivity / (problem::diff_coeff() * eos_state.cv));
 #else
-    problem::rho0 = 1.0_rt;
+    problem::set_rho0(1.0_rt);
 #endif
 
 }

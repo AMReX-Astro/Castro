@@ -15,16 +15,16 @@ void problem_bc_fill(int i, int j, int k,
     const int* domlo = geomdata.Domain().loVect();
     const int* domhi = geomdata.Domain().hiVect();
 
-    Real x = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center[0];
+    Real x = problo[0] + (static_cast<Real>(i) + 0.5_rt) * dx[0] - problem::center()[0];
 
     Real y = 0.0;
 #if AMREX_SPACEDIM >= 2
-    y = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center[1];
+    y = problo[1] + (static_cast<Real>(j) + 0.5_rt) * dx[1] - problem::center()[1];
 #endif
 
     Real z = 0.0;
 #if AMREX_SPACEDIM == 3
-    z = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center[2];
+    z = problo[2] + (static_cast<Real>(k) + 0.5_rt) * dx[2] - problem::center()[2];
 #endif
 
     Real r = std::sqrt(x * x + y * y + z * z);
@@ -33,7 +33,7 @@ void problem_bc_fill(int i, int j, int k,
     if (bcs(0).lo(0) == amrex::BCType::foextrap && i < domlo[0]) {
 
         int ic = domlo[0];
-        Real xc = problo[0] + (static_cast<Real>(ic) + 0.5_rt) * dx[0] - problem::center[0];
+        Real xc = problo[0] + (static_cast<Real>(ic) + 0.5_rt) * dx[0] - problem::center()[0];
         Real rc = std::sqrt(xc * xc + y * y + z * z);
 
         Real momc = std::sqrt(state(ic,j,k,UMX) * state(ic,j,k,UMX) +
@@ -53,7 +53,7 @@ void problem_bc_fill(int i, int j, int k,
     if (bcs(0).hi(0) == amrex::BCType::foextrap && i > domhi[0]) {
 
         int ic = domhi[0];
-        Real xc = problo[0] + (static_cast<Real>(ic) + 0.5_rt) * dx[0] - problem::center[0];
+        Real xc = problo[0] + (static_cast<Real>(ic) + 0.5_rt) * dx[0] - problem::center()[0];
         Real rc = std::sqrt(xc * xc + y * y + z * z);
 
         Real momc = std::sqrt(state(ic,j,k,UMX) * state(ic,j,k,UMX) +
@@ -74,7 +74,7 @@ void problem_bc_fill(int i, int j, int k,
     if (bcs(0).lo(1) == amrex::BCType::foextrap && j < domlo[1]) {
 
         int jc = domlo[1];
-        Real yc = problo[1] + (static_cast<Real>(jc) + 0.5_rt) * dx[1] - problem::center[1];
+        Real yc = problo[1] + (static_cast<Real>(jc) + 0.5_rt) * dx[1] - problem::center()[1];
         Real rc = std::sqrt(x * x + yc * yc + z * z);
 
         Real momc = std::sqrt(state(i,jc,k,UMX) * state(i,jc,k,UMX) +
@@ -94,7 +94,7 @@ void problem_bc_fill(int i, int j, int k,
     if (bcs(0).hi(1) == amrex::BCType::foextrap && j > domhi[1]) {
 
         int jc = domhi[1];
-        Real yc = problo[1] + (static_cast<Real>(jc) + 0.5_rt) * dx[1] - problem::center[1];
+        Real yc = problo[1] + (static_cast<Real>(jc) + 0.5_rt) * dx[1] - problem::center()[1];
         Real rc = std::sqrt(x * x + yc * yc + z * z);
 
         Real momc = std::sqrt(state(i,jc,k,UMX) * state(i,jc,k,UMX) +
@@ -115,7 +115,7 @@ void problem_bc_fill(int i, int j, int k,
     if (bcs(0).lo(2) == amrex::BCType::foextrap && k < domlo[2]) {
 
         int kc = domlo[2];
-        Real zc = problo[2] + (static_cast<Real>(kc) + 0.5_rt) * dx[2] - problem::center[2];
+        Real zc = problo[2] + (static_cast<Real>(kc) + 0.5_rt) * dx[2] - problem::center()[2];
         Real rc = std::sqrt(x * x + y * y + zc * zc);
 
         Real momc = std::sqrt(state(i,j,kc,UMX) * state(i,j,kc,UMX) +
@@ -135,7 +135,7 @@ void problem_bc_fill(int i, int j, int k,
     if (bcs(0).hi(2) == amrex::BCType::foextrap && k > domhi[2]) {
 
         int kc = domhi[2];
-        Real zc = problo[2] + (static_cast<Real>(kc) + 0.5_rt) * dx[2] - problem::center[2];
+        Real zc = problo[2] + (static_cast<Real>(kc) + 0.5_rt) * dx[2] - problem::center()[2];
         Real rc = std::sqrt(x * x + y * y + zc * zc);
 
         Real momc = std::sqrt(state(i,j,kc,UMX) * state(i,j,kc,UMX) +

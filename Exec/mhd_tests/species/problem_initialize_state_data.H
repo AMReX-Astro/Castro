@@ -25,16 +25,16 @@ void problem_initialize_state_data (int i, int j, int k,
     z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
 #endif
 
-    state(i,j,k,URHO) = problem::rho;
-    state(i,j,k,UMX) = problem::rho * problem::u_x;
-    state(i,j,k,UMY) = problem::rho * problem::u_y;
-    state(i,j,k,UMZ) = problem::rho * problem::u_z;
-    state(i,j,k,UEDEN) = problem::rhoe +
-        0.5_rt * problem::rho * (problem::u_x * problem::u_x +
-                                 problem::u_y * problem::u_y +
-                                 problem::u_z * problem::u_z);
-    state(i,j,k,UEINT) = problem::rhoe;
-    state(i,j,k,UTEMP) = problem::T;
+    state(i,j,k,URHO) = problem::rho();
+    state(i,j,k,UMX) = problem::rho() * problem::u_x();
+    state(i,j,k,UMY) = problem::rho() * problem::u_y();
+    state(i,j,k,UMZ) = problem::rho() * problem::u_z();
+    state(i,j,k,UEDEN) = problem::rhoe() +
+        0.5_rt * problem::rho() * (problem::u_x() * problem::u_x() +
+                                 problem::u_y() * problem::u_y() +
+                                 problem::u_z() * problem::u_z());
+    state(i,j,k,UEINT) = problem::rhoe();
+    state(i,j,k,UTEMP) = problem::T();
 
     Real r2 = std::pow(x - 0.5_rt, 2);
 #if AMREX_SPACEDIM >= 2
@@ -49,22 +49,22 @@ void problem_initialize_state_data (int i, int j, int k,
         state(i,j,k,UFS+n) = 0.0_rt;
     }
     const Real X = std::exp(-r2);
-    state(i,j,k,UFS) = problem::rho * X;
-    state(i,j,k,UFS+1) = problem::rho * (1.0_rt - X);
+    state(i,j,k,UFS) = problem::rho() * X;
+    state(i,j,k,UFS+1) = problem::rho() * (1.0_rt - X);
 
     // The first tracer follows the first species. The others stay uniform.
     for (int n = 0; n < NumAdv; ++n) {
-        state(i,j,k,UFA+n) = problem::rho * (n == 0 ? X : 0.25_rt);
+        state(i,j,k,UFA+n) = problem::rho() * (n == 0 ? X : 0.25_rt);
     }
 
 #ifdef AUX_THERMO
     eos_t eos_state;
     for (int n = 0; n < NumSpec; ++n) {
-        eos_state.xn[n] = state(i,j,k,UFS+n) / problem::rho;
+        eos_state.xn[n] = state(i,j,k,UFS+n) / problem::rho();
     }
     set_aux_comp_from_X(eos_state);
     for (int n = 0; n < NumAux; ++n) {
-        state(i,j,k,UFX+n) = problem::rho * eos_state.aux[n];
+        state(i,j,k,UFX+n) = problem::rho() * eos_state.aux[n];
     }
 #endif
 

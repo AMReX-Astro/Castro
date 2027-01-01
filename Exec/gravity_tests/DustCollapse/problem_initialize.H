@@ -7,18 +7,18 @@
 AMREX_INLINE
 void problem_initialize ()
 {
-    problem::center[0] = problem::center_x;
+    problem::set_center(0, problem::center_x());
 
 #if AMREX_SPACEDIM >= 2
-    problem::center[1] = problem::center_y;
+    problem::set_center(1, problem::center_y());
 #else
-    problem::center[1] = 0.0_rt;
+    problem::set_center(1, 0.0_rt);
 #endif
 
 #if AMREX_SPACEDIM == 3
-    problem::center[2] = problem::center_z;
+    problem::set_center(2, problem::center_z());
 #else
-    problem::center[2] = 0.0_rt;
+    problem::set_center(2, 0.0_rt);
 #endif
 
     const Geometry& dgeom = DefaultGeometry();
@@ -42,29 +42,29 @@ void problem_initialize ()
 
     // set the composition to be uniform
     for (int n = 0; n < NumSpec; ++n) {
-        problem::X_0[n] = 0.0_rt;
+        problem::set_X_0(n, 0.0_rt);
     }
-    problem::X_0[0] = 1.0_rt;
+    problem::set_X_0(0, 1.0_rt);
 
     // get the ambient temperature and sphere temperature, T_0
 
     eos_t eos_state;
 
-    eos_state.rho = problem::rho_0;
-    eos_state.p   = problem::p_0;
+    eos_state.rho = problem::rho_0();
+    eos_state.p   = problem::p_0();
     for (int n = 0; n < NumSpec; ++n) {
-        eos_state.xn[n] = problem::X_0[n];
+        eos_state.xn[n] = problem::X_0()[n];
     }
     eos_state.T = castro::small_temp(); // Initial guess for the EOS
 
     eos(eos_input_rp, eos_state);
 
-    problem::T_0 = eos_state.T;
+    problem::set_T_0(eos_state.T);
 
-    eos_state.rho = problem::rho_ambient;
+    eos_state.rho = problem::rho_ambient();
 
     eos(eos_input_rp, eos_state);
 
-    problem::T_ambient = eos_state.T;
+    problem::set_T_ambient(eos_state.T);
 }
 #endif

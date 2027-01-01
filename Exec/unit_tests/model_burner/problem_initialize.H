@@ -18,11 +18,11 @@ void problem_initialize ()
 
     // read the initial model
 
-    read_model_file(problem::model_name);
+    read_model_file(problem::model_name());
 
     // do the burning
 
-    for (int k = 0; k < model::npts; k++) {
+    for (int k = 0; k < model::npts(); k++) {
 
         burn_t burn_state;
 
@@ -36,12 +36,12 @@ void problem_initialize ()
 
         burn_state.success = true;
 
-        burner(burn_state, problem::burn_dt);
+        burner(burn_state, problem::burn_dt());
 
         if (! burn_state.success) {
             std::cout << "burning failed for zone " << k << std::endl;
         } else {
-            std::cout << "zone, enuc = " << k << " " << burn_state.e / problem::burn_dt << std::endl;
+            std::cout << "zone, enuc = " << k << " " << burn_state.e / problem::burn_dt() << std::endl;
         }
     }
 

@@ -17,21 +17,21 @@ void problem_initialize_state_data (int i, int j, int k,
     const Real* dx = geomdata.CellSize();
     const Real* problo = geomdata.ProbLo();
 
-    Real r = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center[0];
-    Real theta = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center[1];
+    Real r = problo[0] + dx[0] * (static_cast<Real>(i) + 0.5_rt) - problem::center()[0];
+    Real theta = problo[1] + dx[1] * (static_cast<Real>(j) + 0.5_rt) - problem::center()[1];
 
     // blending factor
 
     Real f;
 
-    if (theta < problem::theta_half_max) {
+    if (theta < problem::theta_half_max()) {
         f = 1.0_rt;
 
-    } else if (theta > problem::theta_half_max + problem::theta_half_width) {
+    } else if (theta > problem::theta_half_max() + problem::theta_half_width()) {
         f = 0.0_rt;
 
     } else {
-        f = -(theta - problem::theta_half_max) / problem::theta_half_width + 1.0_rt;
+        f = -(theta - problem::theta_half_max()) / problem::theta_half_width() + 1.0_rt;
     }
 
     state(i,j,k,URHO) = f * interpolate(r, model::idens, 1) +

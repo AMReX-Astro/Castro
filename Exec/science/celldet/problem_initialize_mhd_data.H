@@ -15,7 +15,7 @@ void problem_initialize_mhd_data (int i, int j, int k,
     Real z = problo[2] + dx[2] * (static_cast<Real>(k) + 0.5_rt);
 
     if (ibdir == 0) {
-        B(i,j,k) = problem::B_0;
+        B(i,j,k) = problem::B_0();
 
     } else if (ibdir == 1) {
         B(i,j,k) = 0.0_rt;

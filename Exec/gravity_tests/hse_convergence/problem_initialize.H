@@ -17,7 +17,7 @@ void problem_initialize ()
     const Real* probhi = dgeom.ProbHi();
 
     for (int n = 0; n < AMREX_SPACEDIM; ++n) {
-        problem::center[n] = 0.5_rt * (problo[n] + probhi[n]);
+        problem::set_center(n, 0.5_rt * (problo[n] + probhi[n]));
     }
 
 
@@ -27,8 +27,8 @@ void problem_initialize ()
     }
 
     model_t model_params;
-    model_params.T_base = problem::temp_base;
-    model_params.dens_base = problem::dens_base;
+    model_params.T_base = problem::temp_base();
+    model_params.dens_base = problem::dens_base();
     for (auto& X : model_params.xn) {
         X = 100 * network_rp::small_x();
     }

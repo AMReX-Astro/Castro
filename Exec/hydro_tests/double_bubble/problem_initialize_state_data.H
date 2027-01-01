@@ -42,37 +42,37 @@ void problem_initialize_state_data (int i, int j, int k,
         state(i,j,k,UFS+n) = interpolate(height, model::ispec+n);
     }
 
-    if (problem::single == 0) {
+    if (problem::single() == 0) {
 
 #if AMREX_SPACEDIM == 1
         amrex::Error("Error: 1-d not supported");
 
 #elif AMREX_SPACEDIM == 2
-        Real x1 = problem::left_bubble_x_center;
-        Real y1 = problem::r_pert_center;
+        Real x1 = problem::left_bubble_x_center();
+        Real y1 = problem::r_pert_center();
         Real z1 = 0.0_rt;
 
-        Real x2 = problem::right_bubble_x_center;
-        Real y2 = problem::r_pert_center;
+        Real x2 = problem::right_bubble_x_center();
+        Real y2 = problem::r_pert_center();
         Real z2 = 0.0_rt;
 
 #else
-        Real x1 = problem::left_bubble_x_center;
-        Real y1 = problem::center[1];
-        Real z1 = problem::r_pert_center;
+        Real x1 = problem::left_bubble_x_center();
+        Real y1 = problem::center()[1];
+        Real z1 = problem::r_pert_center();
 
-        Real x2 = problem::right_bubble_x_center;
+        Real x2 = problem::right_bubble_x_center();
         Real y2 = center[1];
-        Real z2 = problem::r_pert_center;
+        Real z2 = problem::r_pert_center();
 #endif
 
         Real r1 = std::sqrt((x - x1) * (x - x1) +
                             (y - y1) * (y - y1) +
-                            (z - z1) * (z - z1)) / problem::pert_width;
+                            (z - z1) * (z - z1)) / problem::pert_width();
 
         Real r2 = std::sqrt((x - x2) * (x - x2) +
                             (y - y2) * (y - y2) +
-                            (z - z2) * (z - z2)) / problem::pert_width;
+                            (z - z2) * (z - z2)) / problem::pert_width();
 
         eos_t eos_state;
 
@@ -87,7 +87,7 @@ void problem_initialize_state_data (int i, int j, int k,
         // same so they have the same buoyancy
 
         if (r1 < 2.0_rt) {
-            state(i,j,k,URHO) = dens * (1.0_rt - (problem::pert_factor * (1.0_rt + std::tanh(2.0_rt - r1))));
+            state(i,j,k,URHO) = dens * (1.0_rt - (problem::pert_factor() * (1.0_rt + std::tanh(2.0_rt - r1))));
             for (int n = 0; n < NumSpec; n++) {
                 eos_state.xn[n] = 0.0_rt;
             }
@@ -95,7 +95,7 @@ void problem_initialize_state_data (int i, int j, int k,
         }
 
         if (r2 < 2.0_rt) {
-            state(i,j,k,URHO) = dens * (1.0_rt - (problem::pert_factor * (1.0_rt + std::tanh(2.0_rt - r2))));
+            state(i,j,k,URHO) = dens * (1.0_rt - (problem::pert_factor() * (1.0_rt + std::tanh(2.0_rt - r2))));
             for (int n = 0; n < NumSpec; n++) {
                 eos_state.xn[n] = 0.0_rt;
             }
@@ -132,18 +132,18 @@ void problem_initialize_state_data (int i, int j, int k,
 #if AMREX_SPACEDIM == 1
         amrex::Error("Error: 1-d not supported");
 #elif AMREX_SPACEDIM == 2
-        Real x1 = problem::left_bubble_x_center;
-        Real y1 = problem::r_pert_center;
-        Real z1 = problem::center[2];
+        Real x1 = problem::left_bubble_x_center();
+        Real y1 = problem::r_pert_center();
+        Real z1 = problem::center()[2];
 #else
-        Real x1 = problem::left_bubble_x_center;
-        Real y1 = problem::center[1];
-        Real z1 = problem::r_pert_center;
+        Real x1 = problem::left_bubble_x_center();
+        Real y1 = problem::center()[1];
+        Real z1 = problem::r_pert_center();
 #endif
 
         Real r1 = std::sqrt((x - x1) * (x - x1) +
                             (y - y1) * (y - y1) +
-                            (z - z1) * (z - z1)) / problem::pert_width;
+                            (z - z1) * (z - z1)) / problem::pert_width();
 
         eos_t eos_state;
 
@@ -159,7 +159,7 @@ void problem_initialize_state_data (int i, int j, int k,
         // same so they have the same buoyancy
 
         if (r1 < 2.0_rt) {
-            state(i,j,k,URHO) = dens * (1.0_rt - (problem::pert_factor * (1.0_rt + std::tanh(2.0_rt - r1))));
+            state(i,j,k,URHO) = dens * (1.0_rt - (problem::pert_factor() * (1.0_rt + std::tanh(2.0_rt - r1))));
             for (int n = 0; n < NumSpec; n++) {
                 eos_state.xn[n] = 0.0_rt;
             }

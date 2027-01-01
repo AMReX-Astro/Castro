@@ -13,10 +13,10 @@ void Castro::problem_post_simulation (Vector<std::unique_ptr<AmrLevel> >& amr_le
     const auto geomdata = castro.geom.data();
     const auto& S = castro.get_new_data(State_Type);
 
-    const Real knorm = std::sqrt(problem::k_x * problem::k_x +
-                                 problem::k_y * problem::k_y +
-                                 problem::k_z * problem::k_z);
-    const Real va = problem::B_0 / std::sqrt(problem::rho_0);
+    const Real knorm = std::sqrt(problem::k_x() * problem::k_x() +
+                                 problem::k_y() * problem::k_y() +
+                                 problem::k_z() * problem::k_z());
+    const Real va = problem::B_0() / std::sqrt(problem::rho_0());
     const Real phase_shift = knorm * va * time;  // cycles
 
     MultiFab error(S.boxArray(), S.DistributionMap(), 6, 0);
