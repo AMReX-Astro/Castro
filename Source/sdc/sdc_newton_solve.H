@@ -187,11 +187,11 @@ namespace newton {
                 if (n < NumSpec+1) {
                     // for species, atol is the mass fraction limit, so we
                     // multiply by density to get a partial density limit
-                    eps = integrator_rp::rtol_spec * std::abs(burn_state.y[SFS-1+n]) +
-                        integrator_rp::atol_spec * std::abs(U_new[URHO]);
+                    eps = integrator_rp::rtol_spec() * std::abs(burn_state.y[SFS-1+n]) +
+                        integrator_rp::atol_spec() * std::abs(U_new[URHO]);
                 } else {
-                    eps = integrator_rp::rtol_enuc * std::abs(burn_state.y[SEINT]) +
-                        integrator_rp::atol_enuc;
+                    eps = integrator_rp::rtol_enuc() * std::abs(burn_state.y[SEINT]) +
+                        integrator_rp::atol_enuc();
                 }
                 err_sum += f(n) * f(n) / (eps * eps);
             }
@@ -278,7 +278,7 @@ namespace newton {
                 // normalize species -- we are working with rho X_k here
                 Real sum_rhoX = 0.0_rt;
                 for (int n = 0; n < NumSpec; ++n) {
-                    U_begin[UFS + n] = amrex::max(U_begin[URHO] * network_rp::small_x, U_begin[UFS + n]);
+                    U_begin[UFS + n] = amrex::max(U_begin[URHO] * network_rp::small_x(), U_begin[UFS + n]);
                     sum_rhoX += U_begin[UFS + n];
                 }
                 for (int n = 0; n < NumSpec; ++n) {

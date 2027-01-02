@@ -82,8 +82,8 @@ void set_wd_composition (Real mass, Real& envelope_mass, Real core_comp[NumSpec]
     int iMg24 = network_spec_index("magnesium-24");
 
     for (int n = 0; n < NumSpec; ++n) {
-        core_comp[n] = small_x;
-        envelope_comp[n] = small_x;
+        core_comp[n] = network_rp::small_x();
+        envelope_comp[n] = network_rp::small_x();
     }
 
     envelope_mass = 0.0_rt;

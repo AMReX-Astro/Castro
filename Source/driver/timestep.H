@@ -444,7 +444,7 @@ namespace timestep {
                 Real e = burn_state.e;
                 Real X[NumSpec];
                 for (int n = 0; n < NumSpec; ++n) {
-                    X[n] = amrex::max(burn_state.xn[n], small_x);
+                    X[n] = amrex::max(burn_state.xn[n], network_rp::small_x());
                 }
 
                 eos(eos_input_rt, burn_state);

@@ -8,6 +8,11 @@
 AMREX_INLINE
 void problem_initialize ()
 {
+#ifdef NSE_NET
+    // Apply the tolerance before launching the zone initialization kernel.
+    nse_rp::set_ase_tol(problem::nse_tol);
+#endif
+
     const Geometry& dgeom = DefaultGeometry();
 
     const Real* problo = dgeom.ProbLo();

@@ -3243,7 +3243,7 @@ Castro::normalize_species (MultiFab& S_new, int ng)
                     }
                 }
 
-                U_cell[UFS+n] = amrex::Clamp(U_cell[UFS+n], network_rp::small_x * rho, rho);
+                U_cell[UFS+n] = amrex::Clamp(U_cell[UFS+n], network_rp::small_x() * rho, rho);
                 rhoX_sum += U_cell[UFS+n];
             }
 
