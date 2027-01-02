@@ -175,6 +175,9 @@ Again, these are only relevant if <code class="docutils literal notranslate"><sp
 <span class="pre">TRUE</span></code> in the <code class="docutils literal notranslate"><span class="pre">GNUmakefile</span></code> and <code class="docutils literal notranslate"><span class="pre">castro.do_grav</span></code> = 1 in the inputs
 file. If both of these are set then the user is required to specify
 the gravity type in the inputs file or the program will abort.</p>
+<p>True SDC (both second and fourth order) uses the same gravitational
+field at every time node.  When gravity is enabled, true SDC therefore
+requires <code class="docutils literal notranslate"><span class="pre">gravity.gravity_type</span> <span class="pre">=</span> <span class="pre">ConstantGrav</span></code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>make sure you have set the <code class="docutils literal notranslate"><span class="pre">problem::center[]</span></code> variable
@@ -280,6 +283,12 @@ is zero. You can specify a single value for this tolerance and it
 will apply on every level, or you can specify an array of values
 for <code class="docutils literal notranslate"><span class="pre">rel_tol</span></code>, one for each possible level in the
 simulation. This replaces the old parameter <code class="docutils literal notranslate"><span class="pre">gravity.ml_tol</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">gravity.mlmg_no_gpu_sync</span></code> controls GPU execution of the Poisson
+solve. By default (1), AMReX uses a single GPU stream and skips
+implicit synchronizations within the solve. This can reduce overhead
+on coarse multigrid levels. Set this to 0 to restore AMReX’s default
+behavior if your problem benefits from multiple streams. This
+parameter has no effect on CPU builds.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">gravity.max_multipole_order</span></code> : if <code class="docutils literal notranslate"><span class="pre">gravity.gravity_type</span></code> =
 <code class="docutils literal notranslate"><span class="pre">PoissonGrav</span></code>, this is the max <span class="math notranslate nohighlight">\(\ell\)</span> value to use for
 multipole BCs (must be <span class="math notranslate nohighlight">\(\geq 0\)</span>; default: 0)</p></li>
@@ -423,7 +432,7 @@ outwards from the center to get <span class="math notranslate nohighlight">\(\ph
 <span id="sec-poisson-3d-bcs"></span><h4>Poisson Boundary Conditions: 3D<a class="headerlink" href="#poisson-boundary-conditions-3d" title="Link to this heading"></a></h4>
 <p>The following describes methods for doing isolated boundary
 conditions. The best reference for Castro’s implementation of this
-is <span class="bibtex-citation" id="id2">[<a class="reference internal" href="zreferences.html#id18" title="M. P. Katz, M. Zingale, A. C. Calder, F. D. Swesty, A. S. Almgren, and W. Zhang. White Dwarf Mergers on Adaptive Meshes. I. Methodology and Code Verification. APJ, 819:94, March 2016. arXiv:1512.06099, doi:10.3847/0004-637X/819/2/94.">51</a>]</span>.</p>
+is <span class="bibtex-citation" id="id2">[<a class="reference internal" href="zreferences.html#id18" title="M. P. Katz, M. Zingale, A. C. Calder, F. D. Swesty, A. S. Almgren, and W. Zhang. White Dwarf Mergers on Adaptive Meshes. I. Methodology and Code Verification. APJ, 819:94, March 2016. arXiv:1512.06099, doi:10.3847/0004-637X/819/2/94.">52</a>]</span>.</p>
 <ul>
 <li><p><strong>Multipole Expansion</strong></p>
 <p>In 3D, by default, we use a multipole expansion to estimate the value
@@ -570,8 +579,8 @@ GR-correction term for Newtonian gravity.  The correction term is
 applied to the monopole approximation only when <code class="docutils literal notranslate"><span class="pre">USE_GR</span> <span class="pre">=</span> <span class="pre">TRUE</span></code> is
 set in the <code class="docutils literal notranslate"><span class="pre">GNUmakefile</span></code>.</p>
 <p>The formulae of GR-correction here are based on
-<span class="bibtex-citation" id="id4">[<a class="reference internal" href="zreferences.html#id47" title="R. Kippenhahn and A. Weigert. Stellar Structure and Evolution. Springer, 1990.">53</a>]</span>. For detailed physics, please refer to
-<span class="bibtex-citation" id="id5">[<a class="reference internal" href="zreferences.html#id48" title="Y. B. Zeldovich and D. Novikov. Relativistic astrophysics. Vol.1: Stars and relativity. University of Chicago Press, 1971.">72</a>]</span>. For describing very strong gravitational
+<span class="bibtex-citation" id="id4">[<a class="reference internal" href="zreferences.html#id47" title="R. Kippenhahn and A. Weigert. Stellar Structure and Evolution. Springer, 1990.">54</a>]</span>. For detailed physics, please refer to
+<span class="bibtex-citation" id="id5">[<a class="reference internal" href="zreferences.html#id48" title="Y. B. Zeldovich and D. Novikov. Relativistic astrophysics. Vol.1: Stars and relativity. University of Chicago Press, 1971.">73</a>]</span>. For describing very strong gravitational
 field, we need to use Einstein field equations</p>
 <div class="math notranslate nohighlight" id="equation-field">
 <span class="eqno">(6)<a class="headerlink" href="#equation-field" title="Link to this equation"></a></span>\[R_{ik}-\frac{1}{2}g_{ik}R=\frac{\kappa}{c^{2}}T_{ik} \quad , \quad
@@ -690,7 +699,7 @@ of the source term at the cell center, but this method evaluates the
 change in energy at cell edges, using the hydrodynamical mass
 fluxes, permitting total energy to be conserved (excluding possible
 losses at open domain boundaries). See
-<span class="bibtex-citation" id="id6">[<a class="reference internal" href="zreferences.html#id19" title="M. P. Katz. White Dwarf Mergers on Adaptive Meshes. PhD thesis, State University of New York at Stony Brook, 2016.">50</a>]</span> for some more details.</p></li>
+<span class="bibtex-citation" id="id6">[<a class="reference internal" href="zreferences.html#id19" title="M. P. Katz. White Dwarf Mergers on Adaptive Meshes. PhD thesis, State University of New York at Stony Brook, 2016.">51</a>]</span> for some more details.</p></li>
 </ul>
 <aside class="footnote-list brackets">
 <aside class="footnote brackets" id="id7" role="doc-footnote">

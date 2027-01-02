@@ -325,6 +325,8 @@ Derived variables
 | ``eint_E``                        | Specific internal energy computed from the        | ``dereint1``                | :math:`{\rm erg~g^{-1}}`                |
 |                                   | total energy and momentum conserved state as      |                             |                                         |
 |                                   | :math:`e=[(\rho E)-\frac{1}{2}(\rho \ub^2)]/\rho` |                             |                                         |
+|                                   | In MHD, also subtract the specific magnetic       |                             |                                         |
+|                                   | energy :math:`B^2/(2\rho)`.                       |                             |                                         |
 +-----------------------------------+---------------------------------------------------+-----------------------------+-----------------------------------------+
 | ``entropy``                       | Specific entropy, :math:`s`, computed as          | ``derentropy``              | :math:`{\rm erg~g^{-1}~K^{-1}}`         |
 |                                   | :math:`s = s(\rho, e, X_k)`, where `e` is         |                             |                                         |

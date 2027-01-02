@@ -141,6 +141,7 @@
 <li class="toctree-l2"><a class="reference internal" href="file/blackbody_8H.html">File blackbody.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/castro__limits_8H.html">File castro_limits.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/diffusion__util_8H.html">File diffusion_util.H</a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/edge__state__thermo_8H.html">File edge_state_thermo.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/ext__bc__types_8H.html">File ext_bc_types.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/filt__prim_8H.html">File filt_prim.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/filter_8H.html">File filter.H</a></li>
@@ -152,6 +153,7 @@
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__eigen_8H.html">File mhd_eigen.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html">File mhd_sizes.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__util_8H.html">File mhd_util.H</a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/parameter__update_8H.html">File parameter_update.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/ppm_8H.html">File ppm.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/problem__bc__fill_8H.html">File problem_bc_fill.H</a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/problem__checkpoint_8H.html">File problem_checkpoint.H</a></li>
@@ -325,7 +327,7 @@
 <li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro21reset_internal_energyERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEi"><code class="docutils literal notranslate"><span class="pre">reset_internal_energy()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro11check_div_BERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabE"><code class="docutils literal notranslate"><span class="pre">check_div_B()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro11computeTempERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEi"><code class="docutils literal notranslate"><span class="pre">computeTemp()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro23create_source_correctorEv"><code class="docutils literal notranslate"><span class="pre">create_source_corrector()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro23create_source_predictorEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">create_source_predictor()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro22swap_state_time_levelsEKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">swap_state_time_levels()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro9volWgtSumERK8MultiFabibb"><code class="docutils literal notranslate"><span class="pre">volWgtSum()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro9volWgtSumERKNSt6stringEN5amrex4RealEbb"><code class="docutils literal notranslate"><span class="pre">volWgtSum()</span></code></a></li>
@@ -356,7 +358,6 @@
 <li class="toctree-l3"><a class="reference internal" href="file/Castro_8H.html#_CPPv4N6Castro17normalize_speciesERN5amrex8MultiFabEi"><code class="docutils literal notranslate"><span class="pre">normalize_species()</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro_8H.html#_CPPv46castro"><code class="docutils literal notranslate"><span class="pre">castro</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="file/Castro__bc__fill__nd_8H.html">File Castro_bc_fill_nd.H</a><ul>
@@ -422,9 +423,8 @@
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv422enforce_reflect_statesRKN5amrex3BoxEKiRKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">enforce_reflect_states()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv410scale_fluxRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEEKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">scale_flux()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv414scale_rad_fluxRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEEKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">scale_rad_flux()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv423reset_edge_state_thermoRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">reset_edge_state_thermo()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv423edge_state_temp_to_presRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">edge_state_temp_to_pres()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv426do_enforce_minimum_densityRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEEKi"><code class="docutils literal notranslate"><span class="pre">do_enforce_minimum_density()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv426do_enforce_minimum_densityRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">do_enforce_minimum_density()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv427construct_old_hybrid_sourceRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_old_hybrid_source()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv427construct_new_hybrid_sourceRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_new_hybrid_source()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__hydro_8H.html#_CPPv424fill_hybrid_hydro_sourceRN5amrex8MultiFabERKN5amrex8MultiFabEKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">fill_hybrid_hydro_source()</span></code></a></li>
@@ -466,7 +466,7 @@
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv424construct_ctu_mhd_sourceN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_ctu_mhd_source()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv43plmRKN5amrex3BoxEKiRKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEEKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">plm()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv47ppm_mhdRKN5amrex3BoxEKiRKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEEKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">ppm_mhd()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv410consup_mhdRKN5amrex3BoxEK4RealRKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">consup_mhd()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv410consup_mhdRKN5amrex3BoxEK4RealRKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">consup_mhd()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv410PrimToConsRKN5amrex3BoxERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">PrimToCons()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv49prim_halfRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEEKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">prim_half()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv415electric_edge_xRKN5amrex3BoxERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">electric_edge_x()</span></code></a></li>
@@ -474,7 +474,7 @@
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv415electric_edge_zRKN5amrex3BoxERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">electric_edge_z()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv413corner_coupleRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEEKiKiKiKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">corner_couple()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv49half_stepRKN5amrex3BoxERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEEKiKiKiKN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">half_step()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv44hlldRKN5amrex3BoxERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEEKi"><code class="docutils literal notranslate"><span class="pre">hlld()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__mhd_8H.html#_CPPv44hlldRKN5amrex3BoxERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEEKiRKN5amrex6Array4IN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">hlld()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="file/Castro__react_8H.html">File Castro_react.H</a><ul>
@@ -529,12 +529,12 @@
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv413apply_sourcesv"><code class="docutils literal notranslate"><span class="pre">apply_sources()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv424get_output_at_completionv"><code class="docutils literal notranslate"><span class="pre">get_output_at_completion()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv421apply_source_to_stateRN5amrex8MultiFabERKN5amrex8MultiFabEN5amrex4RealEi"><code class="docutils literal notranslate"><span class="pre">apply_source_to_state()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv414do_old_sourcesRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealEb"><code class="docutils literal notranslate"><span class="pre">do_old_sources()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv414do_old_sourcesN5amrex4RealEN5amrex4RealEb"><code class="docutils literal notranslate"><span class="pre">do_old_sources()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv420construct_old_sourceiRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_old_source()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv414do_new_sourcesRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealEb"><code class="docutils literal notranslate"><span class="pre">do_new_sources()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv414do_new_sourcesN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">do_new_sources()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv420construct_new_sourceiRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_new_source()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv410do_sourcesRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealEbb"><code class="docutils literal notranslate"><span class="pre">do_sources()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv410do_sourcesN5amrex4RealEN5amrex4RealEbb"><code class="docutils literal notranslate"><span class="pre">do_sources()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv416construct_sourceiRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_source()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv419do_source_correctorRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabERKN5amrex8MultiFabERKN5amrex8MultiFabEN5amrex4RealEN5amrex4RealEb"><code class="docutils literal notranslate"><span class="pre">do_source_corrector()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv419do_source_correctorN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">do_source_corrector()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv423construct_source_updateiRN5amrex8MultiFabERN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_source_update()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv422evaluate_source_changeRKN5amrex8MultiFabEN5amrex4RealEb"><code class="docutils literal notranslate"><span class="pre">evaluate_source_change()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv419print_source_changeRKN5amrex6VectorIN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">print_source_change()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv424print_all_source_changesN5amrex4RealEb"><code class="docutils literal notranslate"><span class="pre">print_all_source_changes()</span></code></a></li>
@@ -547,7 +547,6 @@
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv424construct_new_ext_sourceRN5amrex8MultiFabERKN5amrex8MultiFabERKN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_new_ext_source()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv415fill_ext_sourceKN5amrex4RealEKN5amrex4RealERKN5amrex8MultiFabERKN5amrex8MultiFabERN5amrex8MultiFabE"><code class="docutils literal notranslate"><span class="pre">fill_ext_source()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv427construct_old_thermo_sourceRN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_old_thermo_source()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv427construct_new_thermo_sourceRN5amrex8MultiFabERKN5amrex8MultiFabERN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_new_thermo_source()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv418fill_thermo_sourceRKN5amrex8MultiFabERN5amrex8MultiFabE"><code class="docutils literal notranslate"><span class="pre">fill_thermo_source()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv425construct_old_geom_sourceRN5amrex8MultiFabERKN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_old_geom_source()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Castro__sources_8H.html#_CPPv425construct_new_geom_sourceRN5amrex8MultiFabERKN5amrex8MultiFabERKN5amrex8MultiFabEN5amrex4RealEN5amrex4RealE"><code class="docutils literal notranslate"><span class="pre">construct_new_geom_source()</span></code></a></li>
@@ -603,7 +602,6 @@
 <li class="toctree-l2"><a class="reference internal" href="file/Derive_8H.html#_CPPv413ca_dermagcenxRKN5amrex3BoxERN5amrex9FArrayBoxEiiRKN5amrex9FArrayBoxERKN5amrex8GeometryEN5amrex4RealEPKii"><code class="docutils literal notranslate"><span class="pre">ca_dermagcenx()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Derive_8H.html#_CPPv413ca_dermagcenyRKN5amrex3BoxERN5amrex9FArrayBoxEiiRKN5amrex9FArrayBoxERKN5amrex8GeometryEN5amrex4RealEPKii"><code class="docutils literal notranslate"><span class="pre">ca_dermagceny()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/Derive_8H.html#_CPPv413ca_dermagcenzRKN5amrex3BoxERN5amrex9FArrayBoxEiiRKN5amrex9FArrayBoxERKN5amrex8GeometryEN5amrex4RealEPKii"><code class="docutils literal notranslate"><span class="pre">ca_dermagcenz()</span></code></a></li>
-<li class="toctree-l2"><a class="reference internal" href="file/Derive_8H.html#_CPPv410ca_derdivbRKN5amrex3BoxERN5amrex9FArrayBoxEiiRKN5amrex9FArrayBoxERKN5amrex8GeometryEN5amrex4RealEPKii"><code class="docutils literal notranslate"><span class="pre">ca_derdivb()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="file/Diffusion_8H.html">File Diffusion.H</a><ul>
@@ -1176,6 +1174,10 @@
 <li class="toctree-l2"><a class="reference internal" href="file/diffusion__util_8H.html#_CPPv420fill_temp_diff_coeffRKN5amrex3BoxERKN5amrex6Array4IKN5amrex4RealEEERKN5amrex6Array4IN5amrex4RealEEE"><code class="docutils literal notranslate"><span class="pre">fill_temp_diff_coeff()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="file/edge__state__thermo_8H.html">File edge_state_thermo.H</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="file/edge__state__thermo_8H.html#_CPPv45hydro"><code class="docutils literal notranslate"><span class="pre">hydro</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="file/ext__bc__types_8H.html">File ext_bc_types.H</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="file/ext__bc__types_8H.html#_CPPv413EXT_UNDEFINED"><code class="docutils literal notranslate"><span class="pre">EXT_UNDEFINED</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/ext__bc__types_8H.html#_CPPv47EXT_HSE"><code class="docutils literal notranslate"><span class="pre">EXT_HSE</span></code></a></li>
@@ -1202,11 +1204,25 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="file/hybrid_8H.html">File hybrid.H</a></li>
-<li class="toctree-l1"><a class="reference internal" href="file/mhd__eigen_8H.html">File mhd_eigen.H</a></li>
+<li class="toctree-l1"><a class="reference internal" href="file/mhd__eigen_8H.html">File mhd_eigen.H</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="file/mhd__eigen_8H.html#_CPPv422mhd_eigen_coefficients"><code class="docutils literal notranslate"><span class="pre">mhd_eigen_coefficients</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="file/mhd__eigen_8H.html#_CPPv4N22mhd_eigen_coefficients3alfE"><code class="docutils literal notranslate"><span class="pre">alf</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="file/mhd__eigen_8H.html#_CPPv4N22mhd_eigen_coefficients3alsE"><code class="docutils literal notranslate"><span class="pre">als</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="file/mhd__eigen_8H.html#_CPPv4N22mhd_eigen_coefficients5beta1E"><code class="docutils literal notranslate"><span class="pre">beta1</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="file/mhd__eigen_8H.html#_CPPv4N22mhd_eigen_coefficients5beta2E"><code class="docutils literal notranslate"><span class="pre">beta2</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="file/mhd__eigen_8H.html#_CPPv4N22mhd_eigen_coefficients3cffE"><code class="docutils literal notranslate"><span class="pre">cff</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="file/mhd__eigen_8H.html#_CPPv4N22mhd_eigen_coefficients3cssE"><code class="docutils literal notranslate"><span class="pre">css</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="file/mhd__sizes_8H.html">File mhd_sizes.H</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv45UMAGX"><code class="docutils literal notranslate"><span class="pre">UMAGX</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv45UMAGY"><code class="docutils literal notranslate"><span class="pre">UMAGY</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv45UMAGZ"><code class="docutils literal notranslate"><span class="pre">UMAGZ</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv48MHD_GDUN"><code class="docutils literal notranslate"><span class="pre">MHD_GDUN</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv410MHD_GDPRES"><code class="docutils literal notranslate"><span class="pre">MHD_GDPRES</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv49MHD_NGDNV"><code class="docutils literal notranslate"><span class="pre">MHD_NGDNV</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv45NEIGN"><code class="docutils literal notranslate"><span class="pre">NEIGN</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv49IEIGN_RHO"><code class="docutils literal notranslate"><span class="pre">IEIGN_RHO</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv47IEIGN_U"><code class="docutils literal notranslate"><span class="pre">IEIGN_U</span></code></a></li>
@@ -1217,7 +1233,21 @@
 <li class="toctree-l2"><a class="reference internal" href="file/mhd__sizes_8H.html#_CPPv49IEIGN_BTT"><code class="docutils literal notranslate"><span class="pre">IEIGN_BTT</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="file/mhd__util_8H.html">File mhd_util.H</a></li>
+<li class="toctree-l1"><a class="reference internal" href="file/mhd__util_8H.html">File mhd_util.H</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="file/mhd__util_8H.html#_CPPv427magnetosonic_speeds_squared"><code class="docutils literal notranslate"><span class="pre">magnetosonic_speeds_squared</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="file/mhd__util_8H.html#_CPPv4N27magnetosonic_speeds_squared4fastE"><code class="docutils literal notranslate"><span class="pre">fast</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="file/mhd__util_8H.html#_CPPv4N27magnetosonic_speeds_squared3gapE"><code class="docutils literal notranslate"><span class="pre">gap</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="file/parameter__update_8H.html">File parameter_update.H</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="file/parameter__update_8H.html#_CPPv416parameter_update"><code class="docutils literal notranslate"><span class="pre">parameter_update</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="file/parameter__update_8H.html#_CPPv4I00EN16parameter_update7publishEvR6DeviceRK6Values"><code class="docutils literal notranslate"><span class="pre">publish()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="file/ppm_8H.html">File ppm.H</a></li>
 <li class="toctree-l1"><a class="reference internal" href="file/problem__bc__fill_8H.html">File problem_bc_fill.H</a></li>
 <li class="toctree-l1"><a class="reference internal" href="file/problem__checkpoint_8H.html">File problem_checkpoint.H</a></li>
@@ -1247,10 +1277,7 @@
 </li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="file/riemann__2shock__solvers_8H.html">File riemann_2shock_solvers.H</a><ul>
-<li class="toctree-l2"><a class="reference internal" href="file/riemann__2shock__solvers_8H.html#_CPPv48TwoShock"><code class="docutils literal notranslate"><span class="pre">TwoShock</span></code></a></li>
-</ul>
-</li>
+<li class="toctree-l1"><a class="reference internal" href="file/riemann__2shock__solvers_8H.html">File riemann_2shock_solvers.H</a></li>
 <li class="toctree-l1"><a class="reference internal" href="file/riemann__constants_8H.html">File riemann_constants.H</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="file/riemann__constants_8H.html#_CPPv417riemann_constants"><code class="docutils literal notranslate"><span class="pre">riemann_constants</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="file/riemann__constants_8H.html#_CPPv4N17riemann_constants5smlp1E"><code class="docutils literal notranslate"><span class="pre">smlp1</span></code></a></li>

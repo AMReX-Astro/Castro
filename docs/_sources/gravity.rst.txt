@@ -27,6 +27,10 @@ TRUE`` in the ``GNUmakefile`` and ``castro.do_grav`` = 1 in the inputs
 file. If both of these are set then the user is required to specify
 the gravity type in the inputs file or the program will abort.
 
+True SDC (both second and fourth order) uses the same gravitational
+field at every time node.  When gravity is enabled, true SDC therefore
+requires ``gravity.gravity_type = ConstantGrav``.
+
 .. note:: make sure you have set the ``problem::center[]`` variable
    appropriately for you problem.  This can be done by directly
    setting it in the ``problem_initialize()`` function.
@@ -143,6 +147,13 @@ solves:
    will apply on every level, or you can specify an array of values
    for ``rel_tol``, one for each possible level in the
    simulation. This replaces the old parameter ``gravity.ml_tol``.
+
+-  ``gravity.mlmg_no_gpu_sync`` controls GPU execution of the Poisson
+   solve. By default (1), AMReX uses a single GPU stream and skips
+   implicit synchronizations within the solve. This can reduce overhead
+   on coarse multigrid levels. Set this to 0 to restore AMReX's default
+   behavior if your problem benefits from multiple streams. This
+   parameter has no effect on CPU builds.
 
 -  ``gravity.max_multipole_order`` : if ``gravity.gravity_type`` =
    ``PoissonGrav``, this is the max :math:`\ell` value to use for

@@ -176,13 +176,13 @@ iterate over the construction of this term, using a lagged
 reaction source as inputs and do the final conservative update by
 integrating the reaction system using an ODE solver with the
 explicit advective source included in a
-piecewise-constant-in-time fastion.  This is described in <span class="bibtex-citation" id="id2">[<a class="reference internal" href="zreferences.html#id76" title="M. Zingale, M. P. Katz, A. Nonaka, and M. Rasmussen. An improved method for coupling hydrodynamics with astrophysical reaction networks. The Astrophysical Journal, 936(1):6, aug 2022. URL: https://dx.doi.org/10.3847/1538-4357/ac8478, doi:10.3847/1538-4357/ac8478.">16</a>]</span>.</p></li>
+piecewise-constant-in-time fastion.  This is described in <span class="bibtex-citation" id="id2">[<a class="reference internal" href="zreferences.html#id77" title="M. Zingale, M. P. Katz, A. Nonaka, and M. Rasmussen. An improved method for coupling hydrodynamics with astrophysical reaction networks. The Astrophysical Journal, 936(1):6, aug 2022. URL: https://dx.doi.org/10.3847/1538-4357/ac8478, doi:10.3847/1538-4357/ac8478.">16</a>]</span>.</p></li>
 <li><p>The “true SDC” method.  This fully couples the hydro and reactions
 to either 2nd or 4th order.  This approximates the integral in
 time using a simple quadrature rule, and integrates the hydro
 explicitly and reactions implicitly to the next time node.
 Iterations allow each process to see one another and achieve
-high-order in time convergence.  This is described in <span class="bibtex-citation" id="id3">[<a class="reference internal" href="zreferences.html#id49" title="M. Zingale, M. P. Katz, J. B. Bell, M. L. Minion, A. J. Nonaka, and W. Zhang. Improved Coupling of Hydrodynamics and Nuclear Reactions via Spectral Deferred Corrections. Astrophysical Journal, 886(2):105, Dec 2019. arXiv:1908.03661, doi:10.3847/1538-4357/ab4e1d.">77</a>]</span>.</p></li>
+high-order in time convergence.  This is described in <span class="bibtex-citation" id="id3">[<a class="reference internal" href="zreferences.html#id49" title="M. Zingale, M. P. Katz, J. B. Bell, M. L. Minion, A. J. Nonaka, and W. Zhang. Improved Coupling of Hydrodynamics and Nuclear Reactions via Spectral Deferred Corrections. Astrophysical Journal, 886(2):105, Dec 2019. arXiv:1908.03661, doi:10.3847/1538-4357/ab4e1d.">78</a>]</span>.</p></li>
 </ul>
 </li>
 </ul>
@@ -225,19 +225,24 @@ true SDC method (<code class="docutils literal notranslate"><span class="pre">ti
 evolution time integration method.</p>
 </div>
 <p>Several helper functions are used throughout:</p>
-<ul class="simple" id="index-2">
+<ul id="index-2">
 <li><p><code class="docutils literal notranslate"><span class="pre">clean_state</span></code>:
 There are many ways that the hydrodynamics state may become
 unphysical in the evolution. The <code class="docutils literal notranslate"><span class="pre">clean_state()</span></code> routine
 enforces some checks on the state. In particular, it</p>
-<ol class="arabic simple">
+<ol class="arabic">
 <li><p>enforces that the density is above <code class="docutils literal notranslate"><span class="pre">castro.small_dens</span></code></p></li>
 <li><p>enforces that the speeds in the state don’t exceed <code class="docutils literal notranslate"><span class="pre">castro.speed_limit</span></code></p></li>
 <li><p>normalizes the species so that the mass fractions sum to 1</p></li>
 <li><p>syncs up the linear and hybrid momenta (for <code class="docutils literal notranslate"><span class="pre">USE_HYBRID_MOMENTUM=TRUE</span></code>)</p></li>
 <li><p>resets the internal energy if necessary (too small or negative)
 and computes the temperature for all zones to be thermodynamically
-consistent with the state.</p></li>
+consistent with the state.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">castro.clamp_ambient_temp</span> <span class="pre">=</span> <span class="pre">1</span></code>, zones at or below
+<code class="docutils literal notranslate"><span class="pre">castro.ambient_safety_factor</span></code> times the ambient density use the
+ambient temperature.  The EOS computes their internal energy at
+that temperature using each zone’s density and composition.</p>
+</li>
 </ol>
 </li>
 </ul>
@@ -476,7 +481,7 @@ computed here for the internal energy equation.</p></li>
 <li><p>geometry source: this is applied only for 2-d axisymmetric data
 and captures the geometric term arising from applying the
 cylindrical divergence in <span class="math notranslate nohighlight">\(\nabla \cdot (\rho \Ub \Ub)\)</span> in
-the momentum equation.  See <span class="bibtex-citation" id="id6">[<a class="reference internal" href="zreferences.html#id74" title="Aude Bernard-Champmartin, Jean-Philippe Braeunig, and Jean-Michel Ghidaglia. An Eulerian finite volume solver for multi-material fluid flows with cylindrical symmetry. Computers and Fluids, pages 7, September 2012. Publisher: Elsevier. URL: https://hal.archives-ouvertes.fr/hal-00797200 (visited on 2020-03-11), doi:10.1016/j.compfluid.2012.09.014.">2</a>]</span>.</p></li>
+the momentum equation.  See <span class="bibtex-citation" id="id6">[<a class="reference internal" href="zreferences.html#id75" title="Aude Bernard-Champmartin, Jean-Philippe Braeunig, and Jean-Michel Ghidaglia. An Eulerian finite volume solver for multi-material fluid flows with cylindrical symmetry. Computers and Fluids, pages 7, September 2012. Publisher: Elsevier. URL: https://hal.archives-ouvertes.fr/hal-00797200 (visited on 2020-03-11), doi:10.1016/j.compfluid.2012.09.014.">2</a>]</span>.</p></li>
 <li><p>[<code class="docutils literal notranslate"><span class="pre">DIFFUSION</span></code>] diffusion : thermal diffusion can be
 added in an explicit formulation. Second-order accuracy is
 achieved by averaging the time-level <span class="math notranslate nohighlight">\(n\)</span> and <span class="math notranslate nohighlight">\(n+1\)</span> terms, using
@@ -705,7 +710,7 @@ simulation.</p>
 <p>The code must be compiled with <code class="docutils literal notranslate"><span class="pre">USE_TRUE_SDC</span> <span class="pre">=</span> <span class="pre">TRUE</span></code> to use this
 evolution type.</p>
 </div>
-<p>The SDC solver follows the algorithm detailed in <span class="bibtex-citation" id="id8">[<a class="reference internal" href="zreferences.html#id49" title="M. Zingale, M. P. Katz, J. B. Bell, M. L. Minion, A. J. Nonaka, and W. Zhang. Improved Coupling of Hydrodynamics and Nuclear Reactions via Spectral Deferred Corrections. Astrophysical Journal, 886(2):105, Dec 2019. arXiv:1908.03661, doi:10.3847/1538-4357/ab4e1d.">77</a>]</span>.
+<p>The SDC solver follows the algorithm detailed in <span class="bibtex-citation" id="id8">[<a class="reference internal" href="zreferences.html#id49" title="M. Zingale, M. P. Katz, J. B. Bell, M. L. Minion, A. J. Nonaka, and W. Zhang. Improved Coupling of Hydrodynamics and Nuclear Reactions via Spectral Deferred Corrections. Astrophysical Journal, 886(2):105, Dec 2019. arXiv:1908.03661, doi:10.3847/1538-4357/ab4e1d.">78</a>]</span>.
 We write our evolution equation as:</p>
 <div class="math notranslate nohighlight">
 \[\frac{\partial \Ub}{\partial t} = {\bf A}(\Ub) + {\bf R}(\Ub)\]</div>
@@ -829,6 +834,9 @@ nodes, we do the following for each node:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">S_new</span></code> <span class="math notranslate nohighlight">\(\leftarrow\)</span> <code class="docutils literal notranslate"><span class="pre">k_new[m]</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">clean_state</span></code> on <code class="docutils literal notranslate"><span class="pre">S_new</span></code></p></li>
+<li><p>With hydrodynamics enabled, check the CFL condition using
+<code class="docutils literal notranslate"><span class="pre">S_new</span></code>, including at the final node of the last iteration.
+The initial node stays fixed, so we check it only once per step.</p></li>
 <li><p>Fill <code class="docutils literal notranslate"><span class="pre">Sborder</span></code> using <code class="docutils literal notranslate"><span class="pre">S_new</span></code></p></li>
 </ul>
 </li>

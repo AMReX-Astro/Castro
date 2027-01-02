@@ -40,6 +40,14 @@ You can output more information into the ``Backtrace.*`` files by
 pushing it to the backtrace stack as described here:
 :ref:`debugging_backtrace`.
 
+.. important::
+
+   You need to build with either ``DEBUG=TRUE`` or ``TEST=TRUE`` when
+   trapping floating point exceptions.  Otherwise, compiler optimizations /
+   speculation with ``-fno-trapping-math`` can cause unreachable code to
+   be executed that triggers FPEs.
+
+
 Make sure your runtime options are valid
 ----------------------------------------
 

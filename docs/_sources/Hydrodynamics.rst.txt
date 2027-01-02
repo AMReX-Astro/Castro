@@ -576,7 +576,8 @@ affect their behavior. Additionally, there are some general
 runtime parameters for hydrodynamics:
 
 -  ``castro.do_hydro``: time-advance the fluid dynamical
-   equations (0 or 1; must be set)
+   equations (0 or 1; must be set). Setting this to 0 also disables
+   the centrifugal source term in the hybrid radial momentum equation.
 
 -  ``castro.add_ext_src``: include additional user-specified
    source term (0 or 1; default 0)
@@ -1012,16 +1013,16 @@ parameters apply:
    Glaz, & Ferguson manuscript (it also appears in :cite:`pember:1996`),
    as described in the original Castro paper :cite:`castro_I`.
 
-   The Colella & Glaz solver is iterative, and two runtime parameters are used
+   The Colella & Glaz solver is iterative, and three runtime parameters are used
    to control its behavior:
 
-   -  ``castro.cg_maxiter`` : number of iterations for CG algorithm
+   -  ``castro.riemann_shock_maxiter`` : number of iterations for CG algorithm
       (Integer; default: 12)
 
-   -  ``castro.cg_tol`` : tolerance for CG solver when solving
+   -  ``castro.riemann_pstar_tol`` : tolerance for CG solver when solving
       for the “star” state (Real; default: 1.0e-5)
 
-   -  ``castro.cg_blend`` : this controls what happens if the root
+   -  ``castro.riemann_cg_blend`` : this controls what happens if the root
       finding in the CG solver fails. There is a nonlinear equation to find
       the pressure in the *star* region from the jump conditions for a
       shock (this is the two-shock approximation—the left and right states
@@ -1037,9 +1038,11 @@ parameters apply:
          through on the remainder of the Riemann solve. This is almost like
          dropping down to the CGF solver. The p-star used is very approximate.
 
-      -  2 : switch to bisection and do an additional cg_maxiter
-         iterations to find the root. Sometimes this can work where the
-         secant method fails.
+      -  2 : on CPU builds, use the pressure range of the last six secant
+         iterates (all five when ``castro.riemann_shock_maxiter = 5``).
+         If an endpoint is the root, use it directly. Otherwise the residuals
+         must have opposite signs or the solver reports an error. Bisection
+         takes at most ``5 * castro.riemann_shock_maxiter`` iterations.
 
 -  ``castro.hybrid_riemann`` : switch to an HLL Riemann solver when we are
    in a zone with a shock (0 or 1; default 0)
@@ -1166,6 +1169,16 @@ Cartesian value.  We translate between these sets of momentum throughout the cod
 ultimately doing the conservative update in terms of the cylindrical momentum.  Additional
 source terms appear in this formulation, which are written out in :cite:`byerly:2014`.
 
+If a cell center lies on the rotation axis, the radial and azimuthal
+directions are undefined. In that cell Castro keeps the Cartesian
+:math:`x` and :math:`y` momentum updates and skips the centrifugal
+source in the radial momentum equation.
+
+At physical boundaries, Castro applies the boundary conditions to the
+Cartesian momenta and then computes the hybrid momenta at each ghost
+cell's position. Problem-specific boundary routines only need to set
+the Cartesian components of momentum.
+
 The ``rotating_torus`` problem gives a good test for this.  This problem
 originated with :cite:`papaloizoupringle`.  The
 problem is initialized as a torus with constant specific angular
@@ -1187,11 +1200,17 @@ spreads out into a disk:
    timesteps, using :math:`64^3` zones.  Notice that the initial torus
    has become disrupted into a disk.
 
-The hybrid momentum algorithm is enabled by setting::
+To build Castro with hybrid momentum support, set the following in
+your ``GNUmakefile`` and rebuild::
 
    USE_HYBRID_MOMENTUM = TRUE
 
-in your ``GNUmakefile``.  With this enabled, we see that the torus remains intact:
+Hybrid momentum advection is off by default. To enable it at runtime,
+add the following to your ``inputs`` file::
+
+   castro.hybrid_hydro = 1
+
+With hybrid momentum advection enabled, the torus remains largely intact.
 
 .. figure:: rotating_torus_hybrid_00200_density.png
    :alt: rotating torus with hybrid momentum

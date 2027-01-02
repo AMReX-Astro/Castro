@@ -70,8 +70,9 @@ in the inputs file. Reactions are enabled by setting::
 
     castro.do_react = 1
 
-(Note: turning reactions off for problems where they're not required can help improve
-the efficiency).
+Set ``castro.do_react = 0`` to disable burning. In true SDC, this also
+sets the instantaneous reaction rates to zero while retaining the
+nonreactive terms in each correction sweep.
 
 It is possible to set the maximum and minimum temperature and density for allowing
 reactions to occur in a zone using the parameters:

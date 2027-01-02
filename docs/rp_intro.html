@@ -62,7 +62,7 @@
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Runtime Parameters</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#introduction-to-runtime-parameters">Introduction to Runtime Parameters</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#castro-specific-parameters">Castro-specific parameters</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#microphysics-extern-parameter-format">Microphysics/extern parameter format</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#microphysics-parameters">Microphysics parameters</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#parameters-by-namespace">Parameters by Namespace</a><ul>
@@ -152,66 +152,51 @@
 <h1>Runtime Parameters<a class="headerlink" href="#runtime-parameters" title="Link to this heading"></a></h1>
 <section id="introduction-to-runtime-parameters">
 <h2>Introduction to Runtime Parameters<a class="headerlink" href="#introduction-to-runtime-parameters" title="Link to this heading"></a></h2>
-<p>Castro runtime parameters are set
-in the inputs file and managed by the AMReX <code class="docutils literal notranslate"><span class="pre">ParmParse</span></code>
-class. For Castro-specific parameters, we list the runtime
-parameters in a file <code class="docutils literal notranslate"><span class="pre">_cpp_parameters</span></code> and generate the
-C++ code and headers at compile time.</p>
-<p>The behavior of the network, EOS, and other microphysics routines are
-controlled by a different set of runtime parameters. These parameters are defined
-in plain-text files <code class="docutils literal notranslate"><span class="pre">_parameters</span></code> located in the different
-directories that hold the microphysics code. At compile time, a
-a make function locates all
-of the <code class="docutils literal notranslate"><span class="pre">_parameters</span></code> files that are needed for the given choice
-of network, integrator, and EOS, and creates the <code class="docutils literal notranslate"><span class="pre">extern_parameters.H</span></code> and
-<code class="docutils literal notranslate"><span class="pre">extern_parameters.cpp</span></code> files that manage the parameters.  These
-are set at runtime via the inputs file.</p>
+<p>Castro uses AMReX’s <code class="docutils literal notranslate"><span class="pre">ParmParse</span></code> class to read runtime parameters
+from the inputs file.  At build time, Castro and Microphysics generate
+C++ code to read and access their parameters.  Problem-specific
+parameters are defined separately in <code class="docutils literal notranslate"><span class="pre">_prob_params</span></code> (see
+<a class="reference internal" href="creating_a_problem.html"><span class="doc">Setting Up Your Own Problem</span></a>).</p>
 <section id="castro-specific-parameters">
 <h3>Castro-specific parameters<a class="headerlink" href="#castro-specific-parameters" title="Link to this heading"></a></h3>
-<p>The Castro parameters that control the behavior of the code and
-physics modules are listed in <code class="docutils literal notranslate"><span class="pre">_cpp_parameters</span></code> and take the form of:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># comment describing the parameter</span>
-<span class="n">name</span>   <span class="nb">type</span>   <span class="n">default</span>   <span class="n">ifdef</span>
+<p><code class="docutils literal notranslate"><span class="pre">Source/driver/_cpp_parameters</span></code> groups parameters by namespace.
+For example, this entry defines the inputs key <code class="docutils literal notranslate"><span class="pre">castro.small_dens</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nd">@namespace</span><span class="p">:</span> <span class="n">castro</span>
+
+<span class="c1"># the small density cutoff</span>
+<span class="n">small_dens</span>    <span class="n">Real</span>    <span class="o">-</span><span class="mf">1.e200</span>
 </pre></div>
 </div>
-<p>Here,</p>
-<blockquote>
-<div><ul>
-<li><p><cite>name</cite> is the name of the parameter that will be looked for
-in the inputs file.</p>
-<p>The name can actually take the form of <code class="docutils literal notranslate"><span class="pre">(a,</span> <span class="pre">b)</span></code>, where <code class="docutils literal notranslate"><span class="pre">a</span></code> is
-the name to be used in the inputs file where the parameter is set
-and <code class="docutils literal notranslate"><span class="pre">b</span></code> is the name used within the Castro C++ class.  It is not
-recommended to name new parameters with this functionality—this
-was implemented for backwards compatibility.</p>
-</li>
-<li><p><cite>type</cite> is one of int, Real, or string</p></li>
-<li><p><cite>default</cite> is the default value of the parameter.</p></li>
+<p>In C++, read the value with <code class="docutils literal notranslate"><span class="pre">castro::small_dens()</span></code> and change it
+on the host with <code class="docutils literal notranslate"><span class="pre">castro::set_small_dens(value)</span></code>.  In GPU builds,
+setters keep the device copy up to date.  Strings are host-only.</p>
+<p>Each entry has the following fields:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">name</span>   <span class="nb">type</span>   <span class="n">default</span>   <span class="p">[</span><span class="n">ifdef</span><span class="p">]</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">name</span></code> is the parameter name.  For backwards compatibility,
+<code class="docutils literal notranslate"><span class="pre">(v,</span> <span class="pre">verbose)</span></code> maps the inputs key <code class="docutils literal notranslate"><span class="pre">castro.v</span></code> to the C++ getter
+<code class="docutils literal notranslate"><span class="pre">castro::verbose()</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">type</span></code> is <code class="docutils literal notranslate"><span class="pre">int</span></code>, <code class="docutils literal notranslate"><span class="pre">bool</span></code>, <code class="docutils literal notranslate"><span class="pre">Real</span></code>, or <code class="docutils literal notranslate"><span class="pre">string</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">default</span></code> is a single value or a pair <code class="docutils literal notranslate"><span class="pre">(normal,</span> <span class="pre">debug)</span></code> for
+regular and <code class="docutils literal notranslate"><span class="pre">AMREX_DEBUG</span></code> builds.</p></li>
+<li><p>The optional <code class="docutils literal notranslate"><span class="pre">ifdef</span></code> names a preprocessor macro that must be
+defined to include the parameter.</p></li>
 </ul>
-</div></blockquote>
-<p>The next column is optional:</p>
-<blockquote>
-<div><ul class="simple">
-<li><p><cite>ifdef</cite> provides the name of a preprocessor name that should
-wrap this parameter definition—it will only be compiled in if that
-name is defined to the preprocessor.</p></li>
-</ul>
-</div></blockquote>
-<p>Finally, any comment (starting with <code class="docutils literal notranslate"><span class="pre">#</span></code>) immediately before the
-parameter definition will be used to generate the documentation
-describing the parameters.</p>
+<p>Comments immediately preceding an entry supply its documentation.</p>
 </section>
-<section id="microphysics-extern-parameter-format">
-<h3>Microphysics/extern parameter format<a class="headerlink" href="#microphysics-extern-parameter-format" title="Link to this heading"></a></h3>
-<p>The microphysics/extern parameter definitions take the form of:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># comment describing the parameter</span>
-<span class="n">name</span>              <span class="n">data</span><span class="o">-</span><span class="nb">type</span>       <span class="n">default</span><span class="o">-</span><span class="n">value</span>      <span class="n">priority</span>
+<section id="microphysics-parameters">
+<h3>Microphysics parameters<a class="headerlink" href="#microphysics-parameters" title="Link to this heading"></a></h3>
+<p>The build collects the <code class="docutils literal notranslate"><span class="pre">_parameters</span></code> files for the selected EOS,
+network, integrator, and other Microphysics modules.  These files
+also group parameters by namespace and use the following format:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">name</span>   <span class="n">data</span><span class="o">-</span><span class="nb">type</span>   <span class="n">default</span><span class="o">-</span><span class="n">value</span>   <span class="p">[</span><span class="n">priority</span><span class="p">]</span>
 </pre></div>
 </div>
-<p>Here, the <cite>priority</cite> is simply an integer. When two directories
-define the same parameter, but with different defaults, the version of
-the parameter with the highest priority takes precedence. This allows
-specific implementations to override the general parameter defaults.</p>
+<p>The optional integer <code class="docutils literal notranslate"><span class="pre">priority</span></code> defaults to zero.  If multiple files
+define the same parameter, the highest priority takes precedence.
+Microphysics also provides C++ getters and host setters.</p>
 </section>
 </section>
 <section id="parameters-by-namespace">

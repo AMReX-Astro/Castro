@@ -191,6 +191,23 @@ never regrid for any level. Note that this is not compatible with
 ``amr.regrid_on_restart = 1``.
 
 
+Source time levels and prediction
+---------------------------------
+
+``Source_Type`` stores full explicit sources at the old and new times.
+AMR ghost fills therefore interpolate the same physical quantity at both
+endpoints for every source model. The final state update correction is
+stored separately, including specialized gravity/rotation corrections and
+the split sponge update. The sponge has no explicit predictor source.
+
+With ``castro.source_term_predictor = 1``, the lagged predictor is formed
+from differences of full sources and their time interval. Checkpoints
+retain both source endpoints for this history by forcing ``castro.dump_old``
+to true during initialization. This saves the old data for all checkpointed
+states. Checkpoint format version 13 is required; older checkpoints
+stored new-time corrections and are incompatible with this representation.
+
+
 Other parameters
 ----------------
 

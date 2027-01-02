@@ -345,11 +345,49 @@ parameters: <code class="docutils literal notranslate"><span class="pre">extern_
 </ul>
 </li>
 <li><p>Castro’s runtime parameters are parsed by <code class="docutils literal notranslate"><span class="pre">parse_castro_params.py</span></code></p>
-<ul class="simple" id="index-19">
-<li><p>This writes the C++ header files that manage and read the runtime
-parameters.  These file are output in
-<code class="docutils literal notranslate"><span class="pre">tmp_build_dir/castro_sources/</span></code>.</p></li>
-<li><p>The hook for this is in <code class="docutils literal notranslate"><span class="pre">Make.auto_source</span></code> in the rule for <code class="docutils literal notranslate"><span class="pre">castro_params.H</span></code></p></li>
+<ul id="index-19">
+<li><p>The <code class="docutils literal notranslate"><span class="pre">castro_params.H</span></code> rule in <code class="docutils literal notranslate"><span class="pre">Make.auto_source</span></code> generates the
+parameter headers and <code class="docutils literal notranslate"><span class="pre">runtime_params.cpp</span></code> in
+<code class="docutils literal notranslate"><span class="pre">tmp_build_dir/castro_sources/</span></code>. Input keys such as
+<code class="docutils literal notranslate"><span class="pre">castro.small_dens</span></code> and <code class="docutils literal notranslate"><span class="pre">gravity.const_grav</span></code> are unchanged.</p></li>
+<li><p>Use the same numeric getters in host code, device functions and
+problem hooks. Each namespace in <code class="docutils literal notranslate"><span class="pre">_cpp_parameters</span></code> has its own
+header named <code class="docutils literal notranslate"><span class="pre">&lt;namespace&gt;_params.H</span></code>. This applies to <code class="docutils literal notranslate"><span class="pre">castro</span></code>,
+<code class="docutils literal notranslate"><span class="pre">gravity</span></code>, <code class="docutils literal notranslate"><span class="pre">particles</span></code>, <code class="docutils literal notranslate"><span class="pre">diffusion</span></code>, <code class="docutils literal notranslate"><span class="pre">radiation</span></code> and <code class="docutils literal notranslate"><span class="pre">radsolve</span></code>.
+For example, with gravity enabled:</p>
+<div class="highlight-c++ notranslate"><div class="highlight"><pre><span></span><span class="n">amrex</span><span class="o">::</span><span class="n">ParallelFor</span><span class="p">(</span><span class="n">bx</span><span class="p">,</span>
+<span class="p">[</span><span class="o">=</span><span class="p">]</span><span class="w"> </span><span class="n">AMREX_GPU_DEVICE</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rho</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">,</span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">castro</span><span class="o">::</span><span class="n">small_dens</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">accel</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">,</span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gravity</span><span class="o">::</span><span class="n">const_grav</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">});</span>
+</pre></div>
+</div>
+</li>
+<li><p>Change a parameter on the host with its setter, for example
+<code class="docutils literal notranslate"><span class="pre">castro::set_small_dens(new_floor)</span></code>. When a routine takes a
+mutable reference, pass a local value and use the setter to store
+the result. String getters and setters are host-only.</p></li>
+<li><p>Numeric getters return values. Even <code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">auto&amp;</span> <span class="pre">floor</span> <span class="pre">=</span> <span class="pre">castro::small_dens();</span></code>
+keeps the value from that call. Call the getter again after a setter
+to read the updated value. Store the result of <code class="docutils literal notranslate"><span class="pre">std::min</span></code> or <code class="docutils literal notranslate"><span class="pre">std::max</span></code>
+by value, for example <code class="docutils literal notranslate"><span class="pre">auto</span> <span class="pre">floor</span> <span class="pre">=</span> <span class="pre">std::max(castro::small_dens(),</span> <span class="pre">rho);</span></code>.
+A reference to the result can dangle if the function returns a reference
+to the temporary getter value.</p></li>
+<li><p>Always include the parentheses when reading a parameter. For example,
+use <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(castro::do_hydro())</span></code>. Getters and setters have deleted
+overloads so the compiler rejects accidental conversions to a function pointer,
+including <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(do_hydro)</span></code> after <code class="docutils literal notranslate"><span class="pre">using</span> <span class="pre">castro::do_hydro;</span></code>.
+The build also checks qualified getter names in application sources and
+headers before compilation. Run <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">check_param_access</span></code> to perform
+just this source check.</p></li>
+<li><p>Initialization copies each group of numeric parameters to the device
+once. A setter that changes a numeric value copies its group again.
+Call setters from the host control thread between kernel launches.
+CUDA updates use the legacy null stream, which orders them with
+AMReX’s blocking streams. Callers using external nonblocking streams
+must finish outstanding reads before changing a parameter.</p></li>
 </ul>
 </li>
 <li><p>Problem-specific runtime parameters are parsed by <code class="docutils literal notranslate"><span class="pre">write_probdata.py</span></code></p>

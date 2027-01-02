@@ -108,8 +108,8 @@ namespace: ``castro``
 | ``riemann_cg_blend``                       | for the Colella \& Glaz Riemann solver, what to do if we do | 2                           |
 |                                            | not converge to a solution for the star state. 0 = do       |                             |
 |                                            | nothing; print iterations and exit 1 = revert to the        |                             |
-|                                            | original guess for p-star 2 = do a bisection search for     |                             |
-|                                            | another 2 * riemann_shock_maxiter iterations.               |                             |
+|                                            | original guess for p-star 2 = do a bisection search for up  |                             |
+|                                            | to 5 * riemann_shock_maxiter iterations.                    |                             |
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``use_flattening``                         | flatten the reconstructed profiles around shocks to prevent | 1                           |
 |                                            | them from becoming too thin                                 |                             |
@@ -130,11 +130,16 @@ namespace: ``castro``
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``dual_energy_eta1``                       | Threshold value of (E - K) / E such that above eta1, the    | 1.0e0                       |
 |                                            | hydrodynamic pressure is derived from E - K; otherwise, we  |                             |
-|                                            | use the internal energy variable UEINT.                     |                             |
+|                                            | use the internal energy variable UEINT. In MHD, subtract    |                             |
+|                                            | the cell-centered magnetic energy density from E - K in     |                             |
+|                                            | both the threshold test and the internal energy             |                             |
+|                                            | calculation.                                                |                             |
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``dual_energy_eta2``                       | Threshold value of (E - K) / E such that above eta2, we     | 1.0e-4                      |
 |                                            | update the internal energy variable UEINT to match E - K.   |                             |
-|                                            | Below this, UEINT remains unchanged.                        |                             |
+|                                            | Below this, UEINT remains unchanged. In MHD, subtract the   |                             |
+|                                            | cell-centered magnetic energy density from E - K in both    |                             |
+|                                            | the threshold test and the internal energy calculation.     |                             |
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``use_pslope``                             | for the piecewise linear or piecewise parabolic             | 0                           |
 |                                            | reconstruction, do we subtract off :math:`(\rho g)` from    |                             |
@@ -723,7 +728,7 @@ namespace: ``diffusion``
 namespace: ``gravity``
 ----------------------
 
-.. index:: gravity.gravity_type, gravity.const_grav, gravity.direct_sum_bcs, gravity.drdxfac, gravity.max_multipole_order, gravity.v, gravity.no_sync, gravity.do_composite_phi_correction, gravity.max_solve_level, gravity.get_g_from_phi, gravity.mlmg_max_fmg_iter, gravity.mlmg_agglomeration, gravity.mlmg_consolidation, gravity.mlmg_nsolve
+.. index:: gravity.gravity_type, gravity.const_grav, gravity.direct_sum_bcs, gravity.drdxfac, gravity.max_multipole_order, gravity.v, gravity.no_sync, gravity.do_composite_phi_correction, gravity.max_solve_level, gravity.get_g_from_phi, gravity.mlmg_max_fmg_iter, gravity.mlmg_agglomeration, gravity.mlmg_consolidation, gravity.mlmg_nsolve, gravity.mlmg_no_gpu_sync
 
 
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
@@ -769,6 +774,9 @@ namespace: ``gravity``
 | ``mlmg_consolidation``                     |                                                             | 1                           |
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 | ``mlmg_nsolve``                            | Do N-Solve?                                                 | 0                           |
++--------------------------------------------+-------------------------------------------------------------+-----------------------------+
+| ``mlmg_no_gpu_sync``                       | Run the Poisson solve on one GPU stream and skip implicit   | 1                           |
+|                                            | synchronizations.                                           |                             |
 +--------------------------------------------+-------------------------------------------------------------+-----------------------------+
 
 

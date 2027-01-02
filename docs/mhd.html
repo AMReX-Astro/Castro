@@ -89,6 +89,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#problem-initialization">Problem Initialization</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#hydrodynamics-update">Hydrodynamics Update</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#electric-update">Electric Update</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#measuring-convergence">Measuring Convergence</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="gravity.html">Gravity</a></li>
@@ -156,8 +157,12 @@ supported by MHD.</p>
 <p class="admonition-title">Note</p>
 <p>The MHD solver is still under development and should not be used
 for science simulations.  See the issues in the github repo.</p>
-<p>The MHD solver supports 3-d only.</p>
 <p>Currently the MHD solver is single-level only.  AMR support is forthcoming.</p>
+</div>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>The MHD solver supports 3-d only and requires cubic cells even when
+<code class="docutils literal notranslate"><span class="pre">castro.allow_non_unit_aspect_zones</span> <span class="pre">=</span> <span class="pre">1</span></code>.</p>
 </div>
 </section>
 <section id="equations-and-data-structures">
@@ -170,8 +175,10 @@ for science simulations.  See the issues in the github repo.</p>
 \frac{\partial B_i}{\partial t} &amp;= -\frac{\partial}{\partial x_j} (U_j B_i - B_j U_i)\end{split}\]</div>
 <p>where</p>
 <div class="math notranslate nohighlight">
-\[p = p_g + \frac{1}{2} B^2\]</div>
-<p>and the <span class="math notranslate nohighlight">\(S\)</span> sources represent the hydrodynamical sources and
+\[\begin{split}p &amp;= p_g + \frac{1}{2} B^2 \\
+\rho E &amp;= \rho e_g + \frac{1}{2} \rho |\Ub|^2 + \frac{|{\bf B}|^2}{2\rho}\end{split}\]</div>
+<p>with <span class="math notranslate nohighlight">\(p_g\)</span> the gas pressure and <span class="math notranslate nohighlight">\(e_g\)</span> the gas specific internal energy.
+<span class="math notranslate nohighlight">\(S\)</span> sources represent the hydrodynamical sources and
 the remainder are reaction sources.  The MHD solver uses the same
 time-advancement driver as the hydrodynamic CTU driver
 (<a class="reference internal" href="FlowChart.html#sec-strangctu"><span class="std std-ref">Strang+CTU Evolution</span></a>), using Strang splitting for the reactions (by
@@ -201,6 +208,9 @@ in the x-direction this would be <span class="math notranslate nohighlight">\(q_
 <span class="math notranslate nohighlight">\(E_{x,i,j-1/2,k-1/2}\)</span></p></li>
 </ul>
 </div></blockquote>
+<p>To check the divergence constraint, include <code class="docutils literal notranslate"><span class="pre">Div_B</span></code> in
+<code class="docutils literal notranslate"><span class="pre">amr.derive_plot_vars</span></code>.  Castro computes this cell-centered divergence
+from the magnetic field on the six faces of each cell.</p>
 </section>
 <section id="problem-initialization">
 <h2>Problem Initialization<a class="headerlink" href="#problem-initialization" title="Link to this heading"></a></h2>
@@ -220,6 +230,25 @@ contribution.</p>
 <p>We use piecewise linear or piecewise parabolic reconstruction with a
 characteristic projection and the full 12-Riemann solve corner
 transport upwind method.  The HLLD Riemann solver is used.</p>
+<p>Section 2.2.4 of <span class="bibtex-citation" id="id2">[<a class="reference internal" href="zreferences.html#id50" title="Francesco Miniati and Daniel F. Martin. CONSTRAINED-TRANSPORT MAGNETOHYDRODYNAMICS WITH ADAPTI VE MESH REFINEMENT IN CHARM. The Astrophysical Journal Supplement Series, 195(1):5, July 2011. URL: https://iopscience.iop.org/article/10.1088/0067-0049/195/1/5 (visited on 2020-05-01), doi:10.1088/0067-0049/195/1/5.">8</a>]</span> defines the conserved interface
+state <span class="math notranslate nohighlight">\(U^n_{i,\pm,d}\)</span> from the output of the normal predictor.
+Castro therefore omits the two face-normal differences in Eq. (46)
+to avoid counting the normal evolution twice.  For example, on an
+<span class="math notranslate nohighlight">\(x\)</span>-face, the predictor already includes
+<span class="math notranslate nohighlight">\(\partial E_z / \partial x\)</span> in the evolution of <span class="math notranslate nohighlight">\(B_y\)</span>.
+The CTU correction keeps only the two differences that average
+<span class="math notranslate nohighlight">\(-\partial E_x / \partial z\)</span> over the two <span class="math notranslate nohighlight">\(y\)</span>-faces of the
+cell.  This correction vanishes for flow varying only in <span class="math notranslate nohighlight">\(x\)</span>.</p>
+<p>Gardiner &amp; Stone <span class="bibtex-citation" id="id3">[<a class="reference internal" href="zreferences.html#id52" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport in three dimensions. Journal of Computational Physics, 227(8):4123-4141, April 2008. arXiv:0712.2634, doi:10.1016/j.jcp.2007.12.017.">42</a>]</span> (Eqs. (54)–(55) and (57)–(58)) and
+Stone et al. <span class="bibtex-citation" id="id4">[<a class="reference internal" href="zreferences.html#id67" title="James M. Stone, Thomas A. Gardiner, Peter Teuben, John F. Hawley, and Jacob B. Simon. Athena: A New Code for Astrophysical MHD. Astrophysical Journal Supplement Series, 178(1):137-177, September 2008. arXiv:0804.0402, doi:10.1086/588755.">67</a>]</span> (Eqs. (80)–(81)) likewise use only transverse
+electric field differences to correct the tangential magnetic field
+after the normal predictor.</p>
+<p>When converting to primitive variables, Castro recovers the gas internal
+energy density as <span class="math notranslate nohighlight">\(\rho e = \rho E - \rho |\mathbf{U}|^2/2 - B^2/2\)</span>
+using the cell-centered magnetic field. If this exceeds
+<span class="math notranslate nohighlight">\(\eta_1 \rho E\)</span>, where <span class="math notranslate nohighlight">\(\eta_1\)</span> is <code class="docutils literal notranslate"><span class="pre">castro.dual_energy_eta1</span></code>,
+Castro uses it to compute the gas pressure. Otherwise it uses the
+separately evolved internal energy density (<code class="docutils literal notranslate"><span class="pre">UEINT</span></code>).</p>
 <p>Within the solver, we use the same indexing into the primitive state
 as defined in <a class="reference internal" href="Hydrodynamics.html#table-primlist"><span class="std std-ref">Primitive State Vector Integer Keys</span></a>, with the additions of <code class="docutils literal notranslate"><span class="pre">QMAGX</span></code>,
 <code class="docutils literal notranslate"><span class="pre">QMAGY</span></code>, and <code class="docutils literal notranslate"><span class="pre">QMAGZ</span></code> for the cell-centered magnetic field
@@ -232,14 +261,31 @@ the same <code class="docutils literal notranslate"><span class="pre">plm_iorder
 Additionally, we have an option <code class="docutils literal notranslate"><span class="pre">mhd_limit_characteristic</span></code> that
 controls whether you want to do the slope limiting on the
 characteristic variables (the default) or the primitive variables.</p>
+<p>The final HLLD solves provide the time-centered normal velocity and
+gas pressure at each face.  As in CTU hydrodynamics, the update of
+<span class="math notranslate nohighlight">\(\rho e\)</span> uses the average gas pressure on opposite faces and
+the difference of their normal velocities to compute
+<span class="math notranslate nohighlight">\(-p \nabla \cdot \mathbf{u}\)</span> in each direction.  Characteristic
+tracing already accounts for compression, so this pressure work does
+not enter the interface predictor as a separate source.</p>
 </section>
 <section id="electric-update">
 <h2>Electric Update<a class="headerlink" href="#electric-update" title="Link to this heading"></a></h2>
 <p>Coupled to the hydrodynamics update is the electric field update.
 Here we update the components of E using the contact upwind scheme
-first proposed in <span class="bibtex-citation" id="id2">[<a class="reference internal" href="zreferences.html#id51" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport. Journal of Computational Physics, 205(2):509-539, May 2005. arXiv:astro-ph/0501557, doi:10.1016/j.jcp.2004.11.016.">41</a>]</span>.  The updated electric field then
+first proposed in <span class="bibtex-citation" id="id5">[<a class="reference internal" href="zreferences.html#id51" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport. Journal of Computational Physics, 205(2):509-539, May 2005. arXiv:astro-ph/0501557, doi:10.1016/j.jcp.2004.11.016.">41</a>]</span>.  The updated electric field then
 gives the magnetic field via Faraday’s law and the discretization ensures
 that <span class="math notranslate nohighlight">\(\nabla \cdot {\bf B} = 0\)</span>.</p>
+</section>
+<section id="measuring-convergence">
+<h2>Measuring Convergence<a class="headerlink" href="#measuring-convergence" title="Link to this heading"></a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">CircularAlfven</span></code> problem setup can be used to measure convergence.
+This sets up a circularly polarized Alfven wave, whose direction can
+be set to an arbitrary angle (with the default <code class="docutils literal notranslate"><span class="pre">inputs</span></code>, it moves
+in the x-y plane).</p>
+<p>This problem has an analytic solution (see Gardiner &amp; Stone <span class="bibtex-citation" id="id6">[<a class="reference internal" href="zreferences.html#id52" title="Thomas A. Gardiner and James M. Stone. An unsplit Godunov method for ideal MHD via constrained transport in three dimensions. Journal of Computational Physics, 227(8):4123-4141, April 2008. arXiv:0712.2634, doi:10.1016/j.jcp.2007.12.017.">42</a>]</span>),
+and the problem setup computes the norm of the error against the analytic
+solution automatically at the end of the simulation.</p>
 </section>
 </section>
 

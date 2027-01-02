@@ -65,6 +65,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#problem-geometry">Problem Geometry</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#domain-boundary-conditions">Domain Boundary Conditions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#resolution">Resolution</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#source-time-levels-and-prediction">Source time levels and prediction</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#other-parameters">Other parameters</a></li>
 </ul>
 </li>
@@ -321,6 +322,20 @@ level 2 grids will be created every 2 level-1 time steps. If
 level will be disabled. If <code class="docutils literal notranslate"><span class="pre">amr.regrid_int</span> <span class="pre">=</span> <span class="pre">-1</span></code> only, then we
 never regrid for any level. Note that this is not compatible with
 <code class="docutils literal notranslate"><span class="pre">amr.regrid_on_restart</span> <span class="pre">=</span> <span class="pre">1</span></code>.</p>
+</section>
+<section id="source-time-levels-and-prediction">
+<h3>Source time levels and prediction<a class="headerlink" href="#source-time-levels-and-prediction" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">Source_Type</span></code> stores full explicit sources at the old and new times.
+AMR ghost fills therefore interpolate the same physical quantity at both
+endpoints for every source model. The final state update correction is
+stored separately, including specialized gravity/rotation corrections and
+the split sponge update. The sponge has no explicit predictor source.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">castro.source_term_predictor</span> <span class="pre">=</span> <span class="pre">1</span></code>, the lagged predictor is formed
+from differences of full sources and their time interval. Checkpoints
+retain both source endpoints for this history by forcing <code class="docutils literal notranslate"><span class="pre">castro.dump_old</span></code>
+to true during initialization. This saves the old data for all checkpointed
+states. Checkpoint format version 13 is required; older checkpoints
+stored new-time corrections and are incompatible with this representation.</p>
 </section>
 <section id="other-parameters">
 <h3>Other parameters<a class="headerlink" href="#other-parameters" title="Link to this heading"></a></h3>
