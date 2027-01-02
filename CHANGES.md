@@ -1,74 +1,133 @@
 # Changelog
 
-## Unreleased
+## 27.01
 
-  * Use Microphysics getters and host setters for runtime parameters
-    and EOS limits. Requires Microphysics b1c42b08 or a compatible version.
+* CTU hydro
 
-  * Use getters and host setters for all groups in `_cpp_parameters`. Numeric
-    getters read device storage in GPU kernels. The compiler rejects bare getters
-    and setters in conditions, including after a `using` declaration. Input
-    names are unchanged (#2685, #3525).
+  * eliminate unneeded GPU kernel launches for EOS resets (#3420)
+  * don't do flattening and well-balancing together (#3426)
+  * optionlly print Riemann convergence failure on GPUs (#3427)
+  * fix Lagrangian wave speeds in `cg_blend` of 2-shock Riemann (#3461)
+  * fix pressure bisection in Colella-Glaz Riemann solver (#3462)
+  * Avoid host reads of managed runtime parameters between (#3518)
 
-  * Skip allocating the source predictor MultiFab when source term prediction
-    is disabled (PR number pending).
+* MHD
 
-  * Preserve Cartesian momentum and avoid a singular centrifugal source
-    in hybrid momentum cells centered on the rotation axis (PR number pending).
+  * fix roundoff / cancellation issues in MHD wave speeds (#3456)
+  * improve numerical robustness of MHD eigensystem (#3457)
+  * account for magnetic energy in MHD internal energy calcs in a few
+    places (#3458)
+  * update the MHD docs with more details about the equations (#3463)
+  * compute MHD pressure work from HLLD interface states (#3464)
+  * fix half-step magnetic field update (there was an error in the
+    Miniati and Martin paper eq 46) (#3468)
+  * fix the MHD `Div_B` derived variable (#3469)
+  * add check that MHD is being run with cubic cells only (#3477)
+  * make HLLD solver use a relative tolerance for detecting degeneracy
+    of wave speeds (#3478)
+  * fix mass flux scaling for MHD (needed for gravity and rotation) (#3479)
+  * add MHD circularly polarized Alfven wave problem (#3481)
+  * add note to docs about measuring MHD convergence (#3482)
+  * fix tiling issue in MHD update (#3483)
+  * fill B-field ghost cells after initialization (#3490)
+  * evolve the auxiliary quantities in MHD (#3508)
 
-  * Compute hybrid momenta in physical ghost cells from the Cartesian
-    boundary conditions (PR number pending).
+* CTU / simplified-SDC driver
 
-  * Use a single GPU stream and skip implicit synchronizations in the
-    Poisson gravity solve by default. Set `gravity.mlmg_no_gpu_sync = 0`
-    to restore the previous behavior (#3519).
+  * fix source term temporal interpolation at coarse-fine boundaries
+    by ensuring `Source_Type` only holds the old and new sources and
+    not the correctoin (#3487, #3499)
+  * skip source predictor MultiFab allocation when prediction is
+    disabled (#3528)
 
-  * Skip the hybrid radial momentum source when hydrodynamics is disabled
-    (PR number pending).
+* true-SDC
 
-  * Avoid host reads of managed runtime parameters between GPU kernel
-    launches in hydrodynamics and initialization (#2685, #3518).
+  * fix gravity fill for true-SDC (#3489)
+  * make true-SDC honor `do_react=0` (#3501)
+  * have 2nd-order true-SDC respect `diffuse_temp` (#3502)
+  * fix time used for SDC2 source evaluatio (#3504)
+  * document side-effect in `do_sdc_update` (#3505)
+  * add abort if we try to do self-gravity + true-SDC (#3507)
+  * fix post-stage CFL violation check (#3510)
+  * fix MOL hybrid-momentum compilation (#3512)
+  * enforce positive cell-center density before species norm (#3513)
 
-  * Check the CFL condition using each updated true SDC node, including
-    the final state of the step (#3400, PR number pending).
+* gravity / rotation
 
-  * Combine mass, momentum, center-of-mass and energy sums in one pass
-    per level and batch species mass diagnostics (PR number pending).
+  * small optimizations (#3425)
+  * correct the gravitational wave strain trace term (#3494)
+  * skip implicit GPU sync by default in MLMG gravity solve (#3519)
+  * disable hybrid momentum source when hydro is disabled (#3520)
+  * keep Cartesian momentum on axis in hybrid hydro (#3521)
+  * fix physical boundary conditions for hybrid momentum (#3522)
 
-  * Skip redundant new-time source ghost fills during CTU and simplified
-    SDC advances (follow-up to #3487, PR number pending).
+* self-consistent field initializatoin
 
-  * Implement the +z hydrostatic boundary condition on CPUs and GPUs
-    (#3228, PR number pending).
+  * fix AMR regridding and gravitational energy diagnostics (#3495)
 
-  * Skip timestamp setup when tracer particles are disabled and compute
-    tracer velocities without modifying the FillPatch density
-    (#3225, #3226, PR number pending).
+* radiation
 
-  * Prevent out-of-bounds writes in regular and small plotfiles when
-    particle counts are requested with tracer particles disabled
-    (#3241, PR number pending).
+  * add analysis script for MHD `LoopAdvection` problem (#3341)
+  * fix radiation lab/comoving flux in plotfiles (#3459)
+  * fix addition of momentum in 3D radiation transverse update (#3470)
+  * fix the Levermore & Pomraning limiter (#3471)
+  * add comments to explain face metrics (#3509)
 
-  * Correct the plus polarization of gravitational-wave strain by removing
-    the full quadrupole trace (#3237, PR number pending).
+* general driver
 
-  * Follow AMR level changes during SCF relaxation and use the newly solved
-    gravitational potential for energy and virial diagnostics
-    (#3254, #3255, PR number pending).
+  * fix comment on post-timestep validity check (#3438)
+  * compute ambient energy at clamped temperature in `computeTemp`
+    (#3455)
+  * merge reductions in `sum_integrated_quantities` (#3500)
+  * fix stopping criterion initial value (#3506)
 
-  * Fill magnetic ghost cells before computing initial MHD sources to
-    prevent out-of-bounds reads introduced by #3487. (PR number pending.)
+* boundary conditions
 
-  * Fix a regression from #3487 that caused true SDC stages to read
-    uninitialized new-time gravity. (PR number pending.)
+  * add missing +Z HSE BC (#3492)
 
-  * Store full sources at both time levels for consistent AMR interpolation;
-    separate source update corrections and lagged prediction, preserving
-    source history in predictor checkpoints (format version 13).
-    (PR number pending.)
+* particles
 
-  * Fix double-counting of pressure work in the MHD predictor by using
-    HLLD face states for the internal energy update (issue #3450).
+  * fix an OMP issue in particle velocity construction + add plotting
+    scripts (#3486)
+  * fix plotfile component count when tracer particles are disabled
+    (#3493)
+
+* science problems
+
+  * `subchandra` : change 3D simulation to deal with low density
+    interpolation (#3092)
+  * `Detonation`: update analysis script `snapshot.py` to take
+    arguments for plot customization (#3327)
+  * `Detonation`:  switch to Rosenbrock (#3368)
+  * `subchandra`: update `small_x` to better capture trace nuclei
+    equilibrium (#3433)
+  * `subchandra`: fix O/Ne model for production runs (#3436)
+  * `wdmerger`: fix comment (#3437)
+
+* test problems
+
+  * `Sedov`: fix testsuite analysis scripts (#3453)
+  * `reacting_bubble`: add `README.md` and plot scripts (#3488)
+
+* documentation
+
+  * add note about `TEST=TRUE` and FPEs (#3430)
+  * update docs on hybrid momentum (#3523)
+  * update runtime parameter storage description (#3534)
+
+* infrastructure
+
+  * fix potential race condition in build system (#3417)
+  * update macos runner image (#3422)
+  * update `job_info` for Microphysics changes (#3428)
+  * only run CI on PRs, not push (#3429)
+  * update CI due to Microphysics changes and inputs changes (#3439,
+    #3454)
+  * fix linkcheck (#3460, #3480)
+  * update `AGENTS.md` with FPE trapping (#3491)
+  * update runtime parameter strategy for GPUs (#3525)
+  * use Microphysics parameter and EOS accessors (#3526)
+  * disable clang-tidy anonymous namespace check (#3536)
 
 ## 26.12
 
