@@ -80,7 +80,6 @@
     (#3455)
   * merge reductions in `sum_integrated_quantities` (#3500)
   * fix stopping criterion initial value (#3506)
-  * update runtime parameter strategy for GPUs (#3525)
 
 * boundary conditions
 
@@ -114,6 +113,7 @@
 
   * add note about `TEST=TRUE` and FPEs (#3430)
   * update docs on hybrid momentum (#3523)
+  * update runtime parameter storage description (#3534)
 
 * infrastructure
 
@@ -125,6 +125,9 @@
     #3454)
   * fix linkcheck (#3460, #3480)
   * update `AGENTS.md` with FPE trapping (#3491)
+  * update runtime parameter strategy for GPUs (#3525)
+  * use Microphysics parameter and EOS accessors (#3526)
+  * disable clang-tidy anonymous namespace check (#3536)
 
 ## 26.12
 
